@@ -15,13 +15,15 @@ namespace Stackplan_loadtest
     public partial class Form1 : Form
     {
         private Timer autoRunTimer;
-        private string connectionString = "Data Source=SAE01MSSQL01;Initial Catalog=EDW;User ID=peadm2;Password=peadm2;"; //edw database
-        private string connectionString_stackplan = "Data Source=SAE01MSSQL01;Initial Catalog=StackPlan;User ID=peadm2;Password=peadm2;";//live stack[lan database
-        private string connectionString_Teststackedplan = "Data Source=SAE01MSSQL01;Initial Catalog=StackPlan;User ID=peadm2;Password=peadm2;";
+        private static string connectionString = "Data Source=SAE01MSSQL01;Initial Catalog=EDW;User ID=peadm2;Password=peadm2;"; //edw database
+        private static string connectionString_stackplan = "Data Source=SAE01MSSQL01;Initial Catalog=StackPlan;User ID=peadm2;Password=peadm2;";//live stack[lan database
+        private static string connectionString_Teststackedplan = "Data Source=SAE01MSSQL01;Initial Catalog=StackPlan;User ID=peadm2;Password=peadm2;";
         //  private string connectionString_Teststackedplan = "Data Source=SVG01MSSQL09;Initial Catalog=StackPlan;User ID=peadm2;Password=peadm2;";// development test database
         public Form1()
         {
             InitializeComponent();
+            this.FormBorderStyle = FormBorderStyle.FixedDialog;
+
         }
 
         private void Form1_Load(object sender, EventArgs e)
@@ -29,7 +31,7 @@ namespace Stackplan_loadtest
             this.StartPosition = FormStartPosition.CenterScreen;
             this.Text = "Stack Plan backend data Processing";
             autoRunTimer = new Timer();
-            autoRunTimer.Interval = 5 * 60 * 1000; // 5 minutes in milliseconds
+            autoRunTimer.Interval = 3 * 60 * 1000; // 5 minutes in milliseconds changed to 3 minutes
             autoRunTimer.Tick += AutoRunTimer_Tick;
             autoRunTimer.Start();
         }
@@ -154,6 +156,8 @@ namespace Stackplan_loadtest
                         button2_Click(null, EventArgs.Empty);
                         button17_Click(null, EventArgs.Empty);
                         button27_Click(null, EventArgs.Empty);
+                        button32_Click(null, EventArgs.Empty);
+
                         // Step 3: Update or insert last_run to today's date and time
                         using (SqlCommand updateCmd = new SqlCommand(@"
                     MERGE sync_config AS target
@@ -448,10 +452,10 @@ WHERE die = @die AND soNum = @soNum;
             cmd.Parameters.AddWithValue("@totalQuantity", row["totalQuantity"]);
             cmd.Parameters.AddWithValue("@quantityInBaskets", row["quantityInBaskets"]);
             cmd.Parameters.AddWithValue("@temper", row["temper"]);
-            cmd.Parameters.AddWithValue("@length", row["length"]);
+            cmd.Parameters.AddWithValue("@length", row["billetLength"]);
             cmd.Parameters.AddWithValue("@linearDencity", row["linearDencity"]);
             cmd.Parameters.AddWithValue("@profileSpacing", row["profileSpacing"]);
-            cmd.Parameters.AddWithValue("@doubleLength",1);
+            cmd.Parameters.AddWithValue("@doubleLength",0);
             cmd.Parameters.AddWithValue("@inComb", row["inComb"]);
             cmd.Parameters.AddWithValue("@onNextBasket", row["onNextBasket"]);
             cmd.Parameters.AddWithValue("@onNextLayer", 1);
@@ -1028,7 +1032,7 @@ WHERE die = @die AND soNum = @soNum;
                     }
                     else
                     {
-                        return "No active job found.";
+                        return "No Active Job.";
                     }
                 }
             }
@@ -1959,7 +1963,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         INSERT INTO [StackPlan].[dbo].[epicsProduction2]
             (sonum, DIE, totalQuantity, quantityInBaskets, productionOrder, pressNum,status,onNextLayer,doubleLength)
         VALUES
-            (@sonum, @die, @totalQty, 0, @productionOrder, @pressNum,0,1,1);
+            (@sonum, @die, @totalQty, 0, @productionOrder, @pressNum,0,1,0);
     ";
 
             using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
@@ -2060,7 +2064,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         INSERT INTO [StackPlan].[dbo].[epicsProduction2]
             (sonum, DIE, totalQuantity, quantityInBaskets, productionOrder, pressNum,status,onNextLayer,doubleLength)
         VALUES
-            (@sonum, @die, @totalQty, 0, @productionOrder, @pressNum,0,1,1);
+            (@sonum, @die, @totalQty, 0, @productionOrder, @pressNum,0,1,0);
     ";
 
             using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
@@ -2156,7 +2160,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         INSERT INTO [StackPlan].[dbo].[epicsProduction2]
             (sonum, DIE, totalQuantity, quantityInBaskets, productionOrder, pressNum,status,onNextLayer,doubleLength)
         VALUES
-            (@sonum, @die, @qty, 0, @order, @pressNum,0,1,1);
+            (@sonum, @die, @qty, 0, @order, @pressNum,0,1,0);
     ";
 
             using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
@@ -2539,12 +2543,12 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 }
             }
         }
-
+       
         private void button14_Click(object sender, EventArgs e)
         {
       UpdateProductionFromBasket("SAE01PRESS01",connectionString,connectionString_Teststackedplan,txtLbasketC1,txtLbasketP1,txtPrevJ1,txtdieP1,txtPpos1,1, txtLayerIDP1);
       UpdateProductionFromBasket("SAE01PRESS02",connectionString,connectionString_Teststackedplan,txtLbasketC2,txtLbasketP2,txtPrevJ2,txtdieP2,txtPpos2,2, txtLayerIDP2);
-            btnStartP2_Click(sender, e);
+         //   btnStartP2_Click(sender, e);
          //   MarkUserForUpdate("admin");
         }
         private void UpdateCurrentBasketShiftStatus(
@@ -2584,9 +2588,9 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             string sumPCSQuery = $@"
         SELECT SUM(ISNULL(PCS, 0))
         FROM [{pressServerName}].[APEX].[dbo].[LAYER]
-        WHERE BASKET_ID != @currentBasket and SAW_JOB_ID = @layerID;
+         WHERE BASKET_ID != @currentBasket and SAW_JOB_ID = @layerID;
     ";
-
+            // WHERE BASKET_ID != @currentBasket and SAW_JOB_ID = @layerID; old clause
             using (SqlConnection connEDW = new SqlConnection(connectionString_EDW))
             using (SqlCommand cmdSum = new SqlCommand(sumPCSQuery, connEDW))
             {
@@ -2673,12 +2677,32 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         {
             MarkUserForUpdate("admin");
         }
+        private void SetBasketsToNull(string connectionString)
+        {
+            string query = "UPDATE epicsproduction2 SET baskets = NULL";
 
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(connectionString))
+                {
+                    conn.Open();
+                    using (SqlCommand cmd = new SqlCommand(query, conn))
+                    {
+                        cmd.ExecuteNonQuery(); // No user feedback
+                    }
+                }
+            }
+            catch
+            {
+                // Swallow exceptions silently — use cautiously in production
+            }
+        }
         private void button17_Click(object sender, EventArgs e)
         {
             ReorderProductionOrderByPress(1);
             ReorderProductionOrderByPress(2);
-            MarkUserForUpdate("admin");
+            SetBasketsToNull(connectionString_stackplan);
+
         }
         public void LoadSawJobData(
       string sqlServerName,
@@ -2801,38 +2825,94 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         {
             await Task.Run(() => Invoke(new EventHandler(button19_Click), this, EventArgs.Empty));
         }
+
+        private static async Task<bool> IsDatabaseAvailableAsync(string connectionString)
+        {
+            try
+            {
+                using (var conn = new SqlConnection(connectionString))
+                {
+                    conn.ConnectionString += ";Connect Timeout=3;";
+                    await conn.OpenAsync();
+                    return true;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+        private async Task<bool> AreAllDatabasesAvailableAsync()
+        {
+            if (!await IsDatabaseAvailableAsync(connectionString))
+                return false;
+
+            if (!await IsDatabaseAvailableAsync(connectionString_stackplan))
+                return false;
+
+            if (!await IsDatabaseAvailableAsync(connectionString_Teststackedplan))
+                return false;
+
+            return true;
+        }
+
         private async void button19_Click(object sender, EventArgs e)
         {
+
+            // Check databases first
+            if (!await AreAllDatabasesAvailableAsync())
+            {
+                label50.Text = "Database unavailable. Waiting for retry...";
+                progressBar1.Value = 0;
+                return; // graceful exit — timer will call again
+            }
+            label50.Text = "Database available.";
             progressBar1.Minimum = 0;
-            progressBar1.Maximum = 22;
+            progressBar1.Maximum = 34;
             progressBar1.Value = 0;
             progressBar1.ForeColor = Color.Pink;
             btnLoadData_Click(sender, e);
             var steps = new List<Action>
     {
-        () => button17_Click(null, EventArgs.Empty),
-        () => btnStartP2_Click(null, EventArgs.Empty),
-        () => button18_Click(null, EventArgs.Empty),
-        () => button6_Click(null, EventArgs.Empty),
-        () => button7_Click(null, EventArgs.Empty),
-        () => button8_Click(null, EventArgs.Empty),
-        () => button9_Click(null, EventArgs.Empty),
-        () => button10_Click(null, EventArgs.Empty),
-        () => button11_Click(null, EventArgs.Empty),
-        () => button12_Click(null, EventArgs.Empty),
-        () => button14_Click(null, EventArgs.Empty),
-        () => button15_Click(null, EventArgs.Empty),
-        () => button16_Click(null, EventArgs.Empty),
-        () => button18_Click(null, EventArgs.Empty),// repeated, if intended
+        () => button17_Click(null, EventArgs.Empty), //0
+        () => btnStartP2_Click(null, EventArgs.Empty),//1
+        () => button18_Click(null, EventArgs.Empty),//2
+        () => button40_Click(null, EventArgs.Empty),//3
+        () => button6_Click(null, EventArgs.Empty),//4
+        () => button7_Click(null, EventArgs.Empty),//5
+        () => button8_Click(null, EventArgs.Empty),//6
+        () => button9_Click(null, EventArgs.Empty),//7
+        () => button10_Click(null, EventArgs.Empty),//8
+        () => button11_Click(null, EventArgs.Empty),//9
+        () => button12_Click(null, EventArgs.Empty),//10
+   //     () => button14_Click(null, EventArgs.Empty),
+        () => button15_Click(null, EventArgs.Empty),//11
+        () => button16_Click(null, EventArgs.Empty),//12
+        () => button18_Click(null, EventArgs.Empty),// repeated, if intended13
      
-        () => button21_Click(null, EventArgs.Empty),
-        () => button24_Click(null, EventArgs.Empty),
-        () => button25_Click(null, EventArgs.Empty),
-        () => button26_Click(null, EventArgs.Empty),
-        () => button28_Click(null, EventArgs.Empty),
-         () => button23_Click(null, EventArgs.Empty),
-        () => button29_Click(null, EventArgs.Empty),
-        () => button16_Click(null, EventArgs.Empty)
+        () => button21_Click(null, EventArgs.Empty),//14
+        () => button24_Click(null, EventArgs.Empty),//15
+        () => button25_Click(null, EventArgs.Empty),//16
+        () => button26_Click(null, EventArgs.Empty),//17
+        () => button28_Click(null, EventArgs.Empty),//18
+      //   () => button23_Click(null, EventArgs.Empty),
+      // () => button29_Click(null, EventArgs.Empty),
+         () => button31_Click(null, EventArgs.Empty),//19
+         () => button33_Click(null, EventArgs.Empty),//20
+         () => button36_Click(null, EventArgs.Empty),//21
+         () => button16_Click(null, EventArgs.Empty),//22
+         () => button17_Click(null, EventArgs.Empty),//23
+         () => button29_Click(null, EventArgs.Empty),//24
+         () => button34_Click(null, EventArgs.Empty),//25
+         () => button35_Click(null, EventArgs.Empty),//26
+         () => button32_Click(null, EventArgs.Empty),//27
+         () => button37_Click(null, EventArgs.Empty),//28
+         () => button38_Click(null, EventArgs.Empty),//29
+         () => button39_Click(null, EventArgs.Empty),//30
+          //    () => button23_Click(null, EventArgs.Empty),
+         () => button14_Click(null, EventArgs.Empty),//31
+           () => button23_Click(null, EventArgs.Empty),//32
+         () => button16_Click(null, EventArgs.Empty)//33
     };
 
             for (int i = 0; i < steps.Count; i++)
@@ -2840,8 +2920,8 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 steps[i].Invoke();
 
                 // Let the UI update and avoid freezing
-                await Task.Delay(100);
-
+                await Task.Delay(100); //change back to 100
+                label43.Text = i.ToString();
                 progressBar1.Value = i + 1;
             }
             progressBar1.Value = 0;
@@ -3138,7 +3218,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
             try
             {
-                using (SqlConnection conn = new SqlConnection(connectionString))
+                using (SqlConnection conn = new SqlConnection(connectionString_stackplan))
                 using (SqlCommand cmd = new SqlCommand(query, conn))
                 {
                     conn.Open();
@@ -3213,7 +3293,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         INSERT INTO [StackPlan].[dbo].[epicsProduction2]
             (sonum, DIE, totalQuantity, quantityInBaskets, productionOrder, pressNum, status, onNextLayer, doubleLength, temper)
         VALUES
-            (@sonum, @die, @totalQty, 0, @productionOrder, @pressNum, 0, 1, 1, @temper);
+            (@sonum, @die, @totalQty, 0, @productionOrder, @pressNum, 0, 1, 0, @temper);
     ";
 
             string updateSql = @"
@@ -3280,11 +3360,12 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             int productionOrder2 = int.TryParse(txtEpos2.Text.Trim(), out po) ? po : 0;
             int pressNum2 = 2;
             string temper2 = txtTemperE2.Text.Trim();
-            if (string.IsNullOrEmpty(sonum2))
+            if (!string.IsNullOrEmpty(sonum2))
             {
-                return; // Exit the method early if sonum2 is empty or null
+                UpdateOrInsertEpicsProduction2(sonum2, die2, totalQty2, productionOrder2, pressNum2, temper2);
+
             }
-            UpdateOrInsertEpicsProduction2(sonum2, die2, totalQty2, productionOrder2, pressNum2, temper2);
+           // UpdateOrInsertEpicsProduction2(sonum2, die2, totalQty2, productionOrder2, pressNum2, temper2);
 
             // PRESS 1
             string sonum1 = txtExtJ1.Text.Trim();
@@ -3369,11 +3450,13 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             UPDATE pc
             SET
                 pc.inComb = CASE 
-                              WHEN d.UserAlpha2 = 'Y' THEN 1 
+                              WHEN d.UserAlpha14 = 'H' THEN 1 
                               ELSE 0 
                             END,
                 pc.angle = ISNULL(d.UserNumeric7, 0),
-                pc.interProfileSpace = ISNULL(d.UserNumeric9, 0)
+                pc.interProfileSpace = ISNULL(d.UserNumeric9, 0),
+                pc.multiplicity = ISNULL(d.UserNumeric10,1)
+
             FROM [StackPlan].[dbo].[profileCode] pc
             JOIN [epics].[foy].[die] d 
                 ON pc.die = TRY_CAST(d.DieNum AS INT);
@@ -3406,9 +3489,11 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             string sql = @"
         UPDATE pc
         SET
-            pc.inComb = CASE WHEN d.UserAlpha2 = 'Y' THEN 1 ELSE 0 END,
+            pc.inComb = CASE WHEN d.UserAlpha14 = 'H' THEN 1 ELSE 0 END,
             pc.angle = ISNULL(d.UserNumeric7, 0),
-            pc.interProfileSpace = ISNULL(d.UserNumeric9, 0)
+            pc.interProfileSpace = ISNULL(d.UserNumeric9, 0),
+            pc.multiplicity = ISNULL(d.UserNumeric10,1)
+
         FROM [StackPlan].[dbo].[profileCode] pc
         JOIN [epics].[foy].[die] d 
           ON pc.die = TRY_CAST(d.DieNum AS INT)
@@ -3515,6 +3600,551 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             UpdateStatusIfLbEmpty(1,txtPrevJ1.Text,txtdieP1.Text,txtLbasketP1.Text );
             UpdateStatusIfLbEmpty(2,txtPrevJ2.Text,txtdieP2.Text, txtLbasketP2.Text );
         }
+        private void UpdateProductionOrders(int pressnum, string productionOrder, string sonum, string die)
+        {
+           
+            string query = @"
+        UPDATE epicsproduction2
+        SET productionOrder = productionOrder + 1
+        WHERE pressnum = @Pressnum
+          AND productionOrder = @ProductionOrder
+          AND NOT (pressnum = @Pressnum AND sonum = @Sonum AND die = @Die)
+    ";
+
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                {
+                    conn.Open();
+                    using (SqlCommand cmd = new SqlCommand(query, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@Pressnum", pressnum);
+                        cmd.Parameters.AddWithValue("@ProductionOrder", productionOrder);
+                        cmd.Parameters.AddWithValue("@Sonum", sonum);
+                        cmd.Parameters.AddWithValue("@Die", die);
+
+                        cmd.ExecuteNonQuery(); // Silent execution
+                    }
+                }
+            }
+            catch
+            {
+                // Swallow exceptions silently — optional logging can be added
+            }
+        }
+
+        private void button31_Click(object sender, EventArgs e)
+        {
+            int pressnum = 2; // or 1 — depending on your need
+            string epos = txtEpos2.Text;
+            string sonum = txtExtJ2.Text;
+            string die = txtdieE2.Text;
+
+            UpdateProductionOrders(pressnum, epos, sonum, die);
+            pressnum = 1; // or 1 — depending on your need
+            epos = txtEpos1.Text;
+            sonum = txtExtJ1.Text;
+            die = txtdieE1.Text;
+            UpdateProductionOrders(pressnum, epos, sonum, die);
+        }
+        private void UpdateLengthFromLinkedServer(string linkedServerName)
+        {
+            string sql = $@"
+    UPDATE ep
+    SET ep.length = vw.extrude_len,ep.doubleLength = 0
+    FROM stackplan.dbo.epicsproduction2 ep
+    CROSS APPLY (
+        SELECT 
+            LEFT(ep.soNum, CHARINDEX('-', ep.soNum) + CHARINDEX('-', STUFF(ep.soNum, 1, CHARINDEX('-', ep.soNum), '')) - 1) AS wo_item,
+            TRY_CAST(RIGHT(ep.soNum, CHARINDEX('-', REVERSE(ep.soNum)) - 1) AS INT) AS wo_lot
+    ) parsed
+    OUTER APPLY (
+        SELECT TOP 1 extrude_len
+        FROM [{linkedServerName}].[APEX].[dbo].[V_WORKORDER] vw
+        WHERE vw.wo_item = parsed.wo_item
+          AND vw.wo_lot = parsed.wo_lot
+    ) vw
+    WHERE vw.extrude_len IS NOT NULL;
+    ";
+
+            using (SqlConnection conn = new SqlConnection(connectionString_stackplan))
+            using (SqlCommand cmd = new SqlCommand(sql, conn))
+            {
+                conn.Open();
+                int rowsAffected = cmd.ExecuteNonQuery();
+              //  MessageBox.Show($"{rowsAffected} rows updated from {linkedServerName}.", "Update Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+
+        private void button32_Click(object sender, EventArgs e)
+        {
+            UpdateLengthFromLinkedServer("SAE01PRESS02");
+            UpdateLengthFromLinkedServer("SAE01PRESS01");
+        }
+        private void UpdateLengthForSoNum(string linkedServerName, TextBox txtCurrJ)
+        {
+            string soNum = txtCurrJ.Text.Trim();
+            if (string.IsNullOrEmpty(soNum))
+                return;
+
+            string sql = $@"
+    UPDATE ep
+    SET ep.length = vw.extrude_len,ep.doubleLength = 0
+    FROM stackplan.dbo.epicsproduction2 ep
+    CROSS APPLY (
+        SELECT 
+            LEFT(ep.soNum, CHARINDEX('-', ep.soNum) + CHARINDEX('-', STUFF(ep.soNum, 1, CHARINDEX('-', ep.soNum), '')) - 1) AS wo_item,
+            TRY_CAST(RIGHT(ep.soNum, CHARINDEX('-', REVERSE(ep.soNum)) - 1) AS INT) AS wo_lot
+    ) parsed
+    OUTER APPLY (
+        SELECT TOP 1 extrude_len
+        FROM [{linkedServerName}].[APEX].[dbo].[V_WORKORDER] vw
+        WHERE vw.wo_item = parsed.wo_item
+          AND vw.wo_lot = parsed.wo_lot
+    ) vw
+    WHERE vw.extrude_len IS NOT NULL
+      AND ep.soNum = @SoNum;
+    ";
+
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(connectionString_stackplan))
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@SoNum", soNum);
+                    conn.Open();
+                    cmd.ExecuteNonQuery();
+                }
+            }
+            catch
+            {
+                // silently ignore errors or optionally handle them differently
+            }
+        }
+
+        private void button33_Click(object sender, EventArgs e)
+        {
+            if (chkboxCStackplan2.Checked)
+            {
+                UpdateLengthForSoNum("SAE01PRESS02", txtCurrJ2);
+            }
+
+            if (chkboxCStackplan1.Checked)
+            {
+                UpdateLengthForSoNum("SAE01PRESS01", txtCurrJ1);
+            }
+        }
+        private void ClearPressListBox(int pressNum)
+        {
+            if (pressNum == 1)
+            {
+                Lbpress1.Items.Clear();
+            }
+            else if (pressNum == 2)
+            {
+                Lbpress2.Items.Clear();
+            }
+        }
+        private void UpdatePressListBoxWithSumPCSByLayer(
+    string pressServerName,
+    TextBox txtBasketCurrent,
+    TextBox txtLayerId,
+    ListBox targetListBox)
+        {
+            string basketCurrent = txtBasketCurrent.Text.Trim();
+            if (string.IsNullOrEmpty(basketCurrent))
+                return;
+
+            if (!int.TryParse(txtLayerId.Text.Trim(), out int layerId))
+                return;
+
+            string pcsSumQuery = $@"
+        SELECT layer, SUM(ISNULL(PCS, 0)) AS SumPCS
+        FROM [{pressServerName}].[APEX].[dbo].[LAYER]
+        WHERE BASKET_ID = @basketId AND SAW_JOB_ID = @layerID
+        GROUP BY layer
+        ORDER BY layer DESC;
+    ";
+
+            var pcsByLayer = new List<(int Layer, int SumPCS)>();
+
+            using (SqlConnection connEDW = new SqlConnection(connectionString))
+            using (SqlCommand cmdPCS = new SqlCommand(pcsSumQuery, connEDW))
+            {
+                cmdPCS.Parameters.AddWithValue("@basketId", basketCurrent);
+                cmdPCS.Parameters.AddWithValue("@layerID", layerId);
+
+                try
+                {
+                    connEDW.Open();
+                    using (SqlDataReader reader = cmdPCS.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            int layer = reader.GetInt32(0);
+                            int sumPCS = reader.GetInt32(1);
+                            pcsByLayer.Add((layer, sumPCS));
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    // handle exception if needed
+                    return;
+                }
+            }
+
+            targetListBox.Items.Clear();
+
+            if (pcsByLayer.Count == 0)
+            {
+                targetListBox.Items.Add("No PCS data found.");
+                return;
+            }
+
+            foreach (var (layer, sumPCS) in pcsByLayer)
+            {
+                targetListBox.Items.Add($"L={layer}: T= {sumPCS}");
+            }
+        }
+
+
+        private void button34_Click(object sender, EventArgs e)
+        {
+            ClearPressListBox(1);  // Clears Lbpress1
+            ClearPressListBox(2);  // Clears Lbpress2
+                                   // For press 1
+
+
+            UpdatePressListBoxWithSumPCSByLayer("SAE01PRESS01", txtLbasketC1, txtLayerIDC1, Lbpress1);
+            UpdatePressListBoxWithSumPCSByLayer("SAE01PRESS02", txtLbasketC2, txtLayerIDC2, Lbpress2);
+        }
+        public static void SyncPressData(int pressNum, string currj, int currdie, int csawjob)
+        {
+            string sourceServer = pressNum == 1 ? "SAE01PRESS01" : "SAE01PRESS02";
+            string sourceConnStr = connectionString;
+            string targetConnStr = connectionString_stackplan;
+         
+
+        string fetchSql = $@"
+WITH LayerGrouped AS (
+    SELECT
+        MAX(id) AS id,
+        layer,
+        basket_id,
+        SUM(pcs) AS total_pcs
+    FROM [{sourceServer}].[APEX].[dbo].[LAYER]
+    WHERE saw_job_id = @sawjob
+    GROUP BY layer, basket_id
+),
+Numbered AS (
+    SELECT *,
+           (ROW_NUMBER() OVER (PARTITION BY basket_id ORDER BY layer) -1) AS Ln_basket,
+           @sonum AS sonum,
+           @dienumber AS dienumber
+    FROM LayerGrouped
+)
+SELECT
+    sonum,
+    dienumber,
+    id,
+    layer,
+    basket_id,
+    total_pcs,
+    Ln_basket
+FROM Numbered
+ORDER BY id DESC;
+";
+
+            using (SqlConnection sourceConn = new SqlConnection(sourceConnStr))
+            using (SqlCommand fetchCmd = new SqlCommand(fetchSql, sourceConn))
+            {
+                fetchCmd.Parameters.AddWithValue("@sawjob", csawjob);
+                fetchCmd.Parameters.AddWithValue("@sonum", currj);
+                fetchCmd.Parameters.AddWithValue("@dienumber", currdie);
+
+                sourceConn.Open();
+                using (SqlDataReader reader = fetchCmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        string sonum = reader["sonum"].ToString();
+                        string dienumber = reader["dienumber"].ToString();
+                        int id = Convert.ToInt32(reader["id"]);
+                        int layer = Convert.ToInt32(reader["layer"]);
+                        int basket_id = Convert.ToInt32(reader["basket_id"]);
+                        int total_pcs = Convert.ToInt32(reader["total_pcs"]);
+                        int ln_basket = Convert.ToInt32(reader["Ln_basket"]);
+
+                        using (SqlConnection targetConn = new SqlConnection(targetConnStr))
+                        {
+                            string upsertSql = @"
+IF EXISTS (
+    SELECT 1 FROM LayerSummary
+    WHERE sonum = @sonum AND dienumber = @dienumber AND basket_id = @basket_id AND Ln_basket = @ln_basket
+)
+BEGIN
+    UPDATE LayerSummary
+    SET total_pcs = @total_pcs, id = @id, layer = @layer, sawjob = @sawjob, pressnum = @pressnum
+    WHERE sonum = @sonum AND dienumber = @dienumber AND basket_id = @basket_id AND Ln_basket = @ln_basket
+END
+ELSE
+BEGIN
+    INSERT INTO LayerSummary (sonum, dienumber, id, layer, basket_id, total_pcs, Ln_basket, sawjob, pressnum)
+    VALUES (@sonum, @dienumber, @id, @layer, @basket_id, @total_pcs, @ln_basket, @sawjob, @pressnum)
+END";
+
+                            using (SqlCommand upsertCmd = new SqlCommand(upsertSql, targetConn))
+                            {
+                                upsertCmd.Parameters.AddWithValue("@sonum", sonum);
+                                upsertCmd.Parameters.AddWithValue("@dienumber", dienumber);
+                                upsertCmd.Parameters.AddWithValue("@id", id);
+                                upsertCmd.Parameters.AddWithValue("@layer", layer);
+                                upsertCmd.Parameters.AddWithValue("@basket_id", basket_id);
+                                upsertCmd.Parameters.AddWithValue("@total_pcs", total_pcs);
+                                upsertCmd.Parameters.AddWithValue("@ln_basket", ln_basket);
+                                upsertCmd.Parameters.AddWithValue("@sawjob", csawjob);
+                                upsertCmd.Parameters.AddWithValue("@pressnum", pressNum);
+
+                                targetConn.Open();
+                                upsertCmd.ExecuteNonQuery();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+
+        private void button35_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                // ----- Press 1 -----
+                if (!string.IsNullOrWhiteSpace(txtLayerIDC1.Text))
+                {
+                    string sonum1 = txtCurrJ1.Text.Trim();
+                    int dienumber1 = int.Parse(txtDie1.Text.Trim());
+                    int csawjob1 = int.Parse(txtLayerIDC1.Text.Trim());
+
+                    SyncPressData(1, sonum1, dienumber1, csawjob1);
+                }
+
+                // ----- Press 2 -----
+                if (!string.IsNullOrWhiteSpace(txtLayerIDC2.Text))
+                {
+                    string sonum2 = txtCurrJ2.Text.Trim();
+                    int dienumber2 = int.Parse(txtDie2.Text.Trim());
+                    int csawjob2 = int.Parse(txtLayerIDC2.Text.Trim());
+
+                    SyncPressData(2, sonum2, dienumber2, csawjob2);
+                }
+            }
+            catch
+            {
+                // Suppress all errors silently
+            }
+        }
+
+        private void button36_Click(object sender, EventArgs e)
+      
+          
+        {
+            //string connectionString = "Data Source=YOUR_SERVER;Initial Catalog=YOUR_DATABASE;Integrated Security=True";
+
+            string sql = @"
+    UPDATE ep
+    SET linearDencity = CAST(
+        CASE 
+            WHEN die_data.ActWt > die_data.PrintWt THEN die_data.ActWt
+            ELSE die_data.PrintWt
+        END AS FLOAT
+    )
+    FROM epicsProduction2 ep
+    INNER JOIN [Epics].[foy].[Die] die_data
+        ON CAST(ep.die AS VARCHAR) = die_data.dienum
+";
+
+            try
+            {
+                using (SqlConnection connection = new SqlConnection(connectionString_stackplan))
+                {
+                    connection.Open();
+                    using (SqlCommand command = new SqlCommand(sql, connection))
+                    {
+                        int rowsAffected = command.ExecuteNonQuery();
+                    //    MessageBox.Show($"Update successful. {rowsAffected} rows affected.");
+                    }
+                }
+            }
+            catch 
+            {
+             //   MessageBox.Show("Error: " + ex.Message);
+            }
+        }
+
+        private void button37_Click(object sender, EventArgs e)
+        {
+            string sql = @"
+        UPDATE ep
+        SET ep.totalQuantity = ls.sum_total_pcs
+        FROM [StackPlan].[dbo].[epicsProduction2] ep
+        INNER JOIN (
+            SELECT
+                pressnum,
+                dienumber,
+                sonum,
+                SUM(total_pcs) AS sum_total_pcs
+            FROM [StackPlan].[dbo].[LayerSummary]
+            GROUP BY pressnum, dienumber, sonum
+        ) ls
+        ON ep.pressNum = ls.pressnum
+        AND ep.die = ls.dienumber
+        AND ep.soNum = ls.sonum
+        WHERE ls.sum_total_pcs > ep.totalQuantity;
+    ";
+
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    conn.Open();
+                    cmd.ExecuteNonQuery();
+                    // No feedback
+                }
+            }
+            catch
+            {
+                // Optionally log the error or ignore silently
+            }
+        }
+
+        private void button38_Click(object sender, EventArgs e)
+        {
+            {
+                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                {
+                    using (SqlCommand cmd = new SqlCommand("dbo.UpdateProfileCodeSpacers", conn))
+                    {
+                        cmd.CommandType = CommandType.StoredProcedure;
+
+                        try
+                        {
+                            conn.Open();
+                            cmd.ExecuteNonQuery();
+                       //     MessageBox.Show("Stored procedure executed successfully!");
+                        }
+                        catch (Exception ex)
+                        {
+                        //    MessageBox.Show("Error executing stored procedure: " + ex.Message);
+                        }
+                    }
+                }
+            }
+        }
+
+        private void button39_Click(object sender, EventArgs e)
+        {
+
+            // Define the SQL update command
+            string sql = @"
+WITH CTE AS (
+    SELECT
+        *,
+        LEAD([tid]) OVER (PARTITION BY [pressnum] ORDER BY [productionorder]) AS NextTid
+    FROM [StackPlan].[dbo].[epicsProduction2]
+),
+ToUpdate AS (
+    SELECT tid FROM CTE WHERE [length] > 7619
+
+    UNION ALL
+
+    SELECT NextTid FROM CTE WHERE [length] > 7619 AND NextTid IS NOT NULL
+)
+UPDATE ep
+SET [onNextBasket] = 1
+FROM [StackPlan].[dbo].[epicsProduction2] ep
+INNER JOIN ToUpdate tu ON ep.tid = tu.tid;
+    ";
+
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    conn.Open();
+                    int rowsAffected = cmd.ExecuteNonQuery(); // Executes the UPDATE
+
+               //   MessageBox.Show($"{rowsAffected} row(s) updated successfully.");
+                }
+            }
+            catch (Exception ex)
+            {
+        //   MessageBox.Show("Error: " + ex.Message);
+            }
+        }
+        public void SyncPressWorkorders(string pressServer)
+        {
+           // string connectionString = "Server=YOUR_SQL_SERVER;Database=StackPlan;Integrated Security=True;";
+
+            string sql = $@"
+INSERT INTO [StackPlan].[dbo].[epicsProduction2] (
+      sonum,
+      pressnum,
+      die,
+      productionOrder,
+      totalQuantity,
+      length,
+      temper
+)
+SELECT 
+      (wo.wo_item + '-' + CAST(wo.wo_lot AS VARCHAR))           AS sonum,
+      wo.press_id                                               AS pressnum,
+      die.name                                                  AS die,
+      (
+         SELECT COALESCE(MAX(ep.productionOrder), 0) + 1
+         FROM [StackPlan].[dbo].[epicsProduction2] ep
+         WHERE ep.pressnum = wo.press_id
+      )                                                         AS productionOrder,
+      wo.pcs_num,
+      wo.pcs_len,
+      temper.name
+    
+FROM [{pressServer}].[APEX].[dbo].[V_WORKORDER_INFO] info
+JOIN [{pressServer}].[APEX].[dbo].[WORKORDER] wo 
+      ON wo.id = info.id
+LEFT JOIN [{pressServer}].[APEX].[dbo].[DIE] die 
+      ON wo.die_id = die.id
+LEFT JOIN [{pressServer}].[APEX].[dbo].[TEMPER] temper 
+      ON wo.temper_id = temper.id
+WHERE wo.READY = '1'
+  AND wo.WORKORDER_STATUS_ID IN ('1', '40')
+  AND NOT EXISTS (
+        SELECT 1 
+        FROM [StackPlan].[dbo].[epicsProduction2] ep
+        WHERE ep.sonum    = (wo.wo_item + '-' + CAST(wo.wo_lot AS VARCHAR))
+          AND ep.pressnum = wo.press_id
+          AND ep.die      = die.name
+  )
+ORDER BY wo.READY_DT;
+";
+
+            using (SqlConnection con = new SqlConnection(connectionString_stackplan))
+            using (SqlCommand cmd = new SqlCommand(sql, con))
+            {
+                con.Open();
+                int rows = cmd.ExecuteNonQuery();
+             //   MessageBox.Show($"{rows} new rows inserted from {pressServer}.");
+            }
+        }
+
+        private void button40_Click(object sender, EventArgs e)
+        {
+            SyncPressWorkorders("SAE01PRESS01");
+            SyncPressWorkorders("SAE01PRESS02");
+        }
     }
 }
+
 
