@@ -2,10 +2,7 @@
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
-using System.Diagnostics;
 using System.Drawing;
-using System.Linq;
-using System.Security.Policy;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -15,46 +12,30 @@ namespace Stackplan_loadtest
     public partial class Form1 : Form
     {
         private Timer autoRunTimer;
-        private static string connectionString = "Data Source=SAE01MSSQL01;Initial Catalog=EDW;User ID=peadm2;Password=peadm2;"; //edw database
-        private static string connectionString_stackplan = "Data Source=SAE01MSSQL01;Initial Catalog=StackPlan;User ID=peadm2;Password=peadm2;";//live stack[lan database
-        private static string connectionString_Teststackedplan = "Data Source=SAE01MSSQL01;Initial Catalog=StackPlan;User ID=peadm2;Password=peadm2;";
+        private static readonly string connectionString = "Data Source=SAE01MSSQL01;Initial Catalog=EDW;User ID=peadm2;Password=peadm2;"; //edw database
+        private static readonly string connectionString_stackplan = "Data Source=SAE01MSSQL01;Initial Catalog=StackPlan;User ID=peadm2;Password=peadm2;";//live stack[lan database
+        private static readonly string connectionString_Teststackedplan = "Data Source=SAE01MSSQL01;Initial Catalog=StackPlan;User ID=peadm2;Password=peadm2;";
         //  private string connectionString_Teststackedplan = "Data Source=SVG01MSSQL09;Initial Catalog=StackPlan;User ID=peadm2;Password=peadm2;";// development test database
         public Form1()
         {
             InitializeComponent();
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
 
         }
 
         private void Form1_Load(object sender, EventArgs e)
         {
-            this.StartPosition = FormStartPosition.CenterScreen;
-            this.Text = "Stack Plan backend data Processing";
-            autoRunTimer = new Timer();
-            autoRunTimer.Interval = 3 * 60 * 1000; // 5 minutes in milliseconds changed to 3 minutes
+            StartPosition = FormStartPosition.CenterScreen;
+            Text = "Stack Plan backend data Processing";
+            autoRunTimer = new Timer
+            {
+                Interval = 3 * 60 * 1000 // 5 minutes in milliseconds changed to 3 minutes
+            };
             autoRunTimer.Tick += AutoRunTimer_Tick;
             autoRunTimer.Start();
         }
-        public class EpicsProduction_Test
-        {
-            public int tId { get; set; }
-            public string Temper { get; set; }
-            public int PressNum { get; set; }
-            public int OnNextBasket { get; set; }
-        }
-        public class JobInfo
-        {
-            public string Sonum { get; set; }
-            public int Position { get; set; }
-        }
-        public class JobSummary
-        {
-            public string DieNum { get; set; }
-            public string WO_Item { get; set; }
-            public string BasketNum { get; set; }
-            public int TotalGoodPcs { get; set; }
-            public int Qty { get; set; }
-        }
+
+
         public class ProductionQuantities
         {
             public int QuantityInBaskets { get; set; }
@@ -79,7 +60,7 @@ namespace Stackplan_loadtest
                     try
                     {
                         conn.Open();
-                        cmd.ExecuteNonQuery();
+                        _ = cmd.ExecuteNonQuery();
                         Console.WriteLine("Stored procedure executed successfully.");
                     }
                     catch (SqlException ex)
@@ -98,7 +79,7 @@ namespace Stackplan_loadtest
 
         private void btnLoadData_Click(object sender, EventArgs e)
         {
-           
+
             try
             {
                 Cursor.Current = Cursors.WaitCursor; // Change cursor to hourglass
@@ -109,19 +90,19 @@ namespace Stackplan_loadtest
                 RunIfNotExecutedToday("Daily_morning_load", "usp_GetStackLoadPlanFromWorkOrder4B", connectionString);
 
                 // the following runs every time this runs -- schedule every 5 minutes
-              ///////  ExecuteStoredProcedure("UpdateProductionOrderByPressNum", connectionString_stackplan);
-              ///////  ExecuteStoredProcedure("sp_UpdateOnNextBasket", connectionString_stackplan);
+                ///////  ExecuteStoredProcedure("UpdateProductionOrderByPressNum", connectionString_stackplan);
+                ///////  ExecuteStoredProcedure("sp_UpdateOnNextBasket", connectionString_stackplan);
                 // button2_Click(null, EventArgs.Empty);
             }
             finally
             {
                 Cursor.Current = Cursors.Default; // Restore cursor to default
             }
-           // MessageBox.Show("master load complete.");
+            // MessageBox.Show("master load complete.");
         }
         public void RunIfNotExecutedToday(string syncKey, string storedProcedureName, string connectionString)
         {
-            
+
             using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
             {
                 conn.Open();
@@ -132,8 +113,8 @@ namespace Stackplan_loadtest
             FROM sync_config 
             WHERE sync_key = @sync_key", conn))
                 {
-                    checkCmd.Parameters.AddWithValue("@sync_key", syncKey);
-                    var result = checkCmd.ExecuteScalar();
+                    _ = checkCmd.Parameters.AddWithValue("@sync_key", syncKey);
+                    object result = checkCmd.ExecuteScalar();
 
                     DateTime today = DateTime.Today;
 
@@ -149,7 +130,7 @@ namespace Stackplan_loadtest
                             using (SqlCommand runCmd = new SqlCommand(storedProcedureName, connx))
                             {
                                 runCmd.CommandType = CommandType.StoredProcedure;
-                                runCmd.ExecuteNonQuery();
+                                _ = runCmd.ExecuteNonQuery();
                                 TruncateTable("epicsProduction2", connectionString_Teststackedplan);
                             }
                         }
@@ -168,13 +149,13 @@ namespace Stackplan_loadtest
                     WHEN NOT MATCHED THEN
                         INSERT (sync_key, last_run) VALUES (source.sync_key, source.last_run);", conn))
                         {
-                            updateCmd.Parameters.AddWithValue("@sync_key", syncKey);
-                            updateCmd.ExecuteNonQuery();
+                            _ = updateCmd.Parameters.AddWithValue("@sync_key", syncKey);
+                            _ = updateCmd.ExecuteNonQuery();
                         }
                     }
                 }
             }
-           
+
         }
         public void TruncateTable(string tableName, string connectionString)
         {
@@ -184,61 +165,10 @@ namespace Stackplan_loadtest
             using (SqlCommand cmd = new SqlCommand(truncateSql, conn))
             {
                 conn.Open();
-                cmd.ExecuteNonQuery();
+                _ = cmd.ExecuteNonQuery();
             }
         }
-        private int SafeInt(object value)
-        {
-            return value == DBNull.Value || value == null ? 0 : Convert.ToInt32(value);
-        }
-        private DataTable ConvertSummaryListToDataTable(List<JobSummary> summary)
-        {
-            var dt = new DataTable();
-            dt.Columns.Add("DieNum", typeof(string));
-            dt.Columns.Add("WO_Item", typeof(string));
-            dt.Columns.Add("BasketNum", typeof(string));
-            dt.Columns.Add("TotalGoodPcs", typeof(int));
-            dt.Columns.Add("Qty", typeof(int));
 
-            foreach (var item in summary)
-            {
-                dt.Rows.Add(item.DieNum, item.WO_Item, item.BasketNum, item.TotalGoodPcs, item.Qty);
-            }
-
-            return dt;
-        }
-        public void ExecuteStoredProcedure(string storedProcedureName, string connectionString)
-        {
-            try
-            {
-                using (SqlConnection conn = new SqlConnection(connectionString))
-                {
-                    conn.Open();
-
-                    using (SqlCommand cmd = new SqlCommand(storedProcedureName, conn))
-                    {
-                        cmd.CommandType = CommandType.StoredProcedure;
-                        cmd.ExecuteNonQuery();
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                LogErrorToDatabase(ex, storedProcedureName, connectionString);
-            }
-        }
-        private void ProcessJobsTable(DataTable table)
-        {
-            foreach (DataRow row in table.Rows)
-            {
-                var press = row["Press"];
-                var jobId = row["Press_Job_ID"];
-                var startTime = row["Press_Job_Start"];
-                var dieNum = row["DieNum"];
-
-                Console.WriteLine($"Press: {press}, Job ID: {jobId}, Start Time: {startTime}, DieNum: {dieNum}");
-            }
-        }
 
         private void btnExitApp_Click(object sender, EventArgs e)
         {
@@ -262,14 +192,14 @@ namespace Stackplan_loadtest
 
                     SqlDataAdapter adapter = new SqlDataAdapter(query, conn);
                     DataTable dataTable = new DataTable();
-                    adapter.Fill(dataTable);
+                    _ = adapter.Fill(dataTable);
 
                     dataGridView1.DataSource = dataTable;
                 }
             }
-            catch (Exception )
+            catch (Exception)
             {
-               // MessageBox.Show("Error loading data: " + ex.Message);
+                // MessageBox.Show("Error loading data: " + ex.Message);
             }
             finally
             {
@@ -309,7 +239,7 @@ namespace Stackplan_loadtest
                     string selectQuery = "SELECT * FROM epicsProduction_Test where completed = 0  order by pressnum,productionOrder  ";
                     using (SqlDataAdapter adapter = new SqlDataAdapter(selectQuery, sourceConn))
                     {
-                        adapter.Fill(sourceTable);
+                        _ = adapter.Fill(sourceTable);
                     }
                 }
 
@@ -326,8 +256,8 @@ namespace Stackplan_loadtest
                         string checkQuery = "SELECT COUNT(*) FROM epicsProduction2 WHERE die = @die AND soNum = @soNum";
                         using (SqlCommand checkCmd = new SqlCommand(checkQuery, destConn))
                         {
-                            checkCmd.Parameters.AddWithValue("@die", die);
-                            checkCmd.Parameters.AddWithValue("@soNum", soNum);
+                            _ = checkCmd.Parameters.AddWithValue("@die", die);
+                            _ = checkCmd.Parameters.AddWithValue("@soNum", soNum);
 
                             int exists = (int)checkCmd.ExecuteScalar();
 
@@ -376,7 +306,7 @@ SELECT
                                 using (SqlCommand insertCmd = new SqlCommand(insertQuery, destConn))
                                 {
                                     AddParameters(insertCmd, row, includeTid: false);
-                                    insertCmd.ExecuteNonQuery();
+                                    _ = insertCmd.ExecuteNonQuery();
                                 }
                             }
                             else
@@ -418,7 +348,7 @@ WHERE die = @die AND soNum = @soNum;
                                 using (SqlCommand updateCmd = new SqlCommand(updateQuery, destConn))
                                 {
                                     AddParameters(updateCmd, row, includeTid: false); // no tid needed
-                                    updateCmd.ExecuteNonQuery();
+                                    _ = updateCmd.ExecuteNonQuery();
                                 }
 
                             }
@@ -429,73 +359,51 @@ WHERE die = @die AND soNum = @soNum;
                     string updateUserQuery = "UPDATE users SET needsupdate = 1 WHERE login = 'admin'";
                     using (SqlCommand updateUserCmd = new SqlCommand(updateUserQuery, destConn))
                     {
-                        updateUserCmd.ExecuteNonQuery();
+                        _ = updateUserCmd.ExecuteNonQuery();
                     }
 
-                   // MessageBox.Show("Sync complete.");
+                    // MessageBox.Show("Sync complete.");
                 }
             }
-            catch (Exception )
+            catch (Exception)
             {
-               // System.Diagnostics.Debug.Print(ex.Message);
-              //  MessageBox.Show("Error: " + ex.Message);
+                // System.Diagnostics.Debug.Print(ex.Message);
+                //  MessageBox.Show("Error: " + ex.Message);
             }
         }
         private void AddParameters(SqlCommand cmd, DataRow row, bool includeTid)
         {
             if (includeTid)
-                cmd.Parameters.AddWithValue("@tid", row["tid"]);
-            cmd.Parameters.AddWithValue("@pressNum", row["pressNum"]);
-            cmd.Parameters.AddWithValue("@die", row["die"]);
-            cmd.Parameters.AddWithValue("@productionOrder", row["productionOrder"]);
-            cmd.Parameters.AddWithValue("@status", row["status"]);
-            cmd.Parameters.AddWithValue("@totalQuantity", row["totalQuantity"]);
-            cmd.Parameters.AddWithValue("@quantityInBaskets", row["quantityInBaskets"]);
-            cmd.Parameters.AddWithValue("@temper", row["temper"]);
-            cmd.Parameters.AddWithValue("@length", row["billetLength"]);
-            cmd.Parameters.AddWithValue("@linearDencity", row["linearDencity"]);
-            cmd.Parameters.AddWithValue("@profileSpacing", row["profileSpacing"]);
-            cmd.Parameters.AddWithValue("@doubleLength",0);
-            cmd.Parameters.AddWithValue("@inComb", row["inComb"]);
-            cmd.Parameters.AddWithValue("@onNextBasket", row["onNextBasket"]);
-            cmd.Parameters.AddWithValue("@onNextLayer", 1);
-            cmd.Parameters.AddWithValue("@scheduleDate", row["scheduleDate"]);
-            cmd.Parameters.AddWithValue("@scheduleShift", row["scheduleShift"]);
-            cmd.Parameters.AddWithValue("@soNum", row["soNum"]);
-            cmd.Parameters.AddWithValue("@isVirtual", row["isVirtual"]);
-            cmd.Parameters.AddWithValue("@billetsNo", row["billetsNo"]);
-            cmd.Parameters.AddWithValue("@billetLength", row["billetLength"]);
-            cmd.Parameters.AddWithValue("@billetButtLength", row["billetButtLength"]);
-            cmd.Parameters.AddWithValue("@scrapFrontLength", row["scrapFrontLength"]);
-            cmd.Parameters.AddWithValue("@scrapRearLength", row["scrapRearLength"]);
-            cmd.Parameters.AddWithValue("@runOutLength", row["runOutLength"]);
-            cmd.Parameters.AddWithValue("@dieMultiplicity", row["dieMultiplicity"]);
-            cmd.Parameters.AddWithValue("@baskets", row["baskets"]);
-        }
-        private void LogErrorToDatabase(Exception ex, string storedProcedureName, string connectionString)
-        {
-            string insertSql = @"
-        INSERT INTO ErrorLogs (StoredProcedureName, ErrorMessage, StackTrace)
-        VALUES (@ProcName, @ErrorMessage, @StackTrace);
-    ";
-
-            try
             {
-                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
-                using (SqlCommand cmd = new SqlCommand(insertSql, conn))
-                {
-                    cmd.Parameters.AddWithValue("@ProcName", storedProcedureName ?? (object)DBNull.Value);
-                    cmd.Parameters.AddWithValue("@ErrorMessage", ex.Message);
-                    cmd.Parameters.AddWithValue("@StackTrace", ex.StackTrace ?? (object)DBNull.Value);
+                _ = cmd.Parameters.AddWithValue("@tid", row["tid"]);
+            }
 
-                    conn.Open();
-                    cmd.ExecuteNonQuery();
-                }
-            }
-            catch
-            {
-                // Avoid throwing exceptions in error logging
-            }
+            _ = cmd.Parameters.AddWithValue("@pressNum", row["pressNum"]);
+            _ = cmd.Parameters.AddWithValue("@die", row["die"]);
+            _ = cmd.Parameters.AddWithValue("@productionOrder", row["productionOrder"]);
+            _ = cmd.Parameters.AddWithValue("@status", row["status"]);
+            _ = cmd.Parameters.AddWithValue("@totalQuantity", row["totalQuantity"]);
+            _ = cmd.Parameters.AddWithValue("@quantityInBaskets", row["quantityInBaskets"]);
+            _ = cmd.Parameters.AddWithValue("@temper", row["temper"]);
+            _ = cmd.Parameters.AddWithValue("@length", row["billetLength"]);
+            _ = cmd.Parameters.AddWithValue("@linearDencity", row["linearDencity"]);
+            _ = cmd.Parameters.AddWithValue("@profileSpacing", row["profileSpacing"]);
+            _ = cmd.Parameters.AddWithValue("@doubleLength", 0);
+            _ = cmd.Parameters.AddWithValue("@inComb", row["inComb"]);
+            _ = cmd.Parameters.AddWithValue("@onNextBasket", row["onNextBasket"]);
+            _ = cmd.Parameters.AddWithValue("@onNextLayer", 1);
+            _ = cmd.Parameters.AddWithValue("@scheduleDate", row["scheduleDate"]);
+            _ = cmd.Parameters.AddWithValue("@scheduleShift", row["scheduleShift"]);
+            _ = cmd.Parameters.AddWithValue("@soNum", row["soNum"]);
+            _ = cmd.Parameters.AddWithValue("@isVirtual", row["isVirtual"]);
+            _ = cmd.Parameters.AddWithValue("@billetsNo", row["billetsNo"]);
+            _ = cmd.Parameters.AddWithValue("@billetLength", row["billetLength"]);
+            _ = cmd.Parameters.AddWithValue("@billetButtLength", row["billetButtLength"]);
+            _ = cmd.Parameters.AddWithValue("@scrapFrontLength", row["scrapFrontLength"]);
+            _ = cmd.Parameters.AddWithValue("@scrapRearLength", row["scrapRearLength"]);
+            _ = cmd.Parameters.AddWithValue("@runOutLength", row["runOutLength"]);
+            _ = cmd.Parameters.AddWithValue("@dieMultiplicity", row["dieMultiplicity"]);
+            _ = cmd.Parameters.AddWithValue("@baskets", row["baskets"]);
         }
 
         private void button3_Click(object sender, EventArgs e)
@@ -511,14 +419,14 @@ WHERE die = @die AND soNum = @soNum;
 
                     SqlDataAdapter adapter = new SqlDataAdapter(query, conn);
                     DataTable dataTable = new DataTable();
-                    adapter.Fill(dataTable);
+                    _ = adapter.Fill(dataTable);
 
                     dataGridView4.DataSource = dataTable;
                 }
             }
-            catch (Exception )
+            catch (Exception)
             {
-              //  MessageBox.Show("Error loading data: " + ex.Message);
+                //  MessageBox.Show("Error loading data: " + ex.Message);
             }
             finally
             {
@@ -550,13 +458,13 @@ WHERE die = @die AND soNum = @soNum;
                 {
                     SqlDataAdapter adapter = new SqlDataAdapter(cmd);
                     DataTable table = new DataTable();
-                    adapter.Fill(table);
+                    _ = adapter.Fill(table);
                     targetGridView.DataSource = table;
                 }
             }
-            catch (Exception )
+            catch (Exception)
             {
-              //  MessageBox.Show("Error loading data: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                //  MessageBox.Show("Error loading data: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -650,7 +558,7 @@ WHERE die = @die AND soNum = @soNum;
                     using (SqlCommand cmd = new SqlCommand(query, edwConn))
                     using (SqlDataAdapter adapter = new SqlDataAdapter(cmd))
                     {
-                        adapter.Fill(edwData);
+                        _ = adapter.Fill(edwData);
                     }
                 }
 
@@ -668,9 +576,9 @@ WHERE die = @die AND soNum = @soNum;
 
                         using (SqlCommand checkCmd = new SqlCommand(checkQuery, stackPlanConn))
                         {
-                            checkCmd.Parameters.AddWithValue("@DieNum", row["DieNum"]);
-                            checkCmd.Parameters.AddWithValue("@Press", row["Press"]);
-                            checkCmd.Parameters.AddWithValue("@NeSoNum", row["neSoNum"]);
+                            _ = checkCmd.Parameters.AddWithValue("@DieNum", row["DieNum"]);
+                            _ = checkCmd.Parameters.AddWithValue("@Press", row["Press"]);
+                            _ = checkCmd.Parameters.AddWithValue("@NeSoNum", row["neSoNum"]);
 
                             int count = (int)checkCmd.ExecuteScalar();
 
@@ -683,18 +591,18 @@ WHERE die = @die AND soNum = @soNum;
 
                                 using (SqlCommand updateCmd = new SqlCommand(updateQuery, stackPlanConn))
                                 {
-                                    updateCmd.Parameters.AddWithValue("@DieNum", row["DieNum"]);
-                                    updateCmd.Parameters.AddWithValue("@Press", row["Press"]);
-                                    updateCmd.Parameters.AddWithValue("@NeSoNum", row["neSoNum"]);
+                                    _ = updateCmd.Parameters.AddWithValue("@DieNum", row["DieNum"]);
+                                    _ = updateCmd.Parameters.AddWithValue("@Press", row["Press"]);
+                                    _ = updateCmd.Parameters.AddWithValue("@NeSoNum", row["neSoNum"]);
 
-                                    updateCmd.ExecuteNonQuery();
+                                    _ = updateCmd.ExecuteNonQuery();
                                 }
                             }
                         }
                     }
                 }
 
-               // MessageBox.Show("Update complete.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                // MessageBox.Show("Update complete.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception)
             {
@@ -727,13 +635,13 @@ WHERE die = @die AND soNum = @soNum;
                 using (SqlDataAdapter adapter = new SqlDataAdapter(query, connection))
                 {
                     DataTable table = new DataTable();
-                    adapter.Fill(table);
+                    _ = adapter.Fill(table);
                     targetGridView.DataSource = table;
                 }
             }
-            catch (Exception )
+            catch (Exception)
             {
-             //   MessageBox.Show("Error loading data: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                //   MessageBox.Show("Error loading data: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -779,12 +687,12 @@ WHERE die = @die AND soNum = @soNum;
             using (SqlConnection conn = new SqlConnection(connectionString))
             using (SqlCommand cmd = new SqlCommand(query, conn))
             {
-                cmd.Parameters.AddWithValue("@wo_item", wo_item);
-                cmd.Parameters.AddWithValue("@wo_lot", wo_lot);
+                _ = cmd.Parameters.AddWithValue("@wo_item", wo_item);
+                _ = cmd.Parameters.AddWithValue("@wo_lot", wo_lot);
 
                 SqlDataAdapter adapter = new SqlDataAdapter(cmd);
                 DataTable table = new DataTable();
-                adapter.Fill(table);
+                _ = adapter.Fill(table);
                 dataGridView5.DataSource = table;
             }
         }
@@ -798,12 +706,12 @@ WHERE die = @die AND soNum = @soNum;
             using (SqlConnection conn = new SqlConnection(connectionString))
             using (SqlCommand cmd = new SqlCommand(query, conn))
             {
-                cmd.Parameters.AddWithValue("@wo_item", wo_item);
-                cmd.Parameters.AddWithValue("@wo_lot", wo_lot);
+                _ = cmd.Parameters.AddWithValue("@wo_item", wo_item);
+                _ = cmd.Parameters.AddWithValue("@wo_lot", wo_lot);
 
                 SqlDataAdapter adapter = new SqlDataAdapter(cmd);
                 DataTable table = new DataTable();
-                adapter.Fill(table);
+                _ = adapter.Fill(table);
                 dataGridView6.DataSource = table;
             }
         }
@@ -826,31 +734,11 @@ WHERE die = @die AND soNum = @soNum;
                     }
                     else
                     {
-                 //       MessageBox.Show("Invalid lot number in selected row (dataGridView3).");
+                        //       MessageBox.Show("Invalid lot number in selected row (dataGridView3).");
                     }
                 }
             }
             StyleGrid(dataGridView6);
-        }
-        private void LoadDataToGridView9(string sonum, string die, int pressnum)
-        {
-            string query = @"
-        SELECT * 
-        FROM [stackplan].[dbo].[epicsproduction2]
-        WHERE pressnum = @pressnum AND die = @die AND sonum = @sonum";
-
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
-            using (SqlCommand cmd = new SqlCommand(query, conn))
-            {
-                cmd.Parameters.AddWithValue("@pressnum", pressnum);
-                cmd.Parameters.AddWithValue("@die", die);
-                cmd.Parameters.AddWithValue("@sonum", sonum);
-
-                SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-                DataTable table = new DataTable();
-                adapter.Fill(table);
-                dataGridView9.DataSource = table;
-            }
         }
 
         private void dataGridView7_CellClick(object sender, DataGridViewCellEventArgs e)
@@ -863,7 +751,9 @@ WHERE die = @die AND soNum = @soNum;
 
                 // Optional: skip new row (blank row at the end if AllowUserToAddRows = true)
                 if (clickedRow.IsNewRow)
+                {
                     return;
+                }
 
                 try
                 {
@@ -872,7 +762,7 @@ WHERE die = @die AND soNum = @soNum;
                 }
                 catch (Exception)
                 {
-                 //   MessageBox.Show($"Error processing row: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    //   MessageBox.Show($"Error processing row: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
             /* if (e.RowIndex >= 0)
@@ -904,16 +794,14 @@ WHERE die = @die AND soNum = @soNum;
             //string nconnectionString = "your_connection_string_here"; // Replace with your actual connection string
             //  connectionString_Teststackedplan
             // Get values from grid
-            int die_num = 0;
-            int.TryParse(row.Cells["die_num"].Value?.ToString(), out die_num);
+            _ = int.TryParse(row.Cells["die_num"].Value?.ToString(), out int die_num);
             string sonum = row.Cells["sonum"].Value?.ToString();
             string soitemnum = row.Cells["soitemnum"].Value?.ToString();
             string lot = row.Cells["lot"].Value?.ToString();
 
             string temper = row.Cells["temper"].Value?.ToString();
 
-            int pcs_num = 0;
-            int.TryParse(row.Cells["pcs_num"]?.Value?.ToString(), out pcs_num);
+            _ = int.TryParse(row.Cells["pcs_num"]?.Value?.ToString(), out int pcs_num);
 
             string newSOnum = $"{sonum}-{soitemnum}-{lot}";
             int pressnum; // or get this dynamically if needed
@@ -925,11 +813,11 @@ WHERE die = @die AND soNum = @soNum;
                 {
                     cmd.CommandType = CommandType.StoredProcedure;
 
-                    cmd.Parameters.AddWithValue("@pressnum", pressnum);
-                    cmd.Parameters.AddWithValue("@die_num", die_num);
-                    cmd.Parameters.AddWithValue("@newSOnum", newSOnum ?? (object)DBNull.Value);
-                    cmd.Parameters.AddWithValue("@pcs_num", pcs_num);
-                    cmd.Parameters.AddWithValue("@temper", temper ?? (object)DBNull.Value);
+                    _ = cmd.Parameters.AddWithValue("@pressnum", pressnum);
+                    _ = cmd.Parameters.AddWithValue("@die_num", die_num);
+                    _ = cmd.Parameters.AddWithValue("@newSOnum", newSOnum ?? (object)DBNull.Value);
+                    _ = cmd.Parameters.AddWithValue("@pcs_num", pcs_num);
+                    _ = cmd.Parameters.AddWithValue("@temper", temper ?? (object)DBNull.Value);
 
                     conn.Open();
 
@@ -963,32 +851,7 @@ WHERE die = @die AND soNum = @soNum;
         {
 
         }
-        private void LoadDataToGridView10(string sonum, string die, int pressnum)
-        {
-            string query = @"
-        SELECT * 
-        FROM [stackplan].[dbo].[epicsproduction2]
-        WHERE pressnum = @pressnum AND die = @die AND sonum = @sonum";
 
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
-            using (SqlCommand cmd = new SqlCommand(query, conn))
-            {
-                cmd.Parameters.AddWithValue("@pressnum", pressnum);
-                cmd.Parameters.AddWithValue("@die", die);
-                cmd.Parameters.AddWithValue("@sonum", sonum);
-
-                SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-                DataTable table = new DataTable();
-                adapter.Fill(table);
-                dataGridView10.DataSource = table;
-
-                if (table.Rows.Count == 0)
-                {
-                  //  MessageBox.Show("No matching records found in stackplan.epicsproduction2 (press 2).",
-                  //      "No Results", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-            }
-        }
 
         private void dataGridView8_CellClick(object sender, DataGridViewCellEventArgs e)
         {
@@ -998,7 +861,9 @@ WHERE die = @die AND soNum = @soNum;
 
                 // Optional: skip new row (blank row at the end if AllowUserToAddRows = true)
                 if (clickedRow.IsNewRow)
+                {
                     return;
+                }
 
                 try
                 {
@@ -1006,8 +871,8 @@ WHERE die = @die AND soNum = @soNum;
                     UpsertEpicsProduction(clickedRow, 2);
                 }
                 catch (Exception)
-                {   
-                   // MessageBox.Show($"Error processing row: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                {
+                    // MessageBox.Show($"Error processing row: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }
@@ -1040,7 +905,9 @@ WHERE die = @die AND soNum = @soNum;
         private string GetDieNumberPrefix(string newsonum, string PServer)
         {
             if (string.IsNullOrWhiteSpace(newsonum) || !newsonum.Contains("-"))
+            {
                 return null;
+            }
 
             string dieNumPrefix = null;
 
@@ -1066,7 +933,7 @@ WHERE die = @die AND soNum = @soNum;
             using (SqlConnection conn = new SqlConnection(connectionString_stackplan))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
             {
-                cmd.Parameters.AddWithValue("@input", newsonum);
+                _ = cmd.Parameters.AddWithValue("@input", newsonum);
 
                 try
                 {
@@ -1081,7 +948,7 @@ WHERE die = @die AND soNum = @soNum;
                 }
                 catch (Exception)
                 {
-                  //  MessageBox.Show("Error querying die number: " + ex.Message, "Error");
+                    //  MessageBox.Show("Error querying die number: " + ex.Message, "Error");
                 }
             }
 
@@ -1090,7 +957,9 @@ WHERE die = @die AND soNum = @soNum;
         private string GetPCS_NUM(string newsonum, string PServer)
         {
             if (string.IsNullOrWhiteSpace(newsonum) || !newsonum.Contains("-"))
+            {
                 return null;
+            }
 
             string PCSNumPrefix = null;
 
@@ -1112,7 +981,7 @@ WHERE die = @die AND soNum = @soNum;
             using (SqlConnection conn = new SqlConnection(connectionString_stackplan))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
             {
-                cmd.Parameters.AddWithValue("@input", newsonum);
+                _ = cmd.Parameters.AddWithValue("@input", newsonum);
 
                 try
                 {
@@ -1127,7 +996,7 @@ WHERE die = @die AND soNum = @soNum;
                 }
                 catch (Exception)
                 {
-                 //   MessageBox.Show("Error querying die number: " + ex.Message, "Error");
+                    //   MessageBox.Show("Error querying die number: " + ex.Message, "Error");
                 }
             }
 
@@ -1196,8 +1065,8 @@ WHERE die = @die AND soNum = @soNum;
                 txtdieP1.Text = dieNum;
             }
             Sserver = "SAE01PRESS01";
-          
-           newsonum = txtCurrJ1.Text.Trim();
+
+            newsonum = txtCurrJ1.Text.Trim();
             string PCSNum = GetPCS_NUM(newsonum, Sserver);
 
             if (!string.IsNullOrEmpty(PCSNum))
@@ -1241,17 +1110,17 @@ WHERE die = @die AND soNum = @soNum;
         private void button4_Click(object sender, EventArgs e)
         {
 
-            txtTemperC1.Text=string.Empty;
-            txtTemperE1.Text=string.Empty;
-            txtTemperP1.Text=string.Empty;
+            txtTemperC1.Text = string.Empty;
+            txtTemperE1.Text = string.Empty;
+            txtTemperP1.Text = string.Empty;
             txtTemperC2.Text = string.Empty;
             txtTemperE2.Text = string.Empty;
             txtTemperP2.Text = string.Empty;
 
             txtCurrJ1.Text = string.Empty;
             txtCurrJ2.Text = string.Empty;
-            txtExtJ1.Text= string.Empty;    
-            txtExtJ2.Text = string.Empty;   
+            txtExtJ1.Text = string.Empty;
+            txtExtJ2.Text = string.Empty;
             txtPrevJ1.Text = string.Empty;
             txtPrevJ2.Text = string.Empty;
 
@@ -1273,8 +1142,8 @@ WHERE die = @die AND soNum = @soNum;
             chkboxCStackplan2.Checked = false;
             chkboxPStackplan1.Checked = false;
             chkboxPStackplan2.Checked = false;
-            chkboxEStackplan1.Checked=false;
-            chkboxEStackplan2.Checked=false;
+            chkboxEStackplan1.Checked = false;
+            chkboxEStackplan2.Checked = false;
 
             txtTqtyC1.Text = string.Empty;
             txtTqtyC2.Text = string.Empty;
@@ -1291,23 +1160,23 @@ WHERE die = @die AND soNum = @soNum;
             txtIBE2.Text = string.Empty;
 
             txtCsawQTY1.Text = string.Empty;
-            txtCsawQTY2.Text = string.Empty;    
-            txtPsawQTY1.Text= string.Empty;
-            txtPsawQTY2.Text= string.Empty;
+            txtCsawQTY2.Text = string.Empty;
+            txtPsawQTY1.Text = string.Empty;
+            txtPsawQTY2.Text = string.Empty;
             txtEsawQTY1.Text = string.Empty;
             txtEsawQTY2.Text = string.Empty;
 
 
             txtLbasketC1.Text = string.Empty;
-            txtLbasketC2.Text = string.Empty;   
+            txtLbasketC2.Text = string.Empty;
             txtLbasketP1.Text = string.Empty;
             txtLbasketP2.Text = string.Empty;
             txtLbasketE1.Text = string.Empty;
             txtLbasketE2.Text = string.Empty;
 
-            txtLayerIDC1.Text = string.Empty;   
+            txtLayerIDC1.Text = string.Empty;
             txtLayerIDC2.Text = string.Empty;
-            txtLayerIDP1.Text = string.Empty;   
+            txtLayerIDP1.Text = string.Empty;
             txtLayerIDP2.Text = string.Empty;
             txtLayerIDE1.Text = string.Empty;
             txtLayerIDE2.Text = string.Empty;
@@ -1331,9 +1200,9 @@ WHERE die = @die AND soNum = @soNum;
             using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
             {
-                cmd.Parameters.AddWithValue("@die", die);
-                cmd.Parameters.AddWithValue("@sonum", sonum);
-                cmd.Parameters.AddWithValue("@pressNum", pressNum);
+                _ = cmd.Parameters.AddWithValue("@die", die);
+                _ = cmd.Parameters.AddWithValue("@sonum", sonum);
+                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                 try
                 {
@@ -1348,7 +1217,7 @@ WHERE die = @die AND soNum = @soNum;
                 }
                 catch (Exception)
                 {
-                   // MessageBox.Show("Error getting production order: " + ex.Message, "Error");
+                    // MessageBox.Show("Error getting production order: " + ex.Message, "Error");
                 }
             }
 
@@ -1361,7 +1230,7 @@ WHERE die = @die AND soNum = @soNum;
 
             if (!int.TryParse(dieText, out int die))
             {
-              //  MessageBox.Show($"Invalid DIE number for press {pressNum}.", "Input Error");
+                //  MessageBox.Show($"Invalid DIE number for press {pressNum}.", "Input Error");
                 chkBox.Checked = false;
                 txtCpos.Text = "";
                 return;
@@ -1383,7 +1252,7 @@ WHERE die = @die AND soNum = @soNum;
         private ProductionQuantities GetProductionQuantities(int die, string sonum, int pressNum)
         {
 
-            var result = new ProductionQuantities();
+            ProductionQuantities result = new ProductionQuantities();
 
             string sqlQuery = @"
         SELECT top 1 quantityInBaskets, totalQuantity 
@@ -1394,9 +1263,9 @@ WHERE die = @die AND soNum = @soNum;
             using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
             {
-                cmd.Parameters.AddWithValue("@die", die);
-                cmd.Parameters.AddWithValue("@sonum", sonum);
-                cmd.Parameters.AddWithValue("@pressNum", pressNum);
+                _ = cmd.Parameters.AddWithValue("@die", die);
+                _ = cmd.Parameters.AddWithValue("@sonum", sonum);
+                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                 try
                 {
@@ -1426,7 +1295,7 @@ WHERE die = @die AND soNum = @soNum;
                 }
                 catch (Exception)
                 {
-                  //  MessageBox.Show("Error reading quantities: " + ex.Message, "Error");
+                    //  MessageBox.Show("Error reading quantities: " + ex.Message, "Error");
                 }
             }
 
@@ -1465,165 +1334,8 @@ WHERE die = @die AND soNum = @soNum;
             UpdateQuantities(txtdieP1, txtPrevJ1, 1, txtIBP1, txtTqtyP1);
             UpdateQuantities(txtdieP2, txtPrevJ2, 2, txtIBP2, txtTqtyP2);
         }
-        private void ReorderJobs(int prevPos, int currPos, int pressNum)
-        {
-            // Example: call your SQL reorder logic here,
-            // passing pressNum and the positions.
-            // You’ll probably want to identify the jobs (sonum) at these positions first.
 
-            string prevSonum = GetSonumByPosition(pressNum, prevPos);
-            string currSonum = GetSonumByPosition(pressNum, currPos);
 
-            if (prevSonum == null || currSonum == null)
-            {
-               // MessageBox.Show("Could not find jobs for given positions.");
-                return;
-            }
-
-            // Now run your SQL update to set prevSonum position=12, currSonum position=13
-            // and reorder the rest as we discussed before.
-
-            // Call your SQL reorder method here, e.g.:
-            bool success = UpdateJobPositions(prevSonum, currSonum, prevPos, currPos, pressNum);
-
-            if (success)
-            {
-              //  MessageBox.Show("Jobs reordered successfully.");
-            }
-            else
-            {
-               // MessageBox.Show("Error reordering jobs.");
-            }
-        }
-
-        // Dummy placeholders you need to implement:
-        private string GetSonumByPosition(int pressNum, int position)
-        {
-            string sonum = null;
-
-            string sql = @"
-        SELECT TOP 1 sonum 
-        FROM [StackPlan].[dbo].[epicsProduction2]
-        WHERE pressNum = @pressNum AND productionOrder = @position;
-    ";
-
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
-            using (SqlCommand cmd = new SqlCommand(sql, conn))
-            {
-                cmd.Parameters.AddWithValue("@pressNum", pressNum);
-                cmd.Parameters.AddWithValue("@position", position);
-
-                conn.Open();
-                var result = cmd.ExecuteScalar();
-                if (result != null && result != DBNull.Value)
-                    sonum = result.ToString();
-            }
-
-            return sonum;
-        }
-        private bool UpdateJobPositions(string prevSonum, string currSonum, int prevpos, int currpos, int pressNum)
-        {
-            // Use transaction to ensure atomic update
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
-            {
-                conn.Open();
-                using (SqlTransaction tran = conn.BeginTransaction())
-                {
-                    try
-                    {
-                        // 1) Set previous job to position 12
-                        using (SqlCommand cmd = new SqlCommand(@"
-                    UPDATE [StackPlan].[dbo].[epicsProduction2]
-                    SET productionOrder = @currpos
-                    WHERE sonum = @prevSonum AND pressNum = @pressNum;
-                ", conn, tran))
-                        {
-                            cmd.Parameters.AddWithValue("@prevSonum", prevSonum);
-                            cmd.Parameters.AddWithValue("@pressNum", pressNum);
-                            cmd.Parameters.AddWithValue("@currposs", currpos);
-                            cmd.ExecuteNonQuery();
-                        }
-
-                        // 2) Set current job to position 13
-                        using (SqlCommand cmd = new SqlCommand(@"
-                    UPDATE [StackPlan].[dbo].[epicsProduction2]
-                    SET productionOrder = @currpos 
-                    WHERE sonum = @currSonum AND pressNum = @pressNum;
-                ", conn, tran))
-                        {
-                            cmd.Parameters.AddWithValue("@currSonum", currSonum);
-                            cmd.Parameters.AddWithValue("@pressNum", pressNum);
-                            cmd.Parameters.AddWithValue("@currposs", currpos + 1);
-                            cmd.ExecuteNonQuery();
-                        }
-
-                        // 3) Reorder the rest starting from position 14
-                        using (SqlCommand cmd = new SqlCommand(@"
-                    ;WITH Ordered AS (
-                        SELECT sonum,
-                            ROW_NUMBER() OVER (ORDER BY productionOrder) AS NewPosition
-                        FROM [StackPlan].[dbo].[epicsProduction2]
-                        WHERE pressNum = @pressNum
-                          AND sonum NOT IN (@prevSonum, @currSonum)
-                    )
-                    UPDATE ep
-                    SET productionOrder = o.NewPosition + @newPos
-                    FROM [StackPlan].[dbo].[epicsProduction2] ep
-                    INNER JOIN Ordered o ON ep.sonum = o.sonum
-                    WHERE ep.pressNum = @pressNum;
-                ", conn, tran))
-                        {
-                            cmd.Parameters.AddWithValue("@pressNum", pressNum);
-                            cmd.Parameters.AddWithValue("@prevSonum", prevSonum);
-                            cmd.Parameters.AddWithValue("@currSonum", currSonum);
-                            cmd.Parameters.AddWithValue("@newpos", currpos);
-                            cmd.ExecuteNonQuery();
-                        }
-
-                        tran.Commit();
-                        return true;
-                    }
-                    catch
-                    {
-                        tran.Rollback();
-                        return false;
-                    }
-                }
-            }
-        }
-        private bool TryReorderJobs(string prevPosText, string currPosText, int pressNum)
-        {
-            if (int.TryParse(prevPosText.Trim(), out int prevPos) &&
-                int.TryParse(currPosText.Trim(), out int currPos) &&
-                prevPos != 0 && currPos != 0 && currPos < prevPos)
-            {
-                string prevSonum = GetSonumByPosition(pressNum, prevPos);
-                string currSonum = GetSonumByPosition(pressNum, currPos);
-
-                if (string.IsNullOrEmpty(prevSonum) || string.IsNullOrEmpty(currSonum))
-                {
-                  //  MessageBox.Show($"Could not find jobs at given positions for press {pressNum}.", "Error");
-                    return false;
-                }
-
-                bool success = UpdateJobPositions(prevSonum, currSonum, prevPos, currPos, pressNum);
-                if (success)
-                {
-                   // MessageBox.Show($"Jobs reordered successfully for press {pressNum}.");
-                    return true;
-                }
-                else
-                {
-                   // MessageBox.Show($"Error occurred during reorder for press {pressNum}.");
-                    return false;
-                }
-            }
-            else
-            {
-                // Conditions not met, no reorder
-                return false;
-            }
-        }
         private void AdjustProductionOrder(
     TextBox txtPrevPos,
     TextBox txtCurrPos,
@@ -1658,11 +1370,11 @@ WHERE die = @die AND soNum = @soNum;
                         WHERE sonum = @prevSonum AND DIE = @prevDie AND pressNum = @pressNum;
                     ", conn, tran))
                             {
-                                cmd.Parameters.AddWithValue("@newProductionOrder", newProductionOrder);
-                                cmd.Parameters.AddWithValue("@prevSonum", prevSonum);
-                                cmd.Parameters.AddWithValue("@prevDie", prevDie);
-                                cmd.Parameters.AddWithValue("@pressNum", pressNum);
-                                cmd.ExecuteNonQuery();
+                                _ = cmd.Parameters.AddWithValue("@newProductionOrder", newProductionOrder);
+                                _ = cmd.Parameters.AddWithValue("@prevSonum", prevSonum);
+                                _ = cmd.Parameters.AddWithValue("@prevDie", prevDie);
+                                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
+                                _ = cmd.ExecuteNonQuery();
                             }
 
                             // 2. Update current job
@@ -1672,20 +1384,20 @@ WHERE die = @die AND soNum = @soNum;
                         WHERE sonum = @currSonum AND DIE = @currDie AND pressNum = @pressNum;
                     ", conn, tran))
                             {
-                                cmd.Parameters.AddWithValue("@nextProductionOrder", newProductionOrder + 1);
-                                cmd.Parameters.AddWithValue("@currSonum", currSonum);
-                                cmd.Parameters.AddWithValue("@currDie", currDie);
-                                cmd.Parameters.AddWithValue("@pressNum", pressNum);
-                                cmd.ExecuteNonQuery();
+                                _ = cmd.Parameters.AddWithValue("@nextProductionOrder", newProductionOrder + 1);
+                                _ = cmd.Parameters.AddWithValue("@currSonum", currSonum);
+                                _ = cmd.Parameters.AddWithValue("@currDie", currDie);
+                                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
+                                _ = cmd.ExecuteNonQuery();
                             }
 
                             tran.Commit();
-                        //    MessageBox.Show($"Production order adjusted for press {pressNum}.");
+                            //    MessageBox.Show($"Production order adjusted for press {pressNum}.");
                         }
                         catch (Exception)
                         {
                             tran.Rollback();
-                         //   MessageBox.Show($"Error for press {pressNum}:\n{ex.Message}");
+                            //   MessageBox.Show($"Error for press {pressNum}:\n{ex.Message}");
                         }
                     }
                 }
@@ -1710,17 +1422,17 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
             using (SqlCommand cmd = new SqlCommand(sql, conn))
             {
-                cmd.Parameters.AddWithValue("@pressNum", pressNum);
+                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                 try
                 {
                     conn.Open();
                     int rows = cmd.ExecuteNonQuery();
-                //    MessageBox.Show($"Reordered {rows} jobs for press {pressNum}.");
+                    //    MessageBox.Show($"Reordered {rows} jobs for press {pressNum}.");
                 }
                 catch (Exception)
                 {
-                 //   MessageBox.Show($"Error reordering press {pressNum}:\n{ex.Message}");
+                    //   MessageBox.Show($"Error reordering press {pressNum}:\n{ex.Message}");
                 }
             }
         }
@@ -1729,8 +1441,8 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         {
             AdjustProductionOrder(txtPpos1, txtCpos1, txtPrevJ1, txtdieP1, txtCurrJ1, txtDie1, 1);
             AdjustProductionOrder(txtPpos2, txtCpos2, txtPrevJ2, txtdieP2, txtCurrJ2, txtDie2, 2);
-          //  ReorderProductionOrderByPress(1);
-         //   ReorderProductionOrderByPress(2);
+            //  ReorderProductionOrderByPress(1);
+            //   ReorderProductionOrderByPress(2);
         }
         private void AdjustPreviousJobIfNeeded(
     TextBox txtCurrPos,
@@ -1754,10 +1466,10 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             WHERE sonum = @prevSonum AND DIE = @prevDie AND pressNum = @pressNum;
         ", conn))
                 {
-                    cmd.Parameters.AddWithValue("@newProductionOrder", newProductionOrder);
-                    cmd.Parameters.AddWithValue("@prevSonum", prevSonum);
-                    cmd.Parameters.AddWithValue("@prevDie", prevDie);
-                    cmd.Parameters.AddWithValue("@pressNum", pressNum);
+                    _ = cmd.Parameters.AddWithValue("@newProductionOrder", newProductionOrder);
+                    _ = cmd.Parameters.AddWithValue("@prevSonum", prevSonum);
+                    _ = cmd.Parameters.AddWithValue("@prevDie", prevDie);
+                    _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                     try
                     {
@@ -1765,16 +1477,16 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                         int rows = cmd.ExecuteNonQuery();
                         if (rows > 0)
                         {
-                          //  MessageBox.Show($"Press {pressNum}: Previous job updated to position {newProductionOrder}.");
+                            //  MessageBox.Show($"Press {pressNum}: Previous job updated to position {newProductionOrder}.");
                         }
                         else
                         {
-                          //  MessageBox.Show($"Press {pressNum}: No matching record found to update.");
+                            //  MessageBox.Show($"Press {pressNum}: No matching record found to update.");
                         }
                     }
                     catch (Exception)
                     {
-                      //  MessageBox.Show($"Error updating previous job for press {pressNum}:\n" + ex.Message);
+                        //  MessageBox.Show($"Error updating previous job for press {pressNum}:\n" + ex.Message);
                     }
                 }
             }
@@ -1801,10 +1513,10 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             WHERE sonum = @prevSonum AND DIE = @prevDie AND pressNum = @pressNum;
         ", conn))
                 {
-                    cmd.Parameters.AddWithValue("@newProductionOrder", newProductionOrder);
-                    cmd.Parameters.AddWithValue("@prevSonum", prevSonum);
-                    cmd.Parameters.AddWithValue("@prevDie", prevDie);
-                    cmd.Parameters.AddWithValue("@pressNum", pressNum);
+                    _ = cmd.Parameters.AddWithValue("@newProductionOrder", newProductionOrder);
+                    _ = cmd.Parameters.AddWithValue("@prevSonum", prevSonum);
+                    _ = cmd.Parameters.AddWithValue("@prevDie", prevDie);
+                    _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                     try
                     {
@@ -1812,16 +1524,16 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                         int rows = cmd.ExecuteNonQuery();
                         if (rows > 0)
                         {
-                          //  MessageBox.Show($"Press {pressNum}: Previous job updated to position {newProductionOrder}.");
+                            //  MessageBox.Show($"Press {pressNum}: Previous job updated to position {newProductionOrder}.");
                         }
                         else
                         {
-                          //  MessageBox.Show($"Press {pressNum}: No matching record found to update.");
+                            //  MessageBox.Show($"Press {pressNum}: No matching record found to update.");
                         }
                     }
                     catch (Exception)
                     {
-                      //  MessageBox.Show($"Error updating previous job for press {pressNum}:\n" + ex.Message);
+                        //  MessageBox.Show($"Error updating previous job for press {pressNum}:\n" + ex.Message);
                     }
                 }
             }
@@ -1830,9 +1542,9 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         {
             AdjustPreviousJobIfNeeded(txtCpos1, txtPpos1, txtPrevJ1, txtdieP1, 1);
             AdjustPreviousJobIfNeeded(txtCpos2, txtPpos2, txtPrevJ2, txtdieP2, 2);
-           // ReorderProductionOrderByPress(1);
-           // ReorderProductionOrderByPress(2);
-          //  MarkUserForUpdate("admin");
+            // ReorderProductionOrderByPress(1);
+            // ReorderProductionOrderByPress(2);
+            //  MarkUserForUpdate("admin");
         }
         private void MarkUserForUpdate(string login)
         {
@@ -1840,17 +1552,17 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
             using (SqlCommand cmd = new SqlCommand(updateUserQuery, conn))
             {
-                cmd.Parameters.AddWithValue("@login", login);
+                _ = cmd.Parameters.AddWithValue("@login", login);
 
                 try
                 {
                     conn.Open();
                     int rows = cmd.ExecuteNonQuery();
-                  //  MessageBox.Show($"User '{login}' marked for update. Rows affected: {rows}.");
+                    //  MessageBox.Show($"User '{login}' marked for update. Rows affected: {rows}.");
                 }
                 catch (Exception)
                 {
-                 //   MessageBox.Show($"Error updating user '{login}': {ex.Message}");
+                    //   MessageBox.Show($"Error updating user '{login}': {ex.Message}");
                 }
             }
         }
@@ -1859,9 +1571,9 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         {
             AdjustPreviousJobIfNeededNeg(txtCpos1, txtPpos1, txtPrevJ1, txtdieP1, 1);
             AdjustPreviousJobIfNeededNeg(txtCpos2, txtPpos2, txtPrevJ2, txtdieP2, 2);
-           // ReorderProductionOrderByPress(1);
-           // ReorderProductionOrderByPress(2);
-           // MarkUserForUpdate("admin");
+            // ReorderProductionOrderByPress(1);
+            // ReorderProductionOrderByPress(2);
+            // MarkUserForUpdate("admin");
         }
         private void UpdateTotalQuantityIfSingleGeneric(
     TextBox txtTqty,
@@ -1871,11 +1583,13 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
     int pressNum)
         {
             if (txtTqty.Text.Trim() != "1")
+            {
                 return;
+            }
 
             if (!int.TryParse(txtSawQty.Text.Trim(), out int newTotalQty))
             {
-              //  MessageBox.Show($"Invalid value in Saw Qty for Press {pressNum}.");
+                //  MessageBox.Show($"Invalid value in Saw Qty for Press {pressNum}.");
                 return;
             }
 
@@ -1891,24 +1605,24 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
             using (SqlCommand cmd = new SqlCommand(updateQuery, conn))
             {
-                cmd.Parameters.AddWithValue("@newQty", newTotalQty);
-                cmd.Parameters.AddWithValue("@sonum", sonum);
-                cmd.Parameters.AddWithValue("@die", die);
-                cmd.Parameters.AddWithValue("@pressNum", pressNum);
+                _ = cmd.Parameters.AddWithValue("@newQty", newTotalQty);
+                _ = cmd.Parameters.AddWithValue("@sonum", sonum);
+                _ = cmd.Parameters.AddWithValue("@die", die);
+                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                 try
                 {
                     conn.Open();
                     int rows = cmd.ExecuteNonQuery();
 
-                   // if (rows > 0)
+                    // if (rows > 0)
                     //    MessageBox.Show($"Press {pressNum}: totalQuantity updated to {newTotalQty}.");
-                 //   else
+                    //   else
                     //    MessageBox.Show($"Press {pressNum}: No matching record found to update.");
                 }
                 catch (Exception)
                 {
-                   // MessageBox.Show($"Error updating totalQuantity for Press {pressNum}:\n" + ex.Message);
+                    // MessageBox.Show($"Error updating totalQuantity for Press {pressNum}:\n" + ex.Message);
                 }
             }
         }
@@ -1930,16 +1644,20 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
     int pressNum)
         {
             if (!chkboxCurrent.Checked)
+            {
                 return;
+            }
 
             if (!int.TryParse(txtCurrPos.Text.Trim(), out int currPos) || currPos < 1)
             {
-               // MessageBox.Show($"Invalid current position for Press {pressNum}.");
+                // MessageBox.Show($"Invalid current position for Press {pressNum}.");
                 return;
             }
 
             if (chkboxPrevious.Checked || currPos == 1)
+            {
                 return;
+            }
 
             int newPrevPos = currPos - 1;
 
@@ -1949,7 +1667,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
             if (!int.TryParse(totalQtyStr, out int totalQty))
             {
-              //  MessageBox.Show($"Invalid saw quantity for Press {pressNum}.");
+                //  MessageBox.Show($"Invalid saw quantity for Press {pressNum}.");
                 return;
             }
 
@@ -1972,55 +1690,55 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
                 using (SqlCommand checkCmd = new SqlCommand(checkSql, conn))
                 {
-                    checkCmd.Parameters.AddWithValue("@sonum", sonum);
-                    checkCmd.Parameters.AddWithValue("@die", die);
-                    checkCmd.Parameters.AddWithValue("@pressNum", pressNum);
+                    _ = checkCmd.Parameters.AddWithValue("@sonum", sonum);
+                    _ = checkCmd.Parameters.AddWithValue("@die", die);
+                    _ = checkCmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                     int count = (int)checkCmd.ExecuteScalar();
                     if (count > 0)
                     {
-                      //  MessageBox.Show($"Record already exists for '{sonum}', DIE {die}, Press {pressNum}. Skipping insert.");
+                        //  MessageBox.Show($"Record already exists for '{sonum}', DIE {die}, Press {pressNum}. Skipping insert.");
                         return;
                     }
                 }
 
                 using (SqlCommand insertCmd = new SqlCommand(insertSql, conn))
                 {
-                    insertCmd.Parameters.AddWithValue("@sonum", sonum);
-                    insertCmd.Parameters.AddWithValue("@die", die);
-                    insertCmd.Parameters.AddWithValue("@totalQty", totalQty);
-                    insertCmd.Parameters.AddWithValue("@productionOrder", newPrevPos);
-                    insertCmd.Parameters.AddWithValue("@pressNum", pressNum);
+                    _ = insertCmd.Parameters.AddWithValue("@sonum", sonum);
+                    _ = insertCmd.Parameters.AddWithValue("@die", die);
+                    _ = insertCmd.Parameters.AddWithValue("@totalQty", totalQty);
+                    _ = insertCmd.Parameters.AddWithValue("@productionOrder", newPrevPos);
+                    _ = insertCmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                     try
                     {
                         int rows = insertCmd.ExecuteNonQuery();
                         if (rows > 0)
                         {
-                          //  MessageBox.Show($"Inserted previous job at position {newPrevPos} for Press {pressNum}.");
+                            //  MessageBox.Show($"Inserted previous job at position {newPrevPos} for Press {pressNum}.");
                         }
                         else
                         {
-                         //   MessageBox.Show("Insert failed.");
+                            //   MessageBox.Show("Insert failed.");
                         }
                     }
-                    catch (Exception )
+                    catch (Exception)
                     {
-                      //  MessageBox.Show($"Error inserting job: {ex.Message}");
+                        //  MessageBox.Show($"Error inserting job: {ex.Message}");
                     }
                 }
             }
         }
-     
+
         private void button10_Click(object sender, EventArgs e)
         {
             // Press 1
-            InsertPreviousJobIfMissing(chkboxCStackplan1,chkboxPStackplan1,txtCpos1,txtPrevJ1,txtdieP1,txtPsawQTY1,1 );
+            InsertPreviousJobIfMissing(chkboxCStackplan1, chkboxPStackplan1, txtCpos1, txtPrevJ1, txtdieP1, txtPsawQTY1, 1);
 
             // Press 2
-            InsertPreviousJobIfMissing(chkboxCStackplan2,chkboxPStackplan2,txtCpos2,txtPrevJ2,txtdieP2,txtPsawQTY2,2 );
+            InsertPreviousJobIfMissing(chkboxCStackplan2, chkboxPStackplan2, txtCpos2, txtPrevJ2, txtdieP2, txtPsawQTY2, 2);
             btnStartP2_Click(sender, e);
-          //  MarkUserForUpdate("admin");
+            //  MarkUserForUpdate("admin");
         }
         private void InsertMissingCurrentJobIfPreviousExists(
     CheckBox chkboxPrev,
@@ -2033,11 +1751,13 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
     int pressNum)
         {
             if (!chkboxPrev.Checked || chkboxCurr.Checked)
+            {
                 return; // Only run if previous exists and current is missing
+            }
 
             if (!int.TryParse(txtPpos.Text.Trim(), out int prevPos))
             {
-             //   MessageBox.Show($"Invalid previous position for Press {pressNum}.");
+                //   MessageBox.Show($"Invalid previous position for Press {pressNum}.");
                 return;
             }
 
@@ -2050,7 +1770,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
             if (!int.TryParse(totalQtyStr, out int totalQty))
             {
-               // MessageBox.Show($"Invalid saw quantity for Press {pressNum}.");
+                // MessageBox.Show($"Invalid saw quantity for Press {pressNum}.");
                 return;
             }
 
@@ -2073,38 +1793,38 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
                 using (SqlCommand checkCmd = new SqlCommand(checkSql, conn))
                 {
-                    checkCmd.Parameters.AddWithValue("@sonum", sonum);
-                    checkCmd.Parameters.AddWithValue("@die", die);
-                    checkCmd.Parameters.AddWithValue("@pressNum", pressNum);
+                    _ = checkCmd.Parameters.AddWithValue("@sonum", sonum);
+                    _ = checkCmd.Parameters.AddWithValue("@die", die);
+                    _ = checkCmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                     int exists = (int)checkCmd.ExecuteScalar();
                     if (exists > 0)
                     {
-                     //   MessageBox.Show($"Current job already exists for Press {pressNum}.");
+                        //   MessageBox.Show($"Current job already exists for Press {pressNum}.");
                         return;
                     }
                 }
 
                 using (SqlCommand insertCmd = new SqlCommand(insertSql, conn))
                 {
-                    insertCmd.Parameters.AddWithValue("@sonum", sonum);
-                    insertCmd.Parameters.AddWithValue("@die", die);
-                    insertCmd.Parameters.AddWithValue("@totalQty", totalQty);
-                    insertCmd.Parameters.AddWithValue("@productionOrder", newCpos);
-                    insertCmd.Parameters.AddWithValue("@pressNum", pressNum);
+                    _ = insertCmd.Parameters.AddWithValue("@sonum", sonum);
+                    _ = insertCmd.Parameters.AddWithValue("@die", die);
+                    _ = insertCmd.Parameters.AddWithValue("@totalQty", totalQty);
+                    _ = insertCmd.Parameters.AddWithValue("@productionOrder", newCpos);
+                    _ = insertCmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                     try
                     {
                         int rows = insertCmd.ExecuteNonQuery();
-                      //  if (rows > 0)
+                        //  if (rows > 0)
                         //    MessageBox.Show($"Inserted current job at position {newCpos} for Press {pressNum}.");
-                      //  else
+                        //  else
                         //    MessageBox.Show("Insert failed.");
                     }
-                    catch (Exception )
+                    catch (Exception)
                     {
                         // MessageBox.Show("Error inserting current job:\n" + ex.Message);
-                       
+
                     }
                 }
             }
@@ -2112,10 +1832,10 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
         private void button11_Click(object sender, EventArgs e)
         {
-            InsertMissingCurrentJobIfPreviousExists(chkboxPStackplan1,chkboxCStackplan1,txtPpos1,txtCpos1,txtCurrJ1,txtDie1,txtCsawQTY1,1);
-            InsertMissingCurrentJobIfPreviousExists(chkboxPStackplan2,chkboxCStackplan2,txtPpos2,txtCpos2,txtCurrJ2,txtDie2,txtCsawQTY2,2);
+            InsertMissingCurrentJobIfPreviousExists(chkboxPStackplan1, chkboxCStackplan1, txtPpos1, txtCpos1, txtCurrJ1, txtDie1, txtCsawQTY1, 1);
+            InsertMissingCurrentJobIfPreviousExists(chkboxPStackplan2, chkboxCStackplan2, txtPpos2, txtCpos2, txtCurrJ2, txtDie2, txtCsawQTY2, 2);
             btnStartP2_Click(sender, e);
-         //   MarkUserForUpdate("admin");
+            //   MarkUserForUpdate("admin");
         }
         private void InsertBothJobsIfMissing(
     CheckBox chkboxCurr,
@@ -2131,7 +1851,9 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
     int pressNum)
         {
             if (chkboxCurr.Checked || chkboxPrev.Checked)
+            {
                 return; // Only run if both checkboxes are unchecked
+            }
 
             txtPpos.Text = "1";
             txtCpos.Text = "2";
@@ -2146,7 +1868,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
             if (!int.TryParse(prevQtyStr, out int prevQty) || !int.TryParse(currQtyStr, out int currQty))
             {
-              //  MessageBox.Show($"Invalid saw quantities for Press {pressNum}.");
+                //  MessageBox.Show($"Invalid saw quantities for Press {pressNum}.");
                 return;
             }
 
@@ -2171,30 +1893,30 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 {
                     using (SqlCommand checkCmd = new SqlCommand(checkSql, conn))
                     {
-                        checkCmd.Parameters.AddWithValue("@sonum", sonum);
-                        checkCmd.Parameters.AddWithValue("@die", die);
-                        checkCmd.Parameters.AddWithValue("@pressNum", pressNum);
+                        _ = checkCmd.Parameters.AddWithValue("@sonum", sonum);
+                        _ = checkCmd.Parameters.AddWithValue("@die", die);
+                        _ = checkCmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                         int exists = (int)checkCmd.ExecuteScalar();
                         if (exists > 0)
                         {
-                         //   MessageBox.Show($"{label} job already exists for Press {pressNum}.");
+                            //   MessageBox.Show($"{label} job already exists for Press {pressNum}.");
                             return;
                         }
                     }
 
                     using (SqlCommand insertCmd = new SqlCommand(insertSql, conn))
                     {
-                        insertCmd.Parameters.AddWithValue("@sonum", sonum);
-                        insertCmd.Parameters.AddWithValue("@die", die);
-                        insertCmd.Parameters.AddWithValue("@qty", qty);
-                        insertCmd.Parameters.AddWithValue("@order", order);
-                        insertCmd.Parameters.AddWithValue("@pressNum", pressNum);
+                        _ = insertCmd.Parameters.AddWithValue("@sonum", sonum);
+                        _ = insertCmd.Parameters.AddWithValue("@die", die);
+                        _ = insertCmd.Parameters.AddWithValue("@qty", qty);
+                        _ = insertCmd.Parameters.AddWithValue("@order", order);
+                        _ = insertCmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                         int rows = insertCmd.ExecuteNonQuery();
                         if (rows > 0)
                         {
-                          //  MessageBox.Show($"{label} job inserted at position {order} for Press {pressNum}.");
+                            //  MessageBox.Show($"{label} job inserted at position {order} for Press {pressNum}.");
                             chkbox.Checked = true;
                         }
                     }
@@ -2207,11 +1929,11 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
         private void button12_Click(object sender, EventArgs e)
         {
-         InsertBothJobsIfMissing(chkboxCStackplan1,chkboxPStackplan1,txtCpos1,txtPpos1,txtCurrJ1,txtPrevJ1,txtDie1,txtdieP1,txtCsawQTY1,txtPsawQTY1,1);
+            InsertBothJobsIfMissing(chkboxCStackplan1, chkboxPStackplan1, txtCpos1, txtPpos1, txtCurrJ1, txtPrevJ1, txtDie1, txtdieP1, txtCsawQTY1, txtPsawQTY1, 1);
 
-         InsertBothJobsIfMissing(chkboxCStackplan2,chkboxPStackplan2,txtCpos2,txtPpos2,txtCurrJ2,txtPrevJ2,txtDie2,txtdieP2,txtCsawQTY2,txtPsawQTY2,2);
+            InsertBothJobsIfMissing(chkboxCStackplan2, chkboxPStackplan2, txtCpos2, txtPpos2, txtCurrJ2, txtPrevJ2, txtDie2, txtdieP2, txtCsawQTY2, txtPsawQTY2, 2);
             btnStartP2_Click(sender, e);
-          //  MarkUserForUpdate("admin");
+            //  MarkUserForUpdate("admin");
         }
         private void LoadLastBasketId(string sqlServerName, TextBox targetTextBox)
         {
@@ -2248,19 +1970,11 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 {
                     conn.Open();
                     object result = cmd.ExecuteScalar();
-                    if (result != null && result != DBNull.Value)
-                    {
-                        targetTextBox.Text = result.ToString();
-                    }
-                    else
-                    {
-                        targetTextBox.Text = "";
-                     //   MessageBox.Show("No active basket ID found.");
-                    }
+                    targetTextBox.Text = result != null && result != DBNull.Value ? result.ToString() : "";
                 }
-                catch (Exception )
+                catch (Exception)
                 {
-                  //  MessageBox.Show("Error loading basket ID:\n" + ex.Message);
+                    //  MessageBox.Show("Error loading basket ID:\n" + ex.Message);
                 }
             }
         }
@@ -2299,19 +2013,11 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 {
                     conn.Open();
                     object result = cmd.ExecuteScalar();
-                    if (result != null && result != DBNull.Value)
-                    {
-                        targetTextBox.Text = result.ToString();
-                    }
-                    else
-                    {
-                        targetTextBox.Text = "";
-                     //   MessageBox.Show("No active basket ID found.");
-                    }
+                    targetTextBox.Text = result != null && result != DBNull.Value ? result.ToString() : "";
                 }
-                catch (Exception )
+                catch (Exception)
                 {
-                  //  MessageBox.Show("Error loading basket ID:\n" + ex.Message);
+                    //  MessageBox.Show("Error loading basket ID:\n" + ex.Message);
                 }
             }
         }
@@ -2350,19 +2056,11 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 {
                     conn.Open();
                     object result = cmd.ExecuteScalar();
-                    if (result != null && result != DBNull.Value)
-                    {
-                        targetTextBox.Text = result.ToString();
-                    }
-                    else
-                    {
-                        targetTextBox.Text = "";
-                      //  MessageBox.Show("No completed basket found.");
-                    }
+                    targetTextBox.Text = result != null && result != DBNull.Value ? result.ToString() : "";
                 }
-                catch (Exception )
+                catch (Exception)
                 {
-                   // MessageBox.Show("Error loading completed basket ID:\n" + ex.Message);
+                    // MessageBox.Show("Error loading completed basket ID:\n" + ex.Message);
                 }
             }
         }
@@ -2401,19 +2099,11 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 {
                     conn.Open();
                     object result = cmd.ExecuteScalar();
-                    if (result != null && result != DBNull.Value)
-                    {
-                        targetTextBox.Text = result.ToString();
-                    }
-                    else
-                    {
-                        targetTextBox.Text = "";
-                    //   MessageBox.Show("No completed basket found.");
-                    }
+                    targetTextBox.Text = result != null && result != DBNull.Value ? result.ToString() : "";
                 }
-                catch (Exception )
+                catch (Exception)
                 {
-                 //   MessageBox.Show("Error loading completed basket ID:\n" + ex.Message);
+                    //   MessageBox.Show("Error loading completed basket ID:\n" + ex.Message);
                 }
             }
         }
@@ -2427,7 +2117,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             LoadLastCompletedBasketIdLayer("SAE01PRESS02", txtLayerIDP2);
             LoadLastBasketIdlayer("SAE01PRESS01", txtLayerIDC1);
             LoadLastBasketIdlayer("SAE01PRESS02", txtLayerIDC2);
-          
+
         }
         private void UpdateProductionFromBasket(
             string pressServerName,
@@ -2449,12 +2139,14 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 return;
             }
             if (basketCurrent != basketPrev)
+            {
                 return;
+            }
 
             if (!int.TryParse(txtDieP.Text.Trim(), out int die) ||
                 !int.TryParse(txtPpos.Text.Trim(), out int ppos))
             {
-              //  MessageBox.Show("Invalid DIE or Position value.");
+                //  MessageBox.Show("Invalid DIE or Position value.");
                 return;
             }
 
@@ -2471,8 +2163,8 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             using (SqlConnection connEDW = new SqlConnection(connectionString))
             using (SqlCommand cmdSum = new SqlCommand(sumPcsQuery, connEDW))
             {
-                cmdSum.Parameters.AddWithValue("@basketId", basketPrev);
-                cmdSum.Parameters.AddWithValue("@layerID", layerId);
+                _ = cmdSum.Parameters.AddWithValue("@basketId", basketPrev);
+                _ = cmdSum.Parameters.AddWithValue("@layerID", layerId);
 
                 try
                 {
@@ -2484,13 +2176,13 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                     }
                     else
                     {
-                       // MessageBox.Show("No PCS found for the given basket in EDW.");
+                        // MessageBox.Show("No PCS found for the given basket in EDW.");
                         return;
                     }
                 }
-                catch (Exception )
+                catch (Exception)
                 {
-                  //  MessageBox.Show("Error fetching PCS sum: " + ex.Message);
+                    //  MessageBox.Show("Error fetching PCS sum: " + ex.Message);
                     return;
                 }
             }
@@ -2519,37 +2211,37 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 {
                     using (SqlCommand cmdUpdate = new SqlCommand(updateProductionQuery, connStack, tran))
                     {
-                        cmdUpdate.Parameters.AddWithValue("@sumPCS", sumPCS);
-                        cmdUpdate.Parameters.AddWithValue("@sonum", sonum);
-                        cmdUpdate.Parameters.AddWithValue("@die", die);
-                        cmdUpdate.Parameters.AddWithValue("@pressNum", pressNum);
-                        cmdUpdate.ExecuteNonQuery();
+                        _ = cmdUpdate.Parameters.AddWithValue("@sumPCS", sumPCS);
+                        _ = cmdUpdate.Parameters.AddWithValue("@sonum", sonum);
+                        _ = cmdUpdate.Parameters.AddWithValue("@die", die);
+                        _ = cmdUpdate.Parameters.AddWithValue("@pressNum", pressNum);
+                        _ = cmdUpdate.ExecuteNonQuery();
                     }
 
                     using (SqlCommand cmdStatus = new SqlCommand(updatePriorStatuses, connStack, tran))
                     {
-                        cmdStatus.Parameters.AddWithValue("@pressNum", pressNum);
-                        cmdStatus.Parameters.AddWithValue("@ppos", ppos);
-                        cmdStatus.ExecuteNonQuery();
+                        _ = cmdStatus.Parameters.AddWithValue("@pressNum", pressNum);
+                        _ = cmdStatus.Parameters.AddWithValue("@ppos", ppos);
+                        _ = cmdStatus.ExecuteNonQuery();
                     }
 
                     tran.Commit();
-                  //  MessageBox.Show("Production and status updated successfully.");
+                    //  MessageBox.Show("Production and status updated successfully.");
                 }
                 catch (Exception)
                 {
                     tran.Rollback();
-                //    MessageBox.Show("Error updating StackPlan: " + ex.Message);
+                    //    MessageBox.Show("Error updating StackPlan: " + ex.Message);
                 }
             }
         }
-       
+
         private void button14_Click(object sender, EventArgs e)
         {
-      UpdateProductionFromBasket("SAE01PRESS01",connectionString,connectionString_Teststackedplan,txtLbasketC1,txtLbasketP1,txtPrevJ1,txtdieP1,txtPpos1,1, txtLayerIDP1);
-      UpdateProductionFromBasket("SAE01PRESS02",connectionString,connectionString_Teststackedplan,txtLbasketC2,txtLbasketP2,txtPrevJ2,txtdieP2,txtPpos2,2, txtLayerIDP2);
-         //   btnStartP2_Click(sender, e);
-         //   MarkUserForUpdate("admin");
+            UpdateProductionFromBasket("SAE01PRESS01", connectionString, connectionString_Teststackedplan, txtLbasketC1, txtLbasketP1, txtPrevJ1, txtdieP1, txtPpos1, 1, txtLayerIDP1);
+            UpdateProductionFromBasket("SAE01PRESS02", connectionString, connectionString_Teststackedplan, txtLbasketC2, txtLbasketP2, txtPrevJ2, txtdieP2, txtPpos2, 2, txtLayerIDP2);
+            //   btnStartP2_Click(sender, e);
+            //   MarkUserForUpdate("admin");
         }
         private void UpdateCurrentBasketShiftStatus(
     string pressServerName,
@@ -2567,17 +2259,19 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             string previousBasket = txtLbasketP.Text.Trim();
             if (!int.TryParse(txtLayerid.Text, out int layerId))
             {
-               // Console.WriteLine("Invalid Layer ID");
+                // Console.WriteLine("Invalid Layer ID");
                 return;
             }
 
             if (string.IsNullOrEmpty(currentBasket) || currentBasket == previousBasket)
+            {
                 return;
+            }
 
             if (!int.TryParse(txtDie.Text.Trim(), out int die) ||
                 !int.TryParse(txtCpos.Text.Trim(), out int cpos))
             {
-              //  MessageBox.Show("Invalid DIE or Position input.");
+                //  MessageBox.Show("Invalid DIE or Position input.");
                 return;
             }
 
@@ -2594,8 +2288,8 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             using (SqlConnection connEDW = new SqlConnection(connectionString_EDW))
             using (SqlCommand cmdSum = new SqlCommand(sumPCSQuery, connEDW))
             {
-                cmdSum.Parameters.AddWithValue("@currentBasket", currentBasket);
-                cmdSum.Parameters.AddWithValue("@layerID", layerId);
+                _ = cmdSum.Parameters.AddWithValue("@currentBasket", currentBasket);
+                _ = cmdSum.Parameters.AddWithValue("@layerID", layerId);
                 try
                 {
                     connEDW.Open();
@@ -2606,13 +2300,13 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                     }
                     else
                     {
-                       // MessageBox.Show("No PCS data found for other baskets.");
-                       // return;
+                        // MessageBox.Show("No PCS data found for other baskets.");
+                        // return;
                     }
                 }
-                catch (Exception )
+                catch (Exception)
                 {
-                   // MessageBox.Show("Error querying PCS sum from EDW: " + ex.Message);
+                    // MessageBox.Show("Error querying PCS sum from EDW: " + ex.Message);
                     return;
                 }
             }
@@ -2640,37 +2334,37 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 {
                     using (SqlCommand cmdUpdateJob = new SqlCommand(updateCurrentJobQuery, connStack, tran))
                     {
-                        cmdUpdateJob.Parameters.AddWithValue("@sumPCS", sumPCS);
-                        cmdUpdateJob.Parameters.AddWithValue("@sonum", sonum);
-                        cmdUpdateJob.Parameters.AddWithValue("@die", die);
-                        cmdUpdateJob.Parameters.AddWithValue("@pressNum", pressNum);
-                        cmdUpdateJob.ExecuteNonQuery();
+                        _ = cmdUpdateJob.Parameters.AddWithValue("@sumPCS", sumPCS);
+                        _ = cmdUpdateJob.Parameters.AddWithValue("@sonum", sonum);
+                        _ = cmdUpdateJob.Parameters.AddWithValue("@die", die);
+                        _ = cmdUpdateJob.Parameters.AddWithValue("@pressNum", pressNum);
+                        _ = cmdUpdateJob.ExecuteNonQuery();
                     }
 
                     using (SqlCommand cmdUpdatePrior = new SqlCommand(updatePriorStatusQuery, connStack, tran))
                     {
-                        cmdUpdatePrior.Parameters.AddWithValue("@pressNum", pressNum);
-                        cmdUpdatePrior.Parameters.AddWithValue("@cpos", cpos);
-                        cmdUpdatePrior.ExecuteNonQuery();
+                        _ = cmdUpdatePrior.Parameters.AddWithValue("@pressNum", pressNum);
+                        _ = cmdUpdatePrior.Parameters.AddWithValue("@cpos", cpos);
+                        _ = cmdUpdatePrior.ExecuteNonQuery();
                     }
 
                     tran.Commit();
-                  //  MessageBox.Show("Updated quantityInBaskets and adjusted statuses successfully.");
+                    //  MessageBox.Show("Updated quantityInBaskets and adjusted statuses successfully.");
                 }
-                catch (Exception )
+                catch (Exception)
                 {
                     tran.Rollback();
-                   // MessageBox.Show("Error updating StackPlan: " + ex.Message);
+                    // MessageBox.Show("Error updating StackPlan: " + ex.Message);
                 }
             }
         }
 
         private void button15_Click(object sender, EventArgs e)
         {
-            UpdateCurrentBasketShiftStatus("SAE01PRESS01",connectionString,connectionString_Teststackedplan,txtLbasketC1,txtLbasketP1,txtCurrJ1,txtDie1,txtCpos1,1, txtLayerIDC1);
-            UpdateCurrentBasketShiftStatus("SAE01PRESS02",connectionString,connectionString_Teststackedplan,txtLbasketC2,txtLbasketP2,txtCurrJ2,txtDie2,txtCpos2,2, txtLayerIDC2);
+            UpdateCurrentBasketShiftStatus("SAE01PRESS01", connectionString, connectionString_Teststackedplan, txtLbasketC1, txtLbasketP1, txtCurrJ1, txtDie1, txtCpos1, 1, txtLayerIDC1);
+            UpdateCurrentBasketShiftStatus("SAE01PRESS02", connectionString, connectionString_Teststackedplan, txtLbasketC2, txtLbasketP2, txtCurrJ2, txtDie2, txtCpos2, 2, txtLayerIDC2);
             btnStartP2_Click(sender, e);
-           // MarkUserForUpdate("admin");
+            // MarkUserForUpdate("admin");
         }
 
         private void button16_Click(object sender, EventArgs e)
@@ -2688,7 +2382,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                     conn.Open();
                     using (SqlCommand cmd = new SqlCommand(query, conn))
                     {
-                        cmd.ExecuteNonQuery(); // No user feedback
+                        _ = cmd.ExecuteNonQuery(); // No user feedback
                     }
                 }
             }
@@ -2717,7 +2411,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 !string.IsNullOrWhiteSpace(txtLbasketC2.Text) &&
                 string.IsNullOrWhiteSpace(txtDie2.Text))
             {
-               // string connectionString = $"Server={sqlServerName};Database=APEX;Trusted_Connection=True;";
+                // string connectionString = $"Server={sqlServerName};Database=APEX;Trusted_Connection=True;";
 
                 // Build the SQL query with dynamic server reference
                 string query = $@"
@@ -2746,14 +2440,14 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                                 txtDie2.Text = reader["DIE"].ToString();
                                 txtCurrJ2.Text = reader["SONUM"].ToString();
                                 txtCsawQTY2.Text = reader["PCS_NUM"].ToString();
-                                txtTemperC1.Text = reader["Temper"].ToString() ;    
+                                txtTemperC1.Text = reader["Temper"].ToString();
                             }
                         }
                     }
                 }
-                catch (Exception )
+                catch (Exception)
                 {
-                  //  MessageBox.Show("Error loading job data: " + ex.Message);
+                    //  MessageBox.Show("Error loading job data: " + ex.Message);
                 }
             }
         }
@@ -2805,7 +2499,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                         }
                     }
                 }
-                catch (Exception )
+                catch (Exception)
                 {
                     // MessageBox.Show("Error loading job data: " + ex.Message);
                 }
@@ -2813,8 +2507,8 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         }
         private void button18_Click(object sender, EventArgs e)
         {
-            LoadSawJobData("SAE01PRESS02",txtLayerIDC2,txtLbasketC2,txtDie2,txtCurrJ2,txtCsawQTY2, txtTemperC2);
-            LoadSawJobDataP("SAE01PRESS02",txtLayerIDP2, txtLbasketP2,txtdieP2, txtPrevJ2, txtPsawQTY2, txtTemperP2);
+            LoadSawJobData("SAE01PRESS02", txtLayerIDC2, txtLbasketC2, txtDie2, txtCurrJ2, txtCsawQTY2, txtTemperC2);
+            LoadSawJobDataP("SAE01PRESS02", txtLayerIDP2, txtLbasketP2, txtdieP2, txtPrevJ2, txtPsawQTY2, txtTemperP2);
             LoadSawJobData("SAE01PRESS01", txtLayerIDC1, txtLbasketC1, txtDie1, txtCurrJ1, txtCsawQTY1, txtTemperC1);
             LoadSawJobDataP("SAE01PRESS01", txtLayerIDP1, txtLbasketP1, txtdieP1, txtPrevJ1, txtPsawQTY1, txtTemperP1);
             btnStartP1_Click(sender, e);
@@ -2823,14 +2517,14 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         }
         private async void AutoRunTimer_Tick(object sender, EventArgs e)
         {
-            await Task.Run(() => Invoke(new EventHandler(button19_Click), this, EventArgs.Empty));
+            _ = await Task.Run(() => Invoke(new EventHandler(button19_Click), this, EventArgs.Empty));
         }
 
         private static async Task<bool> IsDatabaseAvailableAsync(string connectionString)
         {
             try
             {
-                using (var conn = new SqlConnection(connectionString))
+                using (SqlConnection conn = new SqlConnection(connectionString))
                 {
                     conn.ConnectionString += ";Connect Timeout=3;";
                     await conn.OpenAsync();
@@ -2844,16 +2538,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         }
         private async Task<bool> AreAllDatabasesAvailableAsync()
         {
-            if (!await IsDatabaseAvailableAsync(connectionString))
-                return false;
-
-            if (!await IsDatabaseAvailableAsync(connectionString_stackplan))
-                return false;
-
-            if (!await IsDatabaseAvailableAsync(connectionString_Teststackedplan))
-                return false;
-
-            return true;
+            return await IsDatabaseAvailableAsync(connectionString) && await IsDatabaseAvailableAsync(connectionString_stackplan) && await IsDatabaseAvailableAsync(connectionString_Teststackedplan);
         }
 
         private async void button19_Click(object sender, EventArgs e)
@@ -2872,7 +2557,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             progressBar1.Value = 0;
             progressBar1.ForeColor = Color.Pink;
             btnLoadData_Click(sender, e);
-            var steps = new List<Action>
+            List<Action> steps = new List<Action>
     {
         () => button17_Click(null, EventArgs.Empty), //0
         () => btnStartP2_Click(null, EventArgs.Empty),//1
@@ -2946,9 +2631,9 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
             using (SqlCommand cmd = new SqlCommand(sql, conn))
             {
-                cmd.Parameters.AddWithValue("@pressNum", pressNum);
-                cmd.Parameters.AddWithValue("@sonum", sonum);
-                cmd.Parameters.AddWithValue("@die", die);
+                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
+                _ = cmd.Parameters.AddWithValue("@sonum", sonum);
+                _ = cmd.Parameters.AddWithValue("@die", die);
 
                 try
                 {
@@ -2963,7 +2648,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                         txtTemperOut.Text = ""; // or some default value
                     }
                 }
-                catch (Exception )
+                catch (Exception)
                 {
                     // Handle/log error if needed
                     txtTemperOut.Text = "";
@@ -3013,8 +2698,8 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             using (SqlConnection conn = new SqlConnection(connectionString))
             using (SqlCommand cmd = new SqlCommand(query, conn))
             {
-                cmd.Parameters.AddWithValue("@woItem", woItem);
-                cmd.Parameters.AddWithValue("@woLot", woLot);
+                _ = cmd.Parameters.AddWithValue("@woItem", woItem);
+                _ = cmd.Parameters.AddWithValue("@woLot", woLot);
 
                 try
                 {
@@ -3042,15 +2727,15 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 using (SqlConnection conn2 = new SqlConnection(connectionString_Teststackedplan))
                 using (SqlCommand cmd2 = new SqlCommand(updateSql, conn2))
                 {
-                    cmd2.Parameters.AddWithValue("@temper", temperName);
-                    cmd2.Parameters.AddWithValue("@sonum", txtSonum.Text.Trim());
-                    cmd2.Parameters.AddWithValue("@die", txtDie.Text.Trim());
-                    cmd2.Parameters.AddWithValue("@pressNum", pressNum);
+                    _ = cmd2.Parameters.AddWithValue("@temper", temperName);
+                    _ = cmd2.Parameters.AddWithValue("@sonum", txtSonum.Text.Trim());
+                    _ = cmd2.Parameters.AddWithValue("@die", txtDie.Text.Trim());
+                    _ = cmd2.Parameters.AddWithValue("@pressNum", pressNum);
 
                     try
                     {
                         conn2.Open();
-                        cmd2.ExecuteNonQuery();
+                        _ = cmd2.ExecuteNonQuery();
                     }
                     catch (Exception)
                     {
@@ -3069,19 +2754,19 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             }
             if (chkboxPStackplan2.Checked)
             {
-                UpdateTemperForCurrentJob("SAE01PRESS02",2, txtPrevJ2, txtdieP2, txtTemperP2);
+                UpdateTemperForCurrentJob("SAE01PRESS02", 2, txtPrevJ2, txtdieP2, txtTemperP2);
             }
 
             if (chkboxCStackplan1.Checked)
             {
-                UpdateTemperForCurrentJob("SAE01PRESS01",1, txtCurrJ1, txtDie1, txtTemperC1);
+                UpdateTemperForCurrentJob("SAE01PRESS01", 1, txtCurrJ1, txtDie1, txtTemperC1);
             }
             if (chkboxPStackplan1.Checked)
             {
                 UpdateTemperForCurrentJob("SAE01PRESS01", 1, txtPrevJ1, txtdieP1, txtTemperP1);
             }
         }
-        
+
         private void UpdateOnNextBasketBasedOnTemperGroup(
     string currSonum,
     string prevSonum,
@@ -3091,12 +2776,14 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
     string prevTemper)
         {
             if (string.IsNullOrWhiteSpace(currTemper) || string.IsNullOrWhiteSpace(prevTemper))
+            {
                 return;
+            }
 
             // Define compatible temper groups
-            var group1 = new List<string> { "F", "T1", "T4" };
-            var group2 = new List<string> { "T52" };
-            var group3 = new List<string> { "T54", "T5", "T6", "T61", "T6511" };
+            List<string> group1 = new List<string> { "F", "T1", "T4" };
+            List<string> group2 = new List<string> { "T52" };
+            List<string> group3 = new List<string> { "T54", "T5", "T6", "T61", "T6511" };
 
             bool IsSameGroup(string t1, string t2)
             {
@@ -3116,15 +2803,15 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
             using (SqlCommand cmd = new SqlCommand(updateQuery, conn))
             {
-                cmd.Parameters.AddWithValue("@onNextBasket", onNextBasketValue);
-                cmd.Parameters.AddWithValue("@sonum", currSonum);
-                cmd.Parameters.AddWithValue("@die", die);
-                cmd.Parameters.AddWithValue("@pressNum", pressNum);
+                _ = cmd.Parameters.AddWithValue("@onNextBasket", onNextBasketValue);
+                _ = cmd.Parameters.AddWithValue("@sonum", currSonum);
+                _ = cmd.Parameters.AddWithValue("@die", die);
+                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                 try
                 {
                     conn.Open();
-                    cmd.ExecuteNonQuery();
+                    _ = cmd.ExecuteNonQuery();
                 }
                 catch (Exception)
                 {
@@ -3160,13 +2847,17 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         private void ResetStatusIfNeeded(CheckBox chkbox, TextBox txtCurrJ, TextBox txtDie, int pressNum)
         {
             if (!chkbox.Checked)
+            {
                 return;
+            }
 
             string sonum = txtCurrJ.Text.Trim();
             string die = txtDie.Text.Trim();
 
             if (string.IsNullOrEmpty(sonum) || string.IsNullOrEmpty(die))
+            {
                 return;
+            }
 
             string updateQuery = @"
         UPDATE [StackPlan].[dbo].[epicsProduction2]
@@ -3177,14 +2868,14 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
             using (SqlCommand cmd = new SqlCommand(updateQuery, conn))
             {
-                cmd.Parameters.AddWithValue("@pressNum", pressNum);
-                cmd.Parameters.AddWithValue("@sonum", sonum);
-                cmd.Parameters.AddWithValue("@die", die);
+                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
+                _ = cmd.Parameters.AddWithValue("@sonum", sonum);
+                _ = cmd.Parameters.AddWithValue("@die", die);
 
                 try
                 {
                     conn.Open();
-                    cmd.ExecuteNonQuery();
+                    _ = cmd.ExecuteNonQuery();
                 }
                 catch
                 {
@@ -3257,9 +2948,13 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             else
             {
                 if (int.TryParse(txtCpos.Text.Trim(), out int cpos))
+                {
                     txtEpos.Text = (cpos + 1).ToString();
+                }
                 else
+                {
                     txtEpos.Text = ""; // or some default
+                }
             }
         }
 
@@ -3275,7 +2970,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
             UpdateEpos(txtCurrJ2, txtExtJ2, txtDie2, txtdieE2, txtEpos2, txtCpos2);
             UpdateEpos(txtCurrJ1, txtExtJ1, txtDie1, txtdieE1, txtEpos1, txtCpos1);
-           
+
         }
         private void UpdateOrInsertEpicsProduction2(
     string sonum, string die, int totalQty, int productionOrder, int pressNum, string temper)
@@ -3308,9 +3003,9 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
                 using (SqlCommand checkCmd = new SqlCommand(checkSql, conn))
                 {
-                    checkCmd.Parameters.AddWithValue("@sonum", sonum);
-                    checkCmd.Parameters.AddWithValue("@die", die);
-                    checkCmd.Parameters.AddWithValue("@pressNum", pressNum);
+                    _ = checkCmd.Parameters.AddWithValue("@sonum", sonum);
+                    _ = checkCmd.Parameters.AddWithValue("@die", die);
+                    _ = checkCmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                     int count = (int)checkCmd.ExecuteScalar();
 
@@ -3319,14 +3014,14 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                         // Update existing record
                         using (SqlCommand updateCmd = new SqlCommand(updateSql, conn))
                         {
-                           // updateCmd.Parameters.AddWithValue("@totalQty", totalQty);
-                            updateCmd.Parameters.AddWithValue("@productionOrder", productionOrder);
-                          //  updateCmd.Parameters.AddWithValue("@temper", temper);
-                            updateCmd.Parameters.AddWithValue("@sonum", sonum);
-                            updateCmd.Parameters.AddWithValue("@die", die);
-                            updateCmd.Parameters.AddWithValue("@pressNum", pressNum);
+                            // updateCmd.Parameters.AddWithValue("@totalQty", totalQty);
+                            _ = updateCmd.Parameters.AddWithValue("@productionOrder", productionOrder);
+                            //  updateCmd.Parameters.AddWithValue("@temper", temper);
+                            _ = updateCmd.Parameters.AddWithValue("@sonum", sonum);
+                            _ = updateCmd.Parameters.AddWithValue("@die", die);
+                            _ = updateCmd.Parameters.AddWithValue("@pressNum", pressNum);
 
-                            updateCmd.ExecuteNonQuery();
+                            _ = updateCmd.ExecuteNonQuery();
                         }
                     }
                     else
@@ -3334,14 +3029,14 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                         // Insert new record
                         using (SqlCommand insertCmd = new SqlCommand(insertSql, conn))
                         {
-                            insertCmd.Parameters.AddWithValue("@sonum", sonum);
-                            insertCmd.Parameters.AddWithValue("@die", die);
-                            insertCmd.Parameters.AddWithValue("@totalQty", totalQty);
-                            insertCmd.Parameters.AddWithValue("@productionOrder", productionOrder);
-                            insertCmd.Parameters.AddWithValue("@pressNum", pressNum);
-                            insertCmd.Parameters.AddWithValue("@temper", temper);
+                            _ = insertCmd.Parameters.AddWithValue("@sonum", sonum);
+                            _ = insertCmd.Parameters.AddWithValue("@die", die);
+                            _ = insertCmd.Parameters.AddWithValue("@totalQty", totalQty);
+                            _ = insertCmd.Parameters.AddWithValue("@productionOrder", productionOrder);
+                            _ = insertCmd.Parameters.AddWithValue("@pressNum", pressNum);
+                            _ = insertCmd.Parameters.AddWithValue("@temper", temper);
 
-                            insertCmd.ExecuteNonQuery();
+                            _ = insertCmd.ExecuteNonQuery();
                         }
                     }
                 }
@@ -3351,13 +3046,12 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         private void button25_Click(object sender, EventArgs e)
         {
             // Declare reusable variables for TryParse
-            int tq, po;
 
             // PRESS 2
             string sonum2 = txtExtJ2.Text.Trim();
             string die2 = txtdieE2.Text.Trim();
-            int totalQty2 = int.TryParse(txtTqtyE2.Text.Trim(), out tq) ? tq : 0;
-            int productionOrder2 = int.TryParse(txtEpos2.Text.Trim(), out po) ? po : 0;
+            int totalQty2 = int.TryParse(txtTqtyE2.Text.Trim(), out int tq) ? tq : 0;
+            int productionOrder2 = int.TryParse(txtEpos2.Text.Trim(), out int po) ? po : 0;
             int pressNum2 = 2;
             string temper2 = txtTemperE2.Text.Trim();
             if (!string.IsNullOrEmpty(sonum2))
@@ -3365,7 +3059,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 UpdateOrInsertEpicsProduction2(sonum2, die2, totalQty2, productionOrder2, pressNum2, temper2);
 
             }
-           // UpdateOrInsertEpicsProduction2(sonum2, die2, totalQty2, productionOrder2, pressNum2, temper2);
+            // UpdateOrInsertEpicsProduction2(sonum2, die2, totalQty2, productionOrder2, pressNum2, temper2);
 
             // PRESS 1
             string sonum1 = txtExtJ1.Text.Trim();
@@ -3395,10 +3089,14 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             string die = txtDie.Text.Trim();
 
             if (!int.TryParse(txtTqtyC.Text.Trim(), out int tqty))
+            {
                 return;
+            }
 
             if (!int.TryParse(txtCsawQTY.Text.Trim(), out int sawQty))
+            {
                 return;
+            }
 
             if (tqty < sawQty)
             {
@@ -3412,15 +3110,15 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             WHERE sonum = @sonum AND DIE = @die AND pressNum = @pressNum;
         ", conn))
                 {
-                    cmd.Parameters.AddWithValue("@totalQty", tqty);
-                    cmd.Parameters.AddWithValue("@sonum", sonum);
-                    cmd.Parameters.AddWithValue("@die", die);
-                    cmd.Parameters.AddWithValue("@pressNum", pressNum);
+                    _ = cmd.Parameters.AddWithValue("@totalQty", tqty);
+                    _ = cmd.Parameters.AddWithValue("@sonum", sonum);
+                    _ = cmd.Parameters.AddWithValue("@die", die);
+                    _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
 
                     try
                     {
                         conn.Open();
-                        cmd.ExecuteNonQuery();
+                        _ = cmd.ExecuteNonQuery();
                     }
                     catch (Exception)
                     {
@@ -3433,19 +3131,15 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         private void button26_Click(object sender, EventArgs e)
         {
             // For Press 1
-           UpdateTotalQuantityIfLess(txtTqtyC1, txtCsawQTY1, txtCurrJ1, txtDie1, 1);
+            UpdateTotalQuantityIfLess(txtTqtyC1, txtCsawQTY1, txtCurrJ1, txtDie1, 1);
 
             // For Press 2
-           UpdateTotalQuantityIfLess(txtTqtyC2, txtCsawQTY2, txtCurrJ2, txtDie2, 2);
-        }
-        private void UpdateButton_Click(object sender, EventArgs e)
-        {
-            UpdateProfileCodeFromDie();
+            UpdateTotalQuantityIfLess(txtTqtyC2, txtCsawQTY2, txtCurrJ2, txtDie2, 2);
         }
 
         private void UpdateProfileCodeFromDie()
         {
-          
+
             string sql = @"
             UPDATE pc
             SET
@@ -3469,7 +3163,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                     conn.Open();
                     using (SqlCommand cmd = new SqlCommand(sql, conn))
                     {
-                        cmd.ExecuteNonQuery();
+                        _ = cmd.ExecuteNonQuery();
                     }
                 }
             }
@@ -3507,9 +3201,9 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                     conn.Open();
                     using (SqlCommand cmd = new SqlCommand(sql, conn))
                     {
-                        cmd.Parameters.AddWithValue("@die1", string.IsNullOrEmpty(die1) ? "-999999" : die1);
-                        cmd.Parameters.AddWithValue("@die2", string.IsNullOrEmpty(die2) ? "-999999" : die2);
-                        cmd.ExecuteNonQuery();
+                        _ = cmd.Parameters.AddWithValue("@die1", string.IsNullOrEmpty(die1) ? "-999999" : die1);
+                        _ = cmd.Parameters.AddWithValue("@die2", string.IsNullOrEmpty(die2) ? "-999999" : die2);
+                        _ = cmd.ExecuteNonQuery();
                     }
                 }
             }
@@ -3524,7 +3218,9 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             string die2 = txtDie2.Text.Trim();
 
             if (string.IsNullOrEmpty(die1) && string.IsNullOrEmpty(die2))
+            {
                 return; // nothing to update
+            }
 
             ApplyDieUpdates(die1, die2);
         }
@@ -3534,16 +3230,16 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             {
                 if (ppos != 1)
                 {
-                   // string connectionString = "your_connection_string_here";
+                    // string connectionString = "your_connection_string_here";
                     string sql = "UPDATE epicsproduction2 SET status = 5 WHERE productionOrder < @ppos AND pressnum = @pressnum";
 
                     using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
                     using (SqlCommand cmd = new SqlCommand(sql, conn))
                     {
-                        cmd.Parameters.AddWithValue("@ppos", ppos);
-                        cmd.Parameters.AddWithValue("@pressnum", presNum);
+                        _ = cmd.Parameters.AddWithValue("@ppos", ppos);
+                        _ = cmd.Parameters.AddWithValue("@pressnum", presNum);
                         conn.Open();
-                        cmd.ExecuteNonQuery();
+                        _ = cmd.ExecuteNonQuery();
                         // Removed MessageBox
                     }
                 }
@@ -3555,18 +3251,18 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         {
             if (string.IsNullOrEmpty(lbasket?.Trim()))
             {
-              //  string connectionString = "your_connection_string_here";
+                //  string connectionString = "your_connection_string_here";
                 string sql = "UPDATE epicsproduction2 SET status = 5 WHERE sonum = @sonum AND die = @die AND pressnum = @pressnum";
 
                 using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
-                    cmd.Parameters.AddWithValue("@sonum", sonum.Trim());
-                    cmd.Parameters.AddWithValue("@die", die.Trim());
-                    cmd.Parameters.AddWithValue("@pressnum", pressnum);
+                    _ = cmd.Parameters.AddWithValue("@sonum", sonum.Trim());
+                    _ = cmd.Parameters.AddWithValue("@die", die.Trim());
+                    _ = cmd.Parameters.AddWithValue("@pressnum", pressnum);
 
                     conn.Open();
-                    cmd.ExecuteNonQuery();
+                    _ = cmd.ExecuteNonQuery();
                     // No MessageBox
                 }
             }
@@ -3582,10 +3278,10 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                     using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
                     using (SqlCommand cmd = new SqlCommand(sql, conn))
                     {
-                        cmd.Parameters.AddWithValue("@ppos", ppos);
-                        cmd.Parameters.AddWithValue("@pressnum", presNum);
+                        _ = cmd.Parameters.AddWithValue("@ppos", ppos);
+                        _ = cmd.Parameters.AddWithValue("@pressnum", presNum);
                         conn.Open();
-                        cmd.ExecuteNonQuery();
+                        _ = cmd.ExecuteNonQuery();
                     }
                 }
             }
@@ -3597,12 +3293,12 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             UpdateStatusIfNeeded(2, txtPpos2.Text);
             UpdateStatusForProductionOrder(1, txtCpos1.Text);
             UpdateStatusForProductionOrder(2, txtCpos2.Text);
-            UpdateStatusIfLbEmpty(1,txtPrevJ1.Text,txtdieP1.Text,txtLbasketP1.Text );
-            UpdateStatusIfLbEmpty(2,txtPrevJ2.Text,txtdieP2.Text, txtLbasketP2.Text );
+            UpdateStatusIfLbEmpty(1, txtPrevJ1.Text, txtdieP1.Text, txtLbasketP1.Text);
+            UpdateStatusIfLbEmpty(2, txtPrevJ2.Text, txtdieP2.Text, txtLbasketP2.Text);
         }
         private void UpdateProductionOrders(int pressnum, string productionOrder, string sonum, string die)
         {
-           
+
             string query = @"
         UPDATE epicsproduction2
         SET productionOrder = productionOrder + 1
@@ -3618,12 +3314,12 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                     conn.Open();
                     using (SqlCommand cmd = new SqlCommand(query, conn))
                     {
-                        cmd.Parameters.AddWithValue("@Pressnum", pressnum);
-                        cmd.Parameters.AddWithValue("@ProductionOrder", productionOrder);
-                        cmd.Parameters.AddWithValue("@Sonum", sonum);
-                        cmd.Parameters.AddWithValue("@Die", die);
+                        _ = cmd.Parameters.AddWithValue("@Pressnum", pressnum);
+                        _ = cmd.Parameters.AddWithValue("@ProductionOrder", productionOrder);
+                        _ = cmd.Parameters.AddWithValue("@Sonum", sonum);
+                        _ = cmd.Parameters.AddWithValue("@Die", die);
 
-                        cmd.ExecuteNonQuery(); // Silent execution
+                        _ = cmd.ExecuteNonQuery(); // Silent execution
                     }
                 }
             }
@@ -3672,7 +3368,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             {
                 conn.Open();
                 int rowsAffected = cmd.ExecuteNonQuery();
-              //  MessageBox.Show($"{rowsAffected} rows updated from {linkedServerName}.", "Update Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                //  MessageBox.Show($"{rowsAffected} rows updated from {linkedServerName}.", "Update Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -3685,7 +3381,9 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         {
             string soNum = txtCurrJ.Text.Trim();
             if (string.IsNullOrEmpty(soNum))
+            {
                 return;
+            }
 
             string sql = $@"
     UPDATE ep
@@ -3711,9 +3409,9 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 using (SqlConnection conn = new SqlConnection(connectionString_stackplan))
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
-                    cmd.Parameters.AddWithValue("@SoNum", soNum);
+                    _ = cmd.Parameters.AddWithValue("@SoNum", soNum);
                     conn.Open();
-                    cmd.ExecuteNonQuery();
+                    _ = cmd.ExecuteNonQuery();
                 }
             }
             catch
@@ -3753,10 +3451,14 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         {
             string basketCurrent = txtBasketCurrent.Text.Trim();
             if (string.IsNullOrEmpty(basketCurrent))
+            {
                 return;
+            }
 
             if (!int.TryParse(txtLayerId.Text.Trim(), out int layerId))
+            {
                 return;
+            }
 
             string pcsSumQuery = $@"
         SELECT layer, SUM(ISNULL(PCS, 0)) AS SumPCS
@@ -3766,13 +3468,13 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         ORDER BY layer DESC;
     ";
 
-            var pcsByLayer = new List<(int Layer, int SumPCS)>();
+            List<(int Layer, int SumPCS)> pcsByLayer = new List<(int Layer, int SumPCS)>();
 
             using (SqlConnection connEDW = new SqlConnection(connectionString))
             using (SqlCommand cmdPCS = new SqlCommand(pcsSumQuery, connEDW))
             {
-                cmdPCS.Parameters.AddWithValue("@basketId", basketCurrent);
-                cmdPCS.Parameters.AddWithValue("@layerID", layerId);
+                _ = cmdPCS.Parameters.AddWithValue("@basketId", basketCurrent);
+                _ = cmdPCS.Parameters.AddWithValue("@layerID", layerId);
 
                 try
                 {
@@ -3798,13 +3500,13 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
             if (pcsByLayer.Count == 0)
             {
-                targetListBox.Items.Add("No PCS data found.");
+                _ = targetListBox.Items.Add("No PCS data found.");
                 return;
             }
 
-            foreach (var (layer, sumPCS) in pcsByLayer)
+            foreach ((int layer, int sumPCS) in pcsByLayer)
             {
-                targetListBox.Items.Add($"L={layer}: T= {sumPCS}");
+                _ = targetListBox.Items.Add($"L={layer}: T= {sumPCS}");
             }
         }
 
@@ -3824,9 +3526,9 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             string sourceServer = pressNum == 1 ? "SAE01PRESS01" : "SAE01PRESS02";
             string sourceConnStr = connectionString;
             string targetConnStr = connectionString_stackplan;
-         
 
-        string fetchSql = $@"
+
+            string fetchSql = $@"
 WITH LayerGrouped AS (
     SELECT
         MAX(id) AS id,
@@ -3859,9 +3561,9 @@ ORDER BY id DESC;
             using (SqlConnection sourceConn = new SqlConnection(sourceConnStr))
             using (SqlCommand fetchCmd = new SqlCommand(fetchSql, sourceConn))
             {
-                fetchCmd.Parameters.AddWithValue("@sawjob", csawjob);
-                fetchCmd.Parameters.AddWithValue("@sonum", currj);
-                fetchCmd.Parameters.AddWithValue("@dienumber", currdie);
+                _ = fetchCmd.Parameters.AddWithValue("@sawjob", csawjob);
+                _ = fetchCmd.Parameters.AddWithValue("@sonum", currj);
+                _ = fetchCmd.Parameters.AddWithValue("@dienumber", currdie);
 
                 sourceConn.Open();
                 using (SqlDataReader reader = fetchCmd.ExecuteReader())
@@ -3896,18 +3598,18 @@ END";
 
                             using (SqlCommand upsertCmd = new SqlCommand(upsertSql, targetConn))
                             {
-                                upsertCmd.Parameters.AddWithValue("@sonum", sonum);
-                                upsertCmd.Parameters.AddWithValue("@dienumber", dienumber);
-                                upsertCmd.Parameters.AddWithValue("@id", id);
-                                upsertCmd.Parameters.AddWithValue("@layer", layer);
-                                upsertCmd.Parameters.AddWithValue("@basket_id", basket_id);
-                                upsertCmd.Parameters.AddWithValue("@total_pcs", total_pcs);
-                                upsertCmd.Parameters.AddWithValue("@ln_basket", ln_basket);
-                                upsertCmd.Parameters.AddWithValue("@sawjob", csawjob);
-                                upsertCmd.Parameters.AddWithValue("@pressnum", pressNum);
+                                _ = upsertCmd.Parameters.AddWithValue("@sonum", sonum);
+                                _ = upsertCmd.Parameters.AddWithValue("@dienumber", dienumber);
+                                _ = upsertCmd.Parameters.AddWithValue("@id", id);
+                                _ = upsertCmd.Parameters.AddWithValue("@layer", layer);
+                                _ = upsertCmd.Parameters.AddWithValue("@basket_id", basket_id);
+                                _ = upsertCmd.Parameters.AddWithValue("@total_pcs", total_pcs);
+                                _ = upsertCmd.Parameters.AddWithValue("@ln_basket", ln_basket);
+                                _ = upsertCmd.Parameters.AddWithValue("@sawjob", csawjob);
+                                _ = upsertCmd.Parameters.AddWithValue("@pressnum", pressNum);
 
                                 targetConn.Open();
-                                upsertCmd.ExecuteNonQuery();
+                                _ = upsertCmd.ExecuteNonQuery();
                             }
                         }
                     }
@@ -3947,8 +3649,8 @@ END";
         }
 
         private void button36_Click(object sender, EventArgs e)
-      
-          
+
+
         {
             //string connectionString = "Data Source=YOUR_SERVER;Initial Catalog=YOUR_DATABASE;Integrated Security=True";
 
@@ -3973,13 +3675,13 @@ END";
                     using (SqlCommand command = new SqlCommand(sql, connection))
                     {
                         int rowsAffected = command.ExecuteNonQuery();
-                    //    MessageBox.Show($"Update successful. {rowsAffected} rows affected.");
+                        //    MessageBox.Show($"Update successful. {rowsAffected} rows affected.");
                     }
                 }
             }
-            catch 
+            catch
             {
-             //   MessageBox.Show("Error: " + ex.Message);
+                //   MessageBox.Show("Error: " + ex.Message);
             }
         }
 
@@ -4010,7 +3712,7 @@ END";
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
                     conn.Open();
-                    cmd.ExecuteNonQuery();
+                    _ = cmd.ExecuteNonQuery();
                     // No feedback
                 }
             }
@@ -4032,12 +3734,12 @@ END";
                         try
                         {
                             conn.Open();
-                            cmd.ExecuteNonQuery();
-                       //     MessageBox.Show("Stored procedure executed successfully!");
+                            _ = cmd.ExecuteNonQuery();
+                            //     MessageBox.Show("Stored procedure executed successfully!");
                         }
-                        catch (Exception ex)
+                        catch (Exception)
                         {
-                        //    MessageBox.Show("Error executing stored procedure: " + ex.Message);
+                            //    MessageBox.Show("Error executing stored procedure: " + ex.Message);
                         }
                     }
                 }
@@ -4067,7 +3769,6 @@ SET [onNextBasket] = 1
 FROM [StackPlan].[dbo].[epicsProduction2] ep
 INNER JOIN ToUpdate tu ON ep.tid = tu.tid;
     ";
-
             try
             {
                 using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
@@ -4076,17 +3777,17 @@ INNER JOIN ToUpdate tu ON ep.tid = tu.tid;
                     conn.Open();
                     int rowsAffected = cmd.ExecuteNonQuery(); // Executes the UPDATE
 
-               //   MessageBox.Show($"{rowsAffected} row(s) updated successfully.");
+                    //   MessageBox.Show($"{rowsAffected} row(s) updated successfully.");
                 }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-        //   MessageBox.Show("Error: " + ex.Message);
+                //   MessageBox.Show("Error: " + ex.Message);
             }
         }
         public void SyncPressWorkorders(string pressServer)
         {
-           // string connectionString = "Server=YOUR_SQL_SERVER;Database=StackPlan;Integrated Security=True;";
+            // string connectionString = "Server=YOUR_SQL_SERVER;Database=StackPlan;Integrated Security=True;";
 
             string sql = $@"
 INSERT INTO [StackPlan].[dbo].[epicsProduction2] (
@@ -4135,7 +3836,7 @@ ORDER BY wo.READY_DT;
             {
                 con.Open();
                 int rows = cmd.ExecuteNonQuery();
-             //   MessageBox.Show($"{rows} new rows inserted from {pressServer}.");
+                //   MessageBox.Show($"{rows} new rows inserted from {pressServer}.");
             }
         }
 
