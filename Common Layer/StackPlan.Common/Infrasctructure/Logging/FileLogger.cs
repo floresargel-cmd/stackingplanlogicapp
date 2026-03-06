@@ -4,11 +4,12 @@ using System.Text;
 
 namespace StackPlan.Infrasctructure.Logging
 {
-    public sealed class FileLogger : ILogger
+    public sealed class FileLogger : ILogger, IDisposable
     {
         private readonly object _lock = new object();
         private readonly bool _errorOnly;
         private readonly string _dir;
+        private bool _disposed;
 
         public FileLogger(bool errorOnly, string logDirectory)
         {
@@ -69,6 +70,17 @@ namespace StackPlan.Infrasctructure.Logging
                     }
                 }
             }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            // nothing to release currently
+            _disposed = true;
         }
     }
 }

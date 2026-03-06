@@ -41,8 +41,17 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Abstraction\IClock.cs" />
+    <Compile Include="Abstraction\IDataLoadOrchestrator.cs" />
+    <Compile Include="Abstraction\IDeadlockRetry.cs" />
+    <Compile Include="Abstraction\IPostLoadProcessor.cs" />
+    <Compile Include="Abstraction\IStoredProcedureExecutor.cs" />
+    <Compile Include="Abstraction\ISyncConfigRepository.cs" />
+    <Compile Include="Abstraction\ITableMaintenanceService.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Services\DatabaseValidationService.cs" />
+    <Compile Include="Services\DataLoadOrchestrator.cs" />
+    <Compile Include="Services\DeadlockRetryService.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Common Layer\StackPlan.Common\StackPlan.Common.csproj">

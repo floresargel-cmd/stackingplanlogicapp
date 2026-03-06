@@ -1,8 +1,11 @@
-﻿using StackPlan.Application.Interfaces;
+﻿using StackPlan.Application.Abstraction;
+using StackPlan.Application.Interfaces;
 using StackPlan.Application.Services;
 using StackPlan.Common.Infrasctructure.Logging;
 using StackPlan.Infrasctructure.Configuration;
+using StackPlan.Infrasctructure.Data;
 using StackPlan.Infrasctructure.Logging;
+using StackPlan.Infrasctructure.Utilities;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -20,6 +23,7 @@ namespace Stackplan_loadtest
         private AppDbSettings settings;
         private FileLogger _logger;
         private DatabaseValidationService _validationService;
+        private IDataLoadOrchestrator _dataLoadOrchestrator;
         public Form1()
         {
             InitializeComponent();
@@ -39,6 +43,28 @@ namespace Stackplan_loadtest
                 _validationService = new DatabaseValidationService(_logger);
                 _validationService.Validate(settings.Edw, settings.StackPlan);
                 _logger.Info("Database validation completed.");
+
+                IClock clock = new SystemClock();
+                IDeadlockRetry deadlockRetry = new DeadlockRetryService(_logger);
+                ISyncConfigRepository syncConfigRepository = new SyncConfigRepository();
+                IStoredProcedureExecutor storedProcedureExecutor = new StoredProcedureExecutor();
+                ITableMaintenanceService tableMaintenanceService = new TableMaintenanceService();
+
+                IPostLoadProcessor postLoadProcessor = new PostLoadProcessor(
+                    RunLoadStepButton2,
+                    RunLoadStepButton17,
+                    RunLoadStepButton27,
+                    RunLoadStepButton32);
+
+                _dataLoadOrchestrator = new DataLoadOrchestrator(
+                    settings.StackPlan.RawConnectionString,
+                    clock,
+                    _logger,
+                    deadlockRetry,
+                    syncConfigRepository,
+                    storedProcedureExecutor,
+                    tableMaintenanceService,
+                    postLoadProcessor);
             }
             catch (Exception ex)
             {
@@ -51,6 +77,10 @@ namespace Stackplan_loadtest
                     MessageBoxIcon.Error);
 
                 Environment.Exit(1);
+            }
+            finally
+            {
+                _logger.Dispose();
             }
         }
 
@@ -108,98 +138,57 @@ namespace Stackplan_loadtest
             }
         }
 
+        private void RunLoadStepButton2()
+        {
+            // Move the real logic from button2_Click here
+        }
+
+        private void RunLoadStepButton17()
+        {
+            // Move the real logic from button17_Click here
+        }
+
+        private void RunLoadStepButton27()
+        {
+            // Move the real logic from button27_Click here
+        }
+
+        private void RunLoadStepButton32()
+        {
+            // Move the real logic from button32_Click here
+        }
+
         private void btnLoadData_Click(object sender, EventArgs e)
         {
 
             try
             {
-                Cursor.Current = Cursors.WaitCursor; // Change cursor to hourglass
+                _logger.Info("Manual load initiated by user.");
+                Cursor.Current = Cursors.WaitCursor;
 
-                // this is the connection for the following stored procedures "connectionString"
-                // for the first one, check if day of today is NOT equal to day of last_run,
-                // if it's not equal, run script then make date of last_run = today
-                RunIfNotExecutedToday("Daily_morning_load", "usp_GetStackLoadPlanFromWorkOrder4B", settings.Edw.RawConnectionString);
+                _dataLoadOrchestrator.RunIfNotExecutedToday(
+                    "Daily_morning_load",
+                    "usp_GetStackLoadPlanFromWorkOrder4B",
+                    settings.Edw.RawConnectionString);
 
-                // the following runs every time this runs -- schedule every 5 minutes
-                ///////  ExecuteStoredProcedure("UpdateProductionOrderByPressNum", connectionString_stackplan);
-                ///////  ExecuteStoredProcedure("sp_UpdateOnNextBasket", connectionString_stackplan);
-                // button2_Click(null, EventArgs.Empty);
+                // MessageBox.Show("Master load complete.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during manual load", ex);
+                _ = MessageBox.Show(
+                    "Load failed: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
             finally
             {
-                Cursor.Current = Cursors.Default; // Restore cursor to default
-            }
-            // MessageBox.Show("master load complete.");
-        }
-        public void RunIfNotExecutedToday(string syncKey, string storedProcedureName, string connectionString)
-        {
-
-            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-            {
-                conn.Open();
-
-                // Step 1: Get last_run for the given sync_key
-                using (SqlCommand checkCmd = new SqlCommand(@"
-            SELECT CAST(last_run AS DATE) 
-            FROM sync_config 
-            WHERE sync_key = @sync_key", conn))
-                {
-                    _ = checkCmd.Parameters.AddWithValue("@sync_key", syncKey);
-                    object result = checkCmd.ExecuteScalar();
-
-                    DateTime today = DateTime.Today;
-
-                    // If no row found, treat as first run
-                    bool shouldRun = result == null || Convert.ToDateTime(result) != today;
-
-                    if (shouldRun)
-                    {
-                        // Step 2: Run the script or stored procedure
-                        using (SqlConnection connx = new SqlConnection(connectionString))
-                        {
-                            connx.Open();
-                            using (SqlCommand runCmd = new SqlCommand(storedProcedureName, connx))
-                            {
-                                runCmd.CommandType = CommandType.StoredProcedure;
-                                _ = runCmd.ExecuteNonQuery();
-                                TruncateTable("epicsProduction2", settings.StackPlan.RawConnectionString);
-                            }
-                        }
-                        button2_Click(null, EventArgs.Empty);
-                        button17_Click(null, EventArgs.Empty);
-                        button27_Click(null, EventArgs.Empty);
-                        button32_Click(null, EventArgs.Empty);
-
-                        // Step 3: Update or insert last_run to today's date and time
-                        using (SqlCommand updateCmd = new SqlCommand(@"
-                    MERGE sync_config AS target
-                    USING (SELECT @sync_key AS sync_key, GETDATE() AS last_run) AS source
-                    ON target.sync_key = source.sync_key
-                    WHEN MATCHED THEN 
-                        UPDATE SET last_run = source.last_run
-                    WHEN NOT MATCHED THEN
-                        INSERT (sync_key, last_run) VALUES (source.sync_key, source.last_run);", conn))
-                        {
-                            _ = updateCmd.Parameters.AddWithValue("@sync_key", syncKey);
-                            _ = updateCmd.ExecuteNonQuery();
-                        }
-                    }
-                }
-            }
-
-        }
-        public void TruncateTable(string tableName, string connectionString)
-        {
-            string truncateSql = $"TRUNCATE TABLE [{tableName}]";
-
-            using (SqlConnection conn = new SqlConnection(connectionString))
-            using (SqlCommand cmd = new SqlCommand(truncateSql, conn))
-            {
-                conn.Open();
-                _ = cmd.ExecuteNonQuery();
+                _logger.Info("Manual load process ended.");
+                _logger.Dispose();
+                Cursor.Current = Cursors.Default;
             }
         }
-
 
         private void btnExitApp_Click(object sender, EventArgs e)
         {

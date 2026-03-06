@@ -47,6 +47,7 @@
     <Compile Include="Infrasctructure\Logging\FileLogger.cs" />
     <Compile Include="Infrasctructure\Logging\ILogger.cs" />
     <Compile Include="Infrasctructure\Logging\LoggerFactory.cs" />
+    <Compile Include="Infrasctructure\Utilities\SqlServerErrorNumbers.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
