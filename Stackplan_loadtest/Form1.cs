@@ -1,4 +1,9 @@
-﻿using System;
+﻿using StackPlan.Application.Interfaces;
+using StackPlan.Application.Services;
+using StackPlan.Common.Infrasctructure.Logging;
+using StackPlan.Infrasctructure.Configuration;
+using StackPlan.Infrasctructure.Logging;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
@@ -12,15 +17,41 @@ namespace Stackplan_loadtest
     public partial class Form1 : Form
     {
         private Timer autoRunTimer;
-        private static readonly string connectionString = "Data Source=SAE01MSSQL01;Initial Catalog=EDW;User ID=peadm2;Password=peadm2;"; //edw database
-        private static readonly string connectionString_stackplan = "Data Source=SAE01MSSQL01;Initial Catalog=StackPlan;User ID=peadm2;Password=peadm2;";//live stack[lan database
-        private static readonly string connectionString_Teststackedplan = "Data Source=SAE01MSSQL01;Initial Catalog=StackPlan;User ID=peadm2;Password=peadm2;";
-        //  private string connectionString_Teststackedplan = "Data Source=SVG01MSSQL09;Initial Catalog=StackPlan;User ID=peadm2;Password=peadm2;";// development test database
+        private AppDbSettings settings;
+        private FileLogger _logger;
+        private DatabaseValidationService _validationService;
         public Form1()
         {
             InitializeComponent();
             FormBorderStyle = FormBorderStyle.FixedDialog;
 
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+
+            try
+            {
+                _logger = (FileLogger)LoggerFactory.Create();
+                _logger.Info("Application started.");
+                settings = new AppDbSettings();
+                _validationService = new DatabaseValidationService(_logger);
+                _validationService.Validate(settings.Edw, settings.StackPlan);
+                _logger.Info("Database validation completed.");
+            }
+            catch (Exception ex)
+            {
+                _logger?.Error("Startup failure", ex);
+
+                _ = MessageBox.Show(
+                    "Startup failed.\n\n" + ex.Message,
+                    "Fatal Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+
+                Environment.Exit(1);
+            }
         }
 
         private void Form1_Load(object sender, EventArgs e)
@@ -87,7 +118,7 @@ namespace Stackplan_loadtest
                 // this is the connection for the following stored procedures "connectionString"
                 // for the first one, check if day of today is NOT equal to day of last_run,
                 // if it's not equal, run script then make date of last_run = today
-                RunIfNotExecutedToday("Daily_morning_load", "usp_GetStackLoadPlanFromWorkOrder4B", connectionString);
+                RunIfNotExecutedToday("Daily_morning_load", "usp_GetStackLoadPlanFromWorkOrder4B", settings.Edw.RawConnectionString);
 
                 // the following runs every time this runs -- schedule every 5 minutes
                 ///////  ExecuteStoredProcedure("UpdateProductionOrderByPressNum", connectionString_stackplan);
@@ -103,7 +134,7 @@ namespace Stackplan_loadtest
         public void RunIfNotExecutedToday(string syncKey, string storedProcedureName, string connectionString)
         {
 
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             {
                 conn.Open();
 
@@ -131,7 +162,7 @@ namespace Stackplan_loadtest
                             {
                                 runCmd.CommandType = CommandType.StoredProcedure;
                                 _ = runCmd.ExecuteNonQuery();
-                                TruncateTable("epicsProduction2", connectionString_Teststackedplan);
+                                TruncateTable("epicsProduction2", settings.StackPlan.RawConnectionString);
                             }
                         }
                         button2_Click(null, EventArgs.Empty);
@@ -186,7 +217,7 @@ namespace Stackplan_loadtest
 
             try
             {
-                using (SqlConnection conn = new SqlConnection(connectionString_stackplan))
+                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 {
                     string query = "SELECT * FROM epicsProduction_Test"; // You can customize this query
 
@@ -234,7 +265,7 @@ namespace Stackplan_loadtest
                 DataTable sourceTable = new DataTable();
 
                 // 1. Read data from source DB
-                using (SqlConnection sourceConn = new SqlConnection(connectionString_stackplan))
+                using (SqlConnection sourceConn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 {
                     string selectQuery = "SELECT * FROM epicsProduction_Test where completed = 0  order by pressnum,productionOrder  ";
                     using (SqlDataAdapter adapter = new SqlDataAdapter(selectQuery, sourceConn))
@@ -243,7 +274,7 @@ namespace Stackplan_loadtest
                     }
                 }
 
-                using (SqlConnection destConn = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlConnection destConn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 {
                     destConn.Open();
 
@@ -413,7 +444,7 @@ WHERE die = @die AND soNum = @soNum;
 
             try
             {
-                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 {
                     string query = "SELECT * FROM epicsProduction2 order by pressnum, productionorder asc"; // You can customize this query
 
@@ -453,7 +484,7 @@ WHERE die = @die AND soNum = @soNum;
         {
             try
             {
-                using (SqlConnection conn = new SqlConnection(connectionString))
+                using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
                 using (SqlCommand cmd = new SqlCommand(query, conn))
                 {
                     SqlDataAdapter adapter = new SqlDataAdapter(cmd);
@@ -491,7 +522,7 @@ WHERE die = @die AND soNum = @soNum;
 
                 // Step 1: Load data from EDW using the full union SQL query
                 DataTable edwData = new DataTable();
-                using (SqlConnection edwConn = new SqlConnection(connectionString))
+                using (SqlConnection edwConn = new SqlConnection(settings.Edw.RawConnectionString))
                 {
                     edwConn.Open();
 
@@ -563,7 +594,7 @@ WHERE die = @die AND soNum = @soNum;
                 }
 
                 // Step 2: Update StackPlan if record exists
-                using (SqlConnection stackPlanConn = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlConnection stackPlanConn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 {
                     stackPlanConn.Open();
 
@@ -631,7 +662,7 @@ WHERE die = @die AND soNum = @soNum;
         {
             try
             {
-                using (SqlConnection connection = new SqlConnection(connectionString))
+                using (SqlConnection connection = new SqlConnection(settings.Edw.RawConnectionString))
                 using (SqlDataAdapter adapter = new SqlDataAdapter(query, connection))
                 {
                     DataTable table = new DataTable();
@@ -684,7 +715,7 @@ WHERE die = @die AND soNum = @soNum;
         FROM [SAE01PRESS01].[APEX].[dbo].[V_WORKORDER] 
         WHERE wo_item = @wo_item AND wo_lot = @wo_lot";
 
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(query, conn))
             {
                 _ = cmd.Parameters.AddWithValue("@wo_item", wo_item);
@@ -703,7 +734,7 @@ WHERE die = @die AND soNum = @soNum;
         FROM [SAE01PRESS02].[APEX].[dbo].[V_WORKORDER] 
         WHERE wo_item = @wo_item AND wo_lot = @wo_lot";
 
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(query, conn))
             {
                 _ = cmd.Parameters.AddWithValue("@wo_item", wo_item);
@@ -807,7 +838,7 @@ WHERE die = @die AND soNum = @soNum;
             int pressnum; // or get this dynamically if needed
             pressnum = Npressum;
             // int.TryParse(row.Cells["pressnum"]?.Value?.ToString(), out pressnum);
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             {
                 using (SqlCommand cmd = new SqlCommand("UpsertEpicsProduction", conn))
                 {
@@ -880,7 +911,7 @@ WHERE die = @die AND soNum = @soNum;
         {
 
 
-            using (SqlConnection connection = new SqlConnection(connectionString_stackplan))
+            using (SqlConnection connection = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand command = new SqlCommand(query, connection))
             {
                 connection.Open();
@@ -930,7 +961,7 @@ WHERE die = @die AND soNum = @soNum;
 
             // NOTE: connectionString_stackplan must be a valid connection string, adjust server if needed
 
-            using (SqlConnection conn = new SqlConnection(connectionString_stackplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
             {
                 _ = cmd.Parameters.AddWithValue("@input", newsonum);
@@ -978,7 +1009,7 @@ WHERE die = @die AND soNum = @soNum;
 
             // NOTE: connectionString_stackplan must be a valid connection string, adjust server if needed
 
-            using (SqlConnection conn = new SqlConnection(connectionString_stackplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
             {
                 _ = cmd.Parameters.AddWithValue("@input", newsonum);
@@ -1197,7 +1228,7 @@ WHERE die = @die AND soNum = @soNum;
         WHERE DIE = @die AND sonum = @sonum AND pressNum = @pressNum;
     ";
 
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
             {
                 _ = cmd.Parameters.AddWithValue("@die", die);
@@ -1260,7 +1291,7 @@ WHERE die = @die AND soNum = @soNum;
         WHERE DIE = @die AND sonum = @sonum AND pressNum = @pressNum;
     ";
             //   MessageBox.Show($"die: {die}\nsonum: {sonum}\npressNum: {pressNum}", "DEBUG INPUT");
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
             {
                 _ = cmd.Parameters.AddWithValue("@die", die);
@@ -1356,7 +1387,7 @@ WHERE die = @die AND soNum = @soNum;
 
                 int newProductionOrder = prevPos;
 
-                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 {
                     conn.Open();
                     using (SqlTransaction tran = conn.BeginTransaction())
@@ -1419,7 +1450,7 @@ FROM [StackPlan].[dbo].[epicsProduction2] epics
 JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
     ";
 
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sql, conn))
             {
                 _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
@@ -1459,7 +1490,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 string prevDie = txtPrevDie.Text.Trim();
                 int newProductionOrder = currPos - 1;
 
-                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 using (SqlCommand cmd = new SqlCommand(@"
             UPDATE [StackPlan].[dbo].[epicsProduction2]
             SET productionOrder = @newProductionOrder
@@ -1506,7 +1537,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 string prevDie = txtPrevDie.Text.Trim();
                 int newProductionOrder = currPos - 1;
 
-                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 using (SqlCommand cmd = new SqlCommand(@"
             UPDATE [StackPlan].[dbo].[epicsProduction2]
             SET productionOrder = @newProductionOrder
@@ -1549,7 +1580,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         private void MarkUserForUpdate(string login)
         {
             string updateUserQuery = "UPDATE users SET needsupdate = 1 WHERE login = @login";
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(updateUserQuery, conn))
             {
                 _ = cmd.Parameters.AddWithValue("@login", login);
@@ -1602,7 +1633,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         WHERE sonum = @sonum AND DIE = @die AND pressNum = @pressNum;
     ";
 
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(updateQuery, conn))
             {
                 _ = cmd.Parameters.AddWithValue("@newQty", newTotalQty);
@@ -1684,7 +1715,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             (@sonum, @die, @totalQty, 0, @productionOrder, @pressNum,0,1,0);
     ";
 
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             {
                 conn.Open();
 
@@ -1787,7 +1818,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             (@sonum, @die, @totalQty, 0, @productionOrder, @pressNum,0,1,0);
     ";
 
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             {
                 conn.Open();
 
@@ -1885,7 +1916,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             (@sonum, @die, @qty, 0, @order, @pressNum,0,1,0);
     ";
 
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             {
                 conn.Open();
 
@@ -1963,7 +1994,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 return;
             }
             */
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
             {
                 try
@@ -2006,7 +2037,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 return;
             }
             */
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
             {
                 try
@@ -2049,7 +2080,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 return;
             }
             */
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
             {
                 try
@@ -2092,7 +2123,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 return;
             }
             */
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
             {
                 try
@@ -2160,7 +2191,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         WHERE BASKET_ID = @basketId and SAW_JOB_ID = @layerID;
     ";
 
-            using (SqlConnection connEDW = new SqlConnection(connectionString))
+            using (SqlConnection connEDW = new SqlConnection(settings.Edw.RawConnectionString))
             using (SqlCommand cmdSum = new SqlCommand(sumPcsQuery, connEDW))
             {
                 _ = cmdSum.Parameters.AddWithValue("@basketId", basketPrev);
@@ -2238,8 +2269,8 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
         private void button14_Click(object sender, EventArgs e)
         {
-            UpdateProductionFromBasket("SAE01PRESS01", connectionString, connectionString_Teststackedplan, txtLbasketC1, txtLbasketP1, txtPrevJ1, txtdieP1, txtPpos1, 1, txtLayerIDP1);
-            UpdateProductionFromBasket("SAE01PRESS02", connectionString, connectionString_Teststackedplan, txtLbasketC2, txtLbasketP2, txtPrevJ2, txtdieP2, txtPpos2, 2, txtLayerIDP2);
+            UpdateProductionFromBasket("SAE01PRESS01", settings.Edw.RawConnectionString, settings.StackPlan.RawConnectionString, txtLbasketC1, txtLbasketP1, txtPrevJ1, txtdieP1, txtPpos1, 1, txtLayerIDP1);
+            UpdateProductionFromBasket("SAE01PRESS02", settings.Edw.RawConnectionString, settings.StackPlan.RawConnectionString, txtLbasketC2, txtLbasketP2, txtPrevJ2, txtdieP2, txtPpos2, 2, txtLayerIDP2);
             //   btnStartP2_Click(sender, e);
             //   MarkUserForUpdate("admin");
         }
@@ -2361,8 +2392,8 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
         private void button15_Click(object sender, EventArgs e)
         {
-            UpdateCurrentBasketShiftStatus("SAE01PRESS01", connectionString, connectionString_Teststackedplan, txtLbasketC1, txtLbasketP1, txtCurrJ1, txtDie1, txtCpos1, 1, txtLayerIDC1);
-            UpdateCurrentBasketShiftStatus("SAE01PRESS02", connectionString, connectionString_Teststackedplan, txtLbasketC2, txtLbasketP2, txtCurrJ2, txtDie2, txtCpos2, 2, txtLayerIDC2);
+            UpdateCurrentBasketShiftStatus("SAE01PRESS01", settings.Edw.RawConnectionString, settings.StackPlan.RawConnectionString, txtLbasketC1, txtLbasketP1, txtCurrJ1, txtDie1, txtCpos1, 1, txtLayerIDC1);
+            UpdateCurrentBasketShiftStatus("SAE01PRESS02", settings.Edw.RawConnectionString, settings.StackPlan.RawConnectionString, txtLbasketC2, txtLbasketP2, txtCurrJ2, txtDie2, txtCpos2, 2, txtLayerIDC2);
             btnStartP2_Click(sender, e);
             // MarkUserForUpdate("admin");
         }
@@ -2395,7 +2426,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         {
             ReorderProductionOrderByPress(1);
             ReorderProductionOrderByPress(2);
-            SetBasketsToNull(connectionString_stackplan);
+            SetBasketsToNull(settings.StackPlan.RawConnectionString);
 
         }
         public void LoadSawJobData(
@@ -2429,7 +2460,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
                 try
                 {
-                    using (SqlConnection conn = new SqlConnection(connectionString))
+                    using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
                     using (SqlCommand cmd = new SqlCommand(query, conn))
                     {
                         conn.Open();
@@ -2483,7 +2514,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
                 try
                 {
-                    using (SqlConnection conn = new SqlConnection(connectionString))
+                    using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
                     using (SqlCommand cmd = new SqlCommand(query, conn))
                     {
                         conn.Open();
@@ -2538,7 +2569,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         }
         private async Task<bool> AreAllDatabasesAvailableAsync()
         {
-            return await IsDatabaseAvailableAsync(connectionString) && await IsDatabaseAvailableAsync(connectionString_stackplan) && await IsDatabaseAvailableAsync(connectionString_Teststackedplan);
+            return await IsDatabaseAvailableAsync(settings.Edw.RawConnectionString) && await IsDatabaseAvailableAsync(settings.StackPlan.RawConnectionString) && await IsDatabaseAvailableAsync(settings.StackPlan.RawConnectionString);
         }
 
         private async void button19_Click(object sender, EventArgs e)
@@ -2628,7 +2659,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         WHERE pressNum = @pressNum AND sonum = @sonum AND DIE = @die;
     ";
 
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sql, conn))
             {
                 _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
@@ -2695,7 +2726,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
             string temperName = "";
 
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(query, conn))
             {
                 _ = cmd.Parameters.AddWithValue("@woItem", woItem);
@@ -2724,7 +2755,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             WHERE sonum = @sonum AND DIE = @die AND pressNum = @pressNum;
         ";
 
-                using (SqlConnection conn2 = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlConnection conn2 = new SqlConnection(settings.StackPlan.RawConnectionString))
                 using (SqlCommand cmd2 = new SqlCommand(updateSql, conn2))
                 {
                     _ = cmd2.Parameters.AddWithValue("@temper", temperName);
@@ -2800,7 +2831,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         WHERE sonum = @sonum AND DIE = @die AND pressNum = @pressNum;
     ";
 
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(updateQuery, conn))
             {
                 _ = cmd.Parameters.AddWithValue("@onNextBasket", onNextBasketValue);
@@ -2865,7 +2896,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         WHERE pressNum = @pressNum AND sonum = @sonum AND DIE = @die ;
     ";
 
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(updateQuery, conn))
             {
                 _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
@@ -2909,7 +2940,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
             try
             {
-                using (SqlConnection conn = new SqlConnection(connectionString_stackplan))
+                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 using (SqlCommand cmd = new SqlCommand(query, conn))
                 {
                     conn.Open();
@@ -2997,7 +3028,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         WHERE sonum = @sonum AND DIE = @die AND pressNum = @pressNum;
     ";
 
-            using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             {
                 conn.Open();
 
@@ -3103,7 +3134,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 tqty = sawQty;
                 txtTqtyC.Text = sawQty.ToString(); // Reflect in UI
 
-                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 using (SqlCommand cmd = new SqlCommand(@"
             UPDATE [StackPlan].[dbo].[epicsProduction2]
             SET totalQuantity = @totalQty
@@ -3158,7 +3189,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
             try
             {
-                using (SqlConnection conn = new SqlConnection(connectionString))
+                using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
                 {
                     conn.Open();
                     using (SqlCommand cmd = new SqlCommand(sql, conn))
@@ -3196,7 +3227,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
             try
             {
-                using (SqlConnection conn = new SqlConnection(connectionString))
+                using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
                 {
                     conn.Open();
                     using (SqlCommand cmd = new SqlCommand(sql, conn))
@@ -3233,7 +3264,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                     // string connectionString = "your_connection_string_here";
                     string sql = "UPDATE epicsproduction2 SET status = 5 WHERE productionOrder < @ppos AND pressnum = @pressnum";
 
-                    using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                    using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                     using (SqlCommand cmd = new SqlCommand(sql, conn))
                     {
                         _ = cmd.Parameters.AddWithValue("@ppos", ppos);
@@ -3254,7 +3285,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 //  string connectionString = "your_connection_string_here";
                 string sql = "UPDATE epicsproduction2 SET status = 5 WHERE sonum = @sonum AND die = @die AND pressnum = @pressnum";
 
-                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
                     _ = cmd.Parameters.AddWithValue("@sonum", sonum.Trim());
@@ -3275,7 +3306,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
                 {
                     string sql = "UPDATE epicsproduction2 SET status = 0 WHERE productionOrder > @ppos AND pressnum = @pressnum";  // Adjusted comparison
 
-                    using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                    using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                     using (SqlCommand cmd = new SqlCommand(sql, conn))
                     {
                         _ = cmd.Parameters.AddWithValue("@ppos", ppos);
@@ -3309,7 +3340,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
             try
             {
-                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 {
                     conn.Open();
                     using (SqlCommand cmd = new SqlCommand(query, conn))
@@ -3363,7 +3394,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
     WHERE vw.extrude_len IS NOT NULL;
     ";
 
-            using (SqlConnection conn = new SqlConnection(connectionString_stackplan))
+            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sql, conn))
             {
                 conn.Open();
@@ -3406,7 +3437,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
             try
             {
-                using (SqlConnection conn = new SqlConnection(connectionString_stackplan))
+                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
                     _ = cmd.Parameters.AddWithValue("@SoNum", soNum);
@@ -3470,7 +3501,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
             List<(int Layer, int SumPCS)> pcsByLayer = new List<(int Layer, int SumPCS)>();
 
-            using (SqlConnection connEDW = new SqlConnection(connectionString))
+            using (SqlConnection connEDW = new SqlConnection(settings.Edw.RawConnectionString))
             using (SqlCommand cmdPCS = new SqlCommand(pcsSumQuery, connEDW))
             {
                 _ = cmdPCS.Parameters.AddWithValue("@basketId", basketCurrent);
@@ -3521,11 +3552,12 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             UpdatePressListBoxWithSumPCSByLayer("SAE01PRESS01", txtLbasketC1, txtLayerIDC1, Lbpress1);
             UpdatePressListBoxWithSumPCSByLayer("SAE01PRESS02", txtLbasketC2, txtLayerIDC2, Lbpress2);
         }
-        public static void SyncPressData(int pressNum, string currj, int currdie, int csawjob)
+        public static void SyncPressData(IAppDbSettings settings, int pressNum, string currj, int currdie, int csawjob)
         {
             string sourceServer = pressNum == 1 ? "SAE01PRESS01" : "SAE01PRESS02";
-            string sourceConnStr = connectionString;
-            string targetConnStr = connectionString_stackplan;
+
+            string sourceConnStr = settings.Edw.RawConnectionString;
+            string targetConnStr = settings.StackPlan.RawConnectionString;
 
 
             string fetchSql = $@"
@@ -3629,7 +3661,7 @@ END";
                     int dienumber1 = int.Parse(txtDie1.Text.Trim());
                     int csawjob1 = int.Parse(txtLayerIDC1.Text.Trim());
 
-                    SyncPressData(1, sonum1, dienumber1, csawjob1);
+                    SyncPressData(settings, 1, sonum1, dienumber1, csawjob1);
                 }
 
                 // ----- Press 2 -----
@@ -3639,7 +3671,7 @@ END";
                     int dienumber2 = int.Parse(txtDie2.Text.Trim());
                     int csawjob2 = int.Parse(txtLayerIDC2.Text.Trim());
 
-                    SyncPressData(2, sonum2, dienumber2, csawjob2);
+                    SyncPressData(settings, 2, sonum2, dienumber2, csawjob2);
                 }
             }
             catch
@@ -3669,7 +3701,7 @@ END";
 
             try
             {
-                using (SqlConnection connection = new SqlConnection(connectionString_stackplan))
+                using (SqlConnection connection = new SqlConnection(settings.StackPlan.RawConnectionString))
                 {
                     connection.Open();
                     using (SqlCommand command = new SqlCommand(sql, connection))
@@ -3708,7 +3740,7 @@ END";
 
             try
             {
-                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
                     conn.Open();
@@ -3725,7 +3757,7 @@ END";
         private void button38_Click(object sender, EventArgs e)
         {
             {
-                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 {
                     using (SqlCommand cmd = new SqlCommand("dbo.UpdateProfileCodeSpacers", conn))
                     {
@@ -3771,7 +3803,7 @@ INNER JOIN ToUpdate tu ON ep.tid = tu.tid;
     ";
             try
             {
-                using (SqlConnection conn = new SqlConnection(connectionString_Teststackedplan))
+                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
                     conn.Open();
@@ -3831,7 +3863,7 @@ WHERE wo.READY = '1'
 ORDER BY wo.READY_DT;
 ";
 
-            using (SqlConnection con = new SqlConnection(connectionString_stackplan))
+            using (SqlConnection con = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sql, con))
             {
                 con.Open();

@@ -84,5 +84,23 @@
   <ItemGroup>
     <None Include="Resources\icons8-exit-door-32.png" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Application Layer\StackPlan.Application\StackPlan.Application.csproj">
+      <Project>{4B9165F1-313B-4F66-82C6-96D302FCF92B}</Project>
+      <Name>StackPlan.Application</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\Common Layer\StackPlan.Common\StackPlan.Common.csproj">
+      <Project>{6C92F544-94F2-4CBE-8542-3831AEA6CF93}</Project>
+      <Name>StackPlan.Common</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\Domain Layer\StackPlan.Domain\StackPlan.Domain.csproj">
+      <Project>{7FE724D7-92A8-4C0C-9229-D6B048D5BDA4}</Project>
+      <Name>StackPlan.Domain</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\Infrastructure Layer\StackPlan.Infrasctructure\StackPlan.Infrasctructure.csproj">
+      <Project>{55A0D6DB-48CD-4D67-8413-406F89B1CA85}</Project>
+      <Name>StackPlan.Infrasctructure</Name>
+    </ProjectReference>
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
