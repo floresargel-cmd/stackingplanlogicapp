@@ -33,6 +33,7 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="System.Transactions" />
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="Microsoft.CSharp" />
@@ -44,7 +45,12 @@
     <Compile Include="Abstraction\IClock.cs" />
     <Compile Include="Abstraction\IDataLoadOrchestrator.cs" />
     <Compile Include="Abstraction\IDeadlockRetry.cs" />
+    <Compile Include="Abstraction\ILinkedServerLengthSyncService.cs" />
     <Compile Include="Abstraction\IPostLoadProcessor.cs" />
+    <Compile Include="Abstraction\IProductionOrderService.cs" />
+    <Compile Include="Abstraction\IProductionSyncService.cs" />
+    <Compile Include="Abstraction\IProfileCodeSyncService.cs" />
+    <Compile Include="Abstraction\ISqlExecutionStrategy.cs" />
     <Compile Include="Abstraction\IStoredProcedureExecutor.cs" />
     <Compile Include="Abstraction\ISyncConfigRepository.cs" />
     <Compile Include="Abstraction\ITableMaintenanceService.cs" />
@@ -52,6 +58,10 @@
     <Compile Include="Services\DatabaseValidationService.cs" />
     <Compile Include="Services\DataLoadOrchestrator.cs" />
     <Compile Include="Services\DeadlockRetryService.cs" />
+    <Compile Include="Services\LinkedServerLengthSyncService.cs" />
+    <Compile Include="Services\ProductionOrderService.cs" />
+    <Compile Include="Services\ProductionSyncService.cs" />
+    <Compile Include="Services\ProfileCodeSyncService.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Common Layer\StackPlan.Common\StackPlan.Common.csproj">

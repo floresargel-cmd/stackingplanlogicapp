@@ -43,6 +43,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Application\Interfaces\IAppDbSettings.cs" />
+    <Compile Include="Data\SqlParameterMapper.cs" />
     <Compile Include="Infrasctructure\Configuration\AppDbSettings.cs" />
     <Compile Include="Infrasctructure\Logging\FileLogger.cs" />
     <Compile Include="Infrasctructure\Logging\ILogger.cs" />

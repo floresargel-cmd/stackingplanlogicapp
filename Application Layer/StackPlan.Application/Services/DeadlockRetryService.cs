@@ -51,13 +51,18 @@ namespace StackPlan.Application.Services
                     attempt++;
                     return action();
                 }
-                catch (SqlException ex) when (ex.Number == SqlServerErrorNumbers.DeadlockVictim && attempt < maxRetries)
+                catch (SqlException ex) when (IsRetriable(ex) && attempt < maxRetries)
                 {
                     int delayMilliseconds = Math.Min(1000 * attempt, 5000);
-                    _logger.Error($"Deadlock detected. Retry attempt {attempt} in {delayMilliseconds} ms.", ex);
+                    _logger.Error($"Retriable SQL error detected. Retry attempt {attempt} after {delayMilliseconds} ms.", ex);
                     Thread.Sleep(delayMilliseconds);
                 }
             }
+        }
+
+        private static bool IsRetriable(SqlException ex)
+        {
+            return ex.Number == SqlServerErrorNumbers.DeadlockVictim;
         }
     }
 }

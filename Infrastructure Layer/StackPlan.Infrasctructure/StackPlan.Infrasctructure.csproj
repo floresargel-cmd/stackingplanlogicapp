@@ -34,6 +34,7 @@
     <Reference Include="System" />
     <Reference Include="System.Configuration" />
     <Reference Include="System.Core" />
+    <Reference Include="System.Transactions" />
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="Microsoft.CSharp" />
@@ -43,16 +44,24 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="ConnectionValidator\ConnectionValidator.cs" />
+    <Compile Include="Data\SqlCommandHelper.cs" />
+    <Compile Include="Data\SqlExecutionStrategy.cs" />
     <Compile Include="Data\StoredProcedureExecutor.cs" />
     <Compile Include="Data\SyncConfigRepository.cs" />
     <Compile Include="Data\TableMaintenanceService.cs" />
+    <Compile Include="Model\DatabaseEndpointInfo.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Utilities\SqlServerTopologyInspector.cs" />
     <Compile Include="Utilities\SystemClock.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Application Layer\StackPlan.Application\StackPlan.Application.csproj">
       <Project>{4B9165F1-313B-4F66-82C6-96D302FCF92B}</Project>
       <Name>StackPlan.Application</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Common Layer\StackPlan.Common\StackPlan.Common.csproj">
+      <Project>{6C92F544-94F2-4CBE-8542-3831AEA6CF93}</Project>
+      <Name>StackPlan.Common</Name>
     </ProjectReference>
     <ProjectReference Include="..\..\Domain Layer\StackPlan.Domain\StackPlan.Domain.csproj">
       <Project>{7fe724d7-92a8-4c0c-9229-d6b048d5bda4}</Project>

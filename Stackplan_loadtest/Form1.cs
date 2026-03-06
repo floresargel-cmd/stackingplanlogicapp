@@ -24,6 +24,11 @@ namespace Stackplan_loadtest
         private FileLogger _logger;
         private DatabaseValidationService _validationService;
         private IDataLoadOrchestrator _dataLoadOrchestrator;
+        private IProductionSyncService _productionSyncService;
+        private IProductionOrderService _productionOrderService;
+        private IProfileCodeSyncService _profileCodeSyncService;
+        private ILinkedServerLengthSyncService _linkedServerLengthSyncService;
+
         public Form1()
         {
             InitializeComponent();
@@ -49,6 +54,7 @@ namespace Stackplan_loadtest
                 ISyncConfigRepository syncConfigRepository = new SyncConfigRepository();
                 IStoredProcedureExecutor storedProcedureExecutor = new StoredProcedureExecutor();
                 ITableMaintenanceService tableMaintenanceService = new TableMaintenanceService();
+                ISqlExecutionStrategy sqlExecutionStrategy = new SqlExecutionStrategy(deadlockRetry, _logger);
 
                 IPostLoadProcessor postLoadProcessor = new PostLoadProcessor(
                     RunLoadStepButton2,
@@ -65,6 +71,26 @@ namespace Stackplan_loadtest
                     storedProcedureExecutor,
                     tableMaintenanceService,
                     postLoadProcessor);
+
+                _productionSyncService = new ProductionSyncService(
+               settings.StackPlan.RawConnectionString,
+               sqlExecutionStrategy,
+               _logger);
+
+                _productionOrderService = new ProductionOrderService(
+                    settings.StackPlan.RawConnectionString,
+                    sqlExecutionStrategy,
+                    _logger);
+
+                _profileCodeSyncService = new ProfileCodeSyncService(
+                    settings.Edw.RawConnectionString,
+                    sqlExecutionStrategy,
+                    _logger);
+
+                _linkedServerLengthSyncService = new LinkedServerLengthSyncService(
+                    settings.StackPlan.RawConnectionString,
+                    sqlExecutionStrategy,
+                    _logger);
             }
             catch (Exception ex)
             {
@@ -140,22 +166,98 @@ namespace Stackplan_loadtest
 
         private void RunLoadStepButton2()
         {
-            // Move the real logic from button2_Click here
+            try
+            {
+                _logger.Info("Starting production sync from epicsProduction_Test to epicsProduction2.");
+                Cursor.Current = Cursors.WaitCursor;
+                _productionSyncService.SyncEpicsProductionTestToEpicsProduction2();
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during production sync", ex);
+                _ = MessageBox.Show(
+                    "Production sync failed: " + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Production sync process ended.");
+                Cursor.Current = Cursors.Default;
+                _logger.Dispose();
+            }
         }
 
         private void RunLoadStepButton17()
         {
-            // Move the real logic from button17_Click here
+            try
+            {
+                _logger.Info("Starting reorder of production orders and reset of baskets.");
+                Cursor.Current = Cursors.WaitCursor;
+                _productionOrderService.ReorderProductionOrdersAndResetBaskets();
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during reorder of production orders", ex);
+                _ = MessageBox.Show(
+                    "Reorder failed: " + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Reorder process ended.");
+                _logger.Dispose();
+                Cursor.Current = Cursors.Default;
+            }
         }
 
         private void RunLoadStepButton27()
         {
-            // Move the real logic from button27_Click here
+            try
+            {
+                Cursor.Current = Cursors.WaitCursor;
+                _profileCodeSyncService.UpdateProfileCodeFromDie();
+            }
+            catch (Exception ex)
+            {
+                _ = MessageBox.Show(
+                    "Profile code update failed: " + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                Cursor.Current = Cursors.Default;
+            }
         }
 
         private void RunLoadStepButton32()
         {
-            // Move the real logic from button32_Click here
+            try
+            {
+                _logger.Info("Starting linked server length update.");
+                Cursor.Current = Cursors.WaitCursor;
+                _linkedServerLengthSyncService.UpdateLengthsFromAllLinkedServers();
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during linked server length update", ex);
+                _ = MessageBox.Show(
+                    "Linked server length update failed: " + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Linked server length update process ended.");
+                _logger.Dispose();
+                Cursor.Current = Cursors.Default;
+            }
         }
 
         private void btnLoadData_Click(object sender, EventArgs e)
@@ -249,147 +351,7 @@ namespace Stackplan_loadtest
 
         private void button2_Click(object sender, EventArgs e)
         {
-            try
-            {
-                DataTable sourceTable = new DataTable();
-
-                // 1. Read data from source DB
-                using (SqlConnection sourceConn = new SqlConnection(settings.StackPlan.RawConnectionString))
-                {
-                    string selectQuery = "SELECT * FROM epicsProduction_Test where completed = 0  order by pressnum,productionOrder  ";
-                    using (SqlDataAdapter adapter = new SqlDataAdapter(selectQuery, sourceConn))
-                    {
-                        _ = adapter.Fill(sourceTable);
-                    }
-                }
-
-                using (SqlConnection destConn = new SqlConnection(settings.StackPlan.RawConnectionString))
-                {
-                    destConn.Open();
-
-                    foreach (DataRow row in sourceTable.Rows)
-                    {
-                        string die = row["die"].ToString();
-                        string soNum = row["soNum"].ToString();
-
-                        // 2. Check if record exists by die + soNum
-                        string checkQuery = "SELECT COUNT(*) FROM epicsProduction2 WHERE die = @die AND soNum = @soNum";
-                        using (SqlCommand checkCmd = new SqlCommand(checkQuery, destConn))
-                        {
-                            _ = checkCmd.Parameters.AddWithValue("@die", die);
-                            _ = checkCmd.Parameters.AddWithValue("@soNum", soNum);
-
-                            int exists = (int)checkCmd.ExecuteScalar();
-
-                            if (exists == 0)
-                            {
-                                // INSERT (no tid)
-                                string insertQuery = @"
-INSERT INTO epicsProduction2 (
-    pressNum, die, productionOrder, status, totalQuantity, quantityInBaskets, temper,
-    length, linearDencity, profileSpacing, doubleLength, inComb, onNextBasket, onNextLayer,
-    scheduleDate, scheduleShift, soNum, isVirtual, billetsNo, billetLength, billetButtLength,
-    scrapFrontLength, scrapRearLength, runOutLength, dieMultiplicity, baskets
-)
-SELECT
-    @pressNum,
-    @die,
-    @productionOrder,
-    CASE 
-        WHEN ISNULL(@quantityInBaskets, 0) >= @totalQuantity THEN 2
-        ELSE @status
-    END,
-   ISNULL(@totalQuantity,1),
-    ISNULL(@quantityInBaskets, 0),
-    @temper,
-    @length,
-    @linearDencity,
-    @profileSpacing,
-    @doubleLength,
-    @inComb,
-    @onNextBasket,
-    @onNextLayer,
-    CAST(@scheduleDate AS date),
-    @scheduleShift,
-    @soNum,
-    @isVirtual,
-    @billetsNo,
-    @billetLength,
-    @billetButtLength,
-    @scrapFrontLength,
-    @scrapRearLength,
-    @runOutLength,
-    @dieMultiplicity,
-    @baskets;
-";
-
-                                using (SqlCommand insertCmd = new SqlCommand(insertQuery, destConn))
-                                {
-                                    AddParameters(insertCmd, row, includeTid: false);
-                                    _ = insertCmd.ExecuteNonQuery();
-                                }
-                            }
-                            else
-                            {
-                                // UPDATE by die + soNum
-                                string updateQuery = @"
-UPDATE epicsProduction2
-SET
-    pressNum = @pressNum,
-    productionOrder = @productionOrder,
-    totalQuantity = ISNULL(@totalQuantity,1),
-    quantityInBaskets = ISNULL(@quantityInBaskets, 0),
-    temper = @temper,
-    length = @length,
-    linearDencity = @linearDencity,
-    profileSpacing = @profileSpacing,
-    doubleLength = @doubleLength,
-    inComb = @inComb,
-    onNextBasket = @onNextBasket,
-    onNextLayer = @onNextLayer,
-    scheduleDate = CAST(@scheduleDate AS date),
-    scheduleShift = @scheduleShift,
-    isVirtual = @isVirtual,
-    billetsNo = @billetsNo,
-    billetLength = @billetLength,
-    billetButtLength = @billetButtLength,
-    scrapFrontLength = @scrapFrontLength,
-    scrapRearLength = @scrapRearLength,
-    runOutLength = @runOutLength,
-    dieMultiplicity = @dieMultiplicity,
-    baskets = @baskets,
-    status = CASE 
-                WHEN ISNULL(@quantityInBaskets, 0) >= @totalQuantity THEN 2
-                ELSE @status
-             END
-WHERE die = @die AND soNum = @soNum;
-";
-
-                                using (SqlCommand updateCmd = new SqlCommand(updateQuery, destConn))
-                                {
-                                    AddParameters(updateCmd, row, includeTid: false); // no tid needed
-                                    _ = updateCmd.ExecuteNonQuery();
-                                }
-
-                            }
-                        }
-                    }
-
-                    // 3. Update the 'users' table
-                    string updateUserQuery = "UPDATE users SET needsupdate = 1 WHERE login = 'admin'";
-                    using (SqlCommand updateUserCmd = new SqlCommand(updateUserQuery, destConn))
-                    {
-                        _ = updateUserCmd.ExecuteNonQuery();
-                    }
-
-                    // MessageBox.Show("Sync complete.");
-                }
-            }
-            catch (Exception)
-            {
-                // System.Diagnostics.Debug.Print(ex.Message);
-                //  MessageBox.Show("Error: " + ex.Message);
-            }
+            RunLoadStepButton2();
         }
         private void AddParameters(SqlCommand cmd, DataRow row, bool includeTid)
         {
@@ -2413,9 +2375,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         }
         private void button17_Click(object sender, EventArgs e)
         {
-            ReorderProductionOrderByPress(1);
-            ReorderProductionOrderByPress(2);
-            SetBasketsToNull(settings.StackPlan.RawConnectionString);
+            RunLoadStepButton17();
 
         }
         public void LoadSawJobData(
@@ -3194,7 +3154,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         }
         private void button27_Click(object sender, EventArgs e)
         {
-            UpdateProfileCodeFromDie();
+            RunLoadStepButton27();
         }
         private void ApplyDieUpdates(string die1, string die2)
         {
@@ -3394,8 +3354,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
 
         private void button32_Click(object sender, EventArgs e)
         {
-            UpdateLengthFromLinkedServer("SAE01PRESS02");
-            UpdateLengthFromLinkedServer("SAE01PRESS01");
+            RunLoadStepButton32();
         }
         private void UpdateLengthForSoNum(string linkedServerName, TextBox txtCurrJ)
         {
