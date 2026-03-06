@@ -224,6 +224,35 @@ namespace Stackplan_loadtest
                 _logger.Dispose();
             }
         }
+        private void RunLoadStepButton3()
+        {
+            button3.Enabled = false;
+
+            try
+            {
+                _logger.Info("Loading data for epicsProduction2 ordered by production order.");
+                Cursor.Current = Cursors.WaitCursor;
+
+                DataTable dataTable = _productionQueryService.GetEpicsProduction2Ordered();
+                dataGridView4.DataSource = dataTable;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error loading data for epicsProduction2", ex);
+                _ = MessageBox.Show(
+                    "Error loading data: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Data load for epicsProduction2 completed.");
+                _logger.Dispose();
+                Cursor.Current = Cursors.Default;
+                button3.Enabled = true;
+            }
+        }
 
         private void RunLoadStepButton17()
         {
@@ -369,29 +398,7 @@ namespace Stackplan_loadtest
         private void button3_Click(object sender, EventArgs e)
         {
 
-            button3.Enabled = false;
-
-            try
-            {
-                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-                {
-                    string query = "SELECT * FROM epicsProduction2 order by pressnum, productionorder asc"; // You can customize this query
-
-                    SqlDataAdapter adapter = new SqlDataAdapter(query, conn);
-                    DataTable dataTable = new DataTable();
-                    _ = adapter.Fill(dataTable);
-
-                    dataGridView4.DataSource = dataTable;
-                }
-            }
-            catch (Exception)
-            {
-                //  MessageBox.Show("Error loading data: " + ex.Message);
-            }
-            finally
-            {
-                button3.Enabled = true;
-            }
+            RunLoadStepButton3();
         }
 
         private void btntemperupdate_Click(object sender, EventArgs e)

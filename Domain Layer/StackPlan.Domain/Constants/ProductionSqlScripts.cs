@@ -25,5 +25,10 @@
 			SELECT *
 			FROM dbo.epicsProduction_Test;";
 
+        public const string SelectEpicsProduction2Ordered = @"
+			SELECT *
+			FROM dbo.epicsProduction2
+			ORDER BY pressNum, productionOrder ASC;";
+
     }
 }

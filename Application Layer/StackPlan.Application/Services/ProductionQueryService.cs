@@ -33,5 +33,17 @@ namespace StackPlan.Application.Services
 
             return result;
         }
+
+        public DataTable GetEpicsProduction2Ordered()
+        {
+            DataTable result = _sqlExecutionStrategy.FillDataTable(
+                _stackPlanConnectionString,
+                ProductionSqlScripts.SelectEpicsProduction2Ordered,
+                120);
+
+            _logger.Info("Loaded epicsProduction2 successfully.");
+
+            return result;
+        }
     }
 }
