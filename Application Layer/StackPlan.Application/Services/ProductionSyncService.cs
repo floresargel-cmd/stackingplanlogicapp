@@ -8,24 +8,50 @@ using System.Data.SqlClient;
 
 namespace StackPlan.Application.Services
 {
+    /// <summary>
+    /// Service responsible for synchronizing production data between epicsProduction_Test and epicsProduction2 tables.
+    /// This service handles the transfer of open production records and maintains data consistency through transactional operations.
+    /// </summary>
     public sealed class ProductionSyncService : IProductionSyncService
     {
         private readonly string _stackPlanConnectionString;
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
         private readonly ILogger _logger;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ProductionSyncService"/> class.
+        /// </summary>
+        /// <param name="stackPlanConnectionString">The connection string to the StackPlan database.</param>
+        /// <param name="sqlExecutionStrategy">The strategy for executing SQL commands and transactions.</param>
+        /// <param name="logger">The logger for recording operational information and errors.</param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="stackPlanConnectionString"/>, <paramref name="sqlExecutionStrategy"/>, 
+        /// or <paramref name="logger"/> is null.
+        /// </exception>
         public ProductionSyncService(
             string stackPlanConnectionString,
             ISqlExecutionStrategy sqlExecutionStrategy,
-            ILogger logger)
-        {
+            ILogger logger) {
             _stackPlanConnectionString = stackPlanConnectionString ?? throw new ArgumentNullException(nameof(stackPlanConnectionString));
             _sqlExecutionStrategy = sqlExecutionStrategy ?? throw new ArgumentNullException(nameof(sqlExecutionStrategy));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        public void SyncEpicsProductionTestToEpicsProduction2()
-        {
+        /// <summary>
+        /// Synchronizes open production records from epicsProduction_Test to epicsProduction2 table.
+        /// This method performs an upsert operation (insert or update) based on the existence of records identified by die and soNum.
+        /// All operations are performed within a single database transaction with ReadCommitted isolation level.
+        /// After synchronization, updates the admin needs update flag.
+        /// </summary>
+        /// <remarks>
+        /// The synchronization process:
+        /// 1. Retrieves all open production records from epicsProduction_Test
+        /// 2. For each record, checks if it exists in epicsProduction2 (by die and soNum)
+        /// 3. Inserts new records or updates existing ones with all production parameters
+        /// 4. Sets the admin needs update flag for administrative notifications
+        /// 5. Logs successful completion
+        /// </remarks>
+        public void SyncEpicsProductionTestToEpicsProduction2() {
             DataTable sourceTable = _sqlExecutionStrategy.FillDataTable(
                 _stackPlanConnectionString,
                 SyncSqlScripts.SelectOpenProductionTest,
@@ -33,7 +59,6 @@ namespace StackPlan.Application.Services
 
             _sqlExecutionStrategy.ExecuteInTransaction(
                 _stackPlanConnectionString,
-                IsolationLevel.ReadCommitted,
                 (connection, transaction) =>
                 {
                     foreach (DataRow row in sourceTable.Rows)
@@ -76,13 +101,29 @@ namespace StackPlan.Application.Services
                         {
                             SqlParameterMapper.Add(parameters, "@login", SqlDbType.VarChar, "admin", 50);
                         });
-                });
+                }, IsolationLevel.ReadCommitted);
 
             _logger.Info("epicsProduction_Test synced to epicsProduction2 successfully.");
         }
 
-        private static void AddProductionParameters(SqlParameterCollection parameters, DataRow row)
-        {
+        /// <summary>
+        /// Adds all production-related parameters from a DataRow to a SQL parameter collection.
+        /// This method maps all production fields including press information, die specifications, 
+        /// scheduling details, and billet measurements to SQL parameters.
+        /// </summary>
+        /// <param name="parameters">The SQL parameter collection to add parameters to.</param>
+        /// <param name="row">The DataRow containing the production data to be mapped.</param>
+        /// <remarks>
+        /// Parameters added include:
+        /// - Press and die information (pressNum, die, productionOrder, status)
+        /// - Quantity and measurement data (totalQuantity, quantityInBaskets, length, linearDencity, profileSpacing)
+        /// - Material properties (temper, doubleLength)
+        /// - Stacking configuration (inComb, onNextBasket, onNextLayer)
+        /// - Scheduling information (scheduleDate, scheduleShift, soNum, isVirtual)
+        /// - Billet specifications (billetsNo, billetLength, billetButtLength, scrapFrontLength, scrapRearLength, runOutLength)
+        /// - Die configuration (dieMultiplicity, baskets)
+        /// </remarks>
+        private static void AddProductionParameters(SqlParameterCollection parameters, DataRow row) {
             SqlParameterMapper.Add(parameters, "@pressNum", SqlDbType.Int, SqlParameterMapper.DbValue(row, "pressNum"));
             SqlParameterMapper.Add(parameters, "@die", SqlDbType.VarChar, SqlParameterMapper.DbValue(row, "die"), 50);
             SqlParameterMapper.Add(parameters, "@productionOrder", SqlDbType.Int, SqlParameterMapper.DbValue(row, "productionOrder"));

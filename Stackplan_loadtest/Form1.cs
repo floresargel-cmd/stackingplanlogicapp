@@ -2,6 +2,7 @@
 using StackPlan.Application.Interfaces;
 using StackPlan.Application.Services;
 using StackPlan.Common.Infrasctructure.Logging;
+using StackPlan.Domain.Constants;
 using StackPlan.Infrasctructure.Configuration;
 using StackPlan.Infrasctructure.Data;
 using StackPlan.Infrasctructure.Logging;
@@ -11,15 +12,17 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
 using System.Drawing;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using SysTimer = System.Windows.Forms;
 
 
 namespace Stackplan_loadtest
 {
     public partial class Form1 : Form
     {
-        private Timer autoRunTimer;
+        private SysTimer.Timer autoRunTimer;
         private AppDbSettings settings;
         private FileLogger _logger;
         private DatabaseValidationService _validationService;
@@ -29,16 +32,70 @@ namespace Stackplan_loadtest
         private IProfileCodeSyncService _profileCodeSyncService;
         private ILinkedServerLengthSyncService _linkedServerLengthSyncService;
         private IProductionQueryService _productionQueryService;
+        private ISawJobQueryService _sawJobQueryService;
+        private IGridDataLoaderService _gridDataLoaderService;
+        private CancellationTokenSource _gridLoadCancellationTokenSource;
 
-        public Form1()
-        {
+        public Form1() {
             InitializeComponent();
             FormBorderStyle = FormBorderStyle.FixedDialog;
 
         }
 
-        protected override void OnLoad(EventArgs e)
-        {
+        private async Task LoadGridAsync(
+            DataGridView targetGridView,
+            string connectionString,
+            string sql,
+            Button triggerButton = null,
+            int commandTimeoutSeconds = 120,
+            string errorTitle = "Load Error",
+            CancellationToken cancellationToken = default) {
+            if (targetGridView == null)
+            {
+                throw new ArgumentNullException(nameof(targetGridView));
+            }
+
+            try
+            {
+                if (triggerButton != null)
+                {
+                    triggerButton.Enabled = false;
+                }
+
+                Cursor.Current = Cursors.WaitCursor;
+
+                DataTable table = await _gridDataLoaderService.LoadAsync(
+                    connectionString,
+                    sql,
+                    commandTimeoutSeconds,
+                    cancellationToken);
+
+                targetGridView.DataSource = table;
+            }
+            catch (OperationCanceledException)
+            {
+                // optional: ignore cancellation silently
+            }
+            catch (Exception ex)
+            {
+                _ = MessageBox.Show(
+                    "Error loading data: " + ex.Message,
+                    errorTitle,
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                Cursor.Current = Cursors.Default;
+
+                if (triggerButton != null)
+                {
+                    triggerButton.Enabled = true;
+                }
+            }
+        }
+
+        protected override void OnLoad(EventArgs e) {
             base.OnLoad(e);
 
             try
@@ -62,6 +119,10 @@ namespace Stackplan_loadtest
                     RunLoadStepButton17,
                     RunLoadStepButton27,
                     RunLoadStepButton32);
+
+                _gridDataLoaderService = new GridDataLoaderService(
+                     sqlExecutionStrategy,
+                     _logger);
 
                 _dataLoadOrchestrator = new DataLoadOrchestrator(
                     settings.StackPlan.RawConnectionString,
@@ -97,6 +158,11 @@ namespace Stackplan_loadtest
                     settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy,
                     _logger);
+
+                _sawJobQueryService = new SawJobQueryService(
+                    settings.Edw.RawConnectionString,
+                    sqlExecutionStrategy,
+                    _logger);
             }
             catch (Exception ex)
             {
@@ -116,11 +182,80 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void Form1_Load(object sender, EventArgs e)
-        {
+        protected override void OnFormClosing(FormClosingEventArgs e) {
+            _gridLoadCancellationTokenSource?.Cancel();
+            _gridLoadCancellationTokenSource?.Dispose();
+            base.OnFormClosing(e);
+        }
+
+        private CancellationToken BeginGridLoad() {
+            _gridLoadCancellationTokenSource?.Cancel();
+            _gridLoadCancellationTokenSource?.Dispose();
+            _gridLoadCancellationTokenSource = new CancellationTokenSource();
+            return _gridLoadCancellationTokenSource.Token;
+        }
+
+        private async Task LoadGridFromLinkedServerAsync(
+            DataGridView targetGridView,
+            string connectionString,
+            string linkedServerName,
+            string sql,
+            Button triggerButton = null,
+            int commandTimeoutSeconds = 120,
+            string errorTitle = "Load Error",
+            CancellationToken cancellationToken = default) {
+            if (targetGridView == null)
+            {
+                throw new ArgumentNullException(nameof(targetGridView));
+            }
+
+            try
+            {
+                if (triggerButton != null)
+                {
+                    triggerButton.Enabled = false;
+                }
+
+                Cursor.Current = Cursors.WaitCursor;
+
+                DataTable table = await _gridDataLoaderService.LoadFromLinkedServerAsync(
+                    connectionString,
+                    linkedServerName,
+                    sql,
+                    commandTimeoutSeconds,
+                    cancellationToken);
+
+                targetGridView.DataSource = table;
+            }
+            catch (OperationCanceledException)
+            {
+                // optional: ignore cancellation silently
+            }
+            catch (Exception ex)
+            {
+                _ = MessageBox.Show(
+                    "Error loading data: " + ex.Message,
+                    errorTitle,
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                Cursor.Current = Cursors.Default;
+
+                if (triggerButton != null)
+                {
+                    triggerButton.Enabled = true;
+                }
+            }
+        }
+
+
+
+        private void Form1_Load(object sender, EventArgs e) {
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Stack Plan backend data Processing";
-            autoRunTimer = new Timer
+            autoRunTimer = new SysTimer.Timer
             {
                 Interval = 3 * 60 * 1000 // 5 minutes in milliseconds changed to 3 minutes
             };
@@ -138,13 +273,11 @@ namespace Stackplan_loadtest
         {
             private readonly string _connectionString;
 
-            public BasketUpdater(string connectionString)
-            {
+            public BasketUpdater(string connectionString) {
                 _connectionString = connectionString;
             }
 
-            public void UpdateOnNextBasket()
-            {
+            public void UpdateOnNextBasket() {
                 using (SqlConnection conn = new SqlConnection(_connectionString))
                 using (SqlCommand cmd = new SqlCommand("dbo.sp_UpdateOnNextBasket", conn))
                 {
@@ -159,49 +292,30 @@ namespace Stackplan_loadtest
                     catch (SqlException ex)
                     {
                         Console.Error.WriteLine("SQL Error: " + ex.Message);
-                        // Handle or log the error as needed
                     }
                     catch (Exception ex)
                     {
                         Console.Error.WriteLine("General Error: " + ex.Message);
-                        // Handle or log the error as needed
                     }
                 }
             }
         }
 
-        private void RunLoadStepButton1()
-        {
-            button1.Enabled = false;
+        private async void RunLoadStepButton1() {
+            _logger.Info("Starting load of epicsProduction_Test data into grid.");
+            CancellationToken cancellationToken = BeginGridLoad();
 
-            try
-            {
-                _logger.Info("Loading data for epicsProduction_Test.");
-                Cursor.Current = Cursors.WaitCursor;
-
-                DataTable dataTable = _productionQueryService.GetEpicsProductionTest();
-                dataGridView1.DataSource = dataTable;
-            }
-            catch (Exception ex)
-            {
-                _logger.Error("Error loading data for epicsProduction_Test", ex);
-                _ = MessageBox.Show(
-                    "Error loading data: " + ex.Message,
-                    "Load Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-            }
-            finally
-            {
-                _logger.Info("Data load for epicsProduction_Test completed.");
-                _logger.Dispose();
-                Cursor.Current = Cursors.Default;
-                button1.Enabled = true;
-            }
-
+            await LoadGridAsync(
+                dataGridView1,
+                settings.StackPlan.RawConnectionString,
+                ProductionSqlScripts.SelectEpicsProductionTest,
+                button1,
+                120,
+                "Load Error",
+                cancellationToken);
+            _logger.Info("Completed load of epicsProduction_Test data into grid.");
         }
-        private void RunLoadStepButton2()
-        {
+        private void RunLoadStepButton2() {
             try
             {
                 _logger.Info("Starting production sync from epicsProduction_Test to epicsProduction2.");
@@ -224,38 +338,22 @@ namespace Stackplan_loadtest
                 _logger.Dispose();
             }
         }
-        private void RunLoadStepButton3()
-        {
-            button3.Enabled = false;
+        private async void RunLoadStepButton3() {
+            _logger.Info("Starting load of epicsProduction2 data into grid.");
+            CancellationToken cancellationToken = BeginGridLoad();
 
-            try
-            {
-                _logger.Info("Loading data for epicsProduction2 ordered by production order.");
-                Cursor.Current = Cursors.WaitCursor;
-
-                DataTable dataTable = _productionQueryService.GetEpicsProduction2Ordered();
-                dataGridView4.DataSource = dataTable;
-            }
-            catch (Exception ex)
-            {
-                _logger.Error("Error loading data for epicsProduction2", ex);
-                _ = MessageBox.Show(
-                    "Error loading data: " + ex.Message,
-                    "Load Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-            }
-            finally
-            {
-                _logger.Info("Data load for epicsProduction2 completed.");
-                _logger.Dispose();
-                Cursor.Current = Cursors.Default;
-                button3.Enabled = true;
-            }
+            await LoadGridAsync(
+                dataGridView4,
+                settings.StackPlan.RawConnectionString,
+                ProductionSqlScripts.SelectEpicsProduction2Ordered,
+                button3,
+                120,
+                "Load Error",
+                cancellationToken);
+            _logger.Info("Completed load of epicsProduction2 data into grid.");
         }
 
-        private void RunLoadStepButton17()
-        {
+        private void RunLoadStepButton17() {
             try
             {
                 _logger.Info("Starting reorder of production orders and reset of baskets.");
@@ -279,8 +377,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void RunLoadStepButton27()
-        {
+        private void RunLoadStepButton27() {
             try
             {
                 Cursor.Current = Cursors.WaitCursor;
@@ -300,8 +397,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void RunLoadStepButton32()
-        {
+        private void RunLoadStepButton32() {
             try
             {
                 _logger.Info("Starting linked server length update.");
@@ -325,8 +421,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void btnLoadData_Click(object sender, EventArgs e)
-        {
+        private void btnLoadData_Click(object sender, EventArgs e) {
 
             try
             {
@@ -338,7 +433,6 @@ namespace Stackplan_loadtest
                     "usp_GetStackLoadPlanFromWorkOrder4B",
                     settings.Edw.RawConnectionString);
 
-                // MessageBox.Show("Master load complete.");
             }
             catch (Exception ex)
             {
@@ -357,86 +451,75 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void btnExitApp_Click(object sender, EventArgs e)
-        {
+        private void btnExitApp_Click(object sender, EventArgs e) {
             _logger.Info("Application exit initiated by user.");
             _logger.Dispose();
             Application.Exit();
         }
 
 
-        private void button1_Click(object sender, EventArgs e)
-        {
+        private void button1_Click(object sender, EventArgs e) {
             RunLoadStepButton1();
         }
-        private void StyleGrid(DataGridView grid)
-        {
+        private void StyleGrid(DataGridView grid) {
             grid.EnableHeadersVisualStyles = false;
 
-            // Header style
             grid.ColumnHeadersDefaultCellStyle.BackColor = Color.SteelBlue;
             grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
             grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9, FontStyle.Bold);
 
-            // Alternating row style
             grid.RowsDefaultCellStyle.BackColor = Color.White;
             grid.AlternatingRowsDefaultCellStyle.BackColor = Color.LightGray;
 
-            // Selection style
             grid.DefaultCellStyle.SelectionBackColor = Color.DarkBlue;
             grid.DefaultCellStyle.SelectionForeColor = Color.White;
 
-            // Auto size columns
             grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells;
         }
 
-        private void button2_Click(object sender, EventArgs e)
-        {
+        private void button2_Click(object sender, EventArgs e) {
             RunLoadStepButton2();
         }
 
-        private void button3_Click(object sender, EventArgs e)
-        {
+        private void button3_Click(object sender, EventArgs e) {
 
             RunLoadStepButton3();
         }
 
-        private void btntemperupdate_Click(object sender, EventArgs e)
-        {
-            // string query = "SELECT * FROM [SAE01PRESS01].[APEX].[dbo].[V_SAW_JOB_FOR_STACKPLAN]";
-        }
-        private void LoadGridView7()
-        {
-            string query = "SELECT * FROM [SAE01PRESS01].[APEX].[dbo].[V_SAW_JOB_FOR_STACKPLAN]";
-            LoadDataToGrid(query, dataGridView7);
+        private async Task LoadGridView7() {
+            _logger.Info("Loading SAW Job data from Press01 linked server into grid.");
+            CancellationToken cancellationToken = BeginGridLoad();
+
+            await LoadGridFromLinkedServerAsync(
+                dataGridView7,
+                settings.Edw.RawConnectionString,
+                "SAE01PRESS01",
+                SawJobSqlScripts.SelectSawJobsFromPress01,
+                null,
+                120,
+                "Load Error",
+                cancellationToken);
+            _logger.Info("Completed loading SAW Job data from Press01 linked server into grid.");
         }
 
-        private void LoadGridView8()
-        {
-            string query = "SELECT * FROM [SAE01PRESS02].[APEX].[dbo].[V_SAW_JOB_FOR_STACKPLAN]";
-            LoadDataToGrid(query, dataGridView8);
-        }
-        private void LoadDataToGrid(string query, DataGridView targetGridView)
-        {
-            try
-            {
-                using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
-                using (SqlCommand cmd = new SqlCommand(query, conn))
-                {
-                    SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-                    DataTable table = new DataTable();
-                    _ = adapter.Fill(table);
-                    targetGridView.DataSource = table;
-                }
-            }
-            catch (Exception)
-            {
-                //  MessageBox.Show("Error loading data: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+        private async Task LoadGridView8() {
+            _logger.Info("Loading SAW Job data from Press02 linked server into grid.");
+            CancellationToken cancellationToken = BeginGridLoad();
+
+            await LoadGridFromLinkedServerAsync(
+                dataGridView8,
+                settings.Edw.RawConnectionString,
+                "SAE01PRESS02",
+                SawJobSqlScripts.SelectSawJobsFromPress02,
+                null,
+                120,
+                "Load Error",
+                cancellationToken);
+            _logger.Info("Completed loading SAW Job data from Press02 linked server into grid.");
         }
 
-        private void btnClearGrid_Click(object sender, EventArgs e)
-        {
+
+        private void btnClearGrid_Click(object sender, EventArgs e) {
             dataGridView1.Columns.Clear();
             dataGridView2.Columns.Clear();
             dataGridView3.Columns.Clear();
@@ -449,14 +532,12 @@ namespace Stackplan_loadtest
             dataGridView10.Columns.Clear();
         }
 
-        private void btncompleted_Click(object sender, EventArgs e)
-        {
+        private void btncompleted_Click(object sender, EventArgs e) {
 
             try
             {
                 Cursor.Current = Cursors.WaitCursor;
 
-                // Step 1: Load data from EDW using the full union SQL query
                 DataTable edwData = new DataTable();
                 using (SqlConnection edwConn = new SqlConnection(settings.Edw.RawConnectionString))
                 {
@@ -529,7 +610,6 @@ namespace Stackplan_loadtest
                     }
                 }
 
-                // Step 2: Update StackPlan if record exists
                 using (SqlConnection stackPlanConn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 {
                     stackPlanConn.Open();
@@ -569,11 +649,9 @@ namespace Stackplan_loadtest
                     }
                 }
 
-                // MessageBox.Show("Update complete.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception)
             {
-                //MessageBox.Show("An error occurred:\n" + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
@@ -581,21 +659,18 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void label1_Click(object sender, EventArgs e)
-        {
+        private void label1_Click(object sender, EventArgs e) {
 
         }
 
-        private void btnLoadSAW1_Click(object sender, EventArgs e)
-        {
+        private void btnLoadSAW1_Click(object sender, EventArgs e) {
             LoadSAWData("SELECT * FROM [SAE01PRESS01].[APEX].[dbo].[V_saw_JOB]", dataGridView2);
-            LoadGridView7();
+            _ = LoadGridView7();
             StyleGrid(dataGridView7);
         }
 
 
-        private void LoadSAWData(string query, DataGridView targetGridView)
-        {
+        private void LoadSAWData(string query, DataGridView targetGridView) {
             try
             {
                 using (SqlConnection connection = new SqlConnection(settings.Edw.RawConnectionString))
@@ -608,24 +683,20 @@ namespace Stackplan_loadtest
             }
             catch (Exception)
             {
-                //   MessageBox.Show("Error loading data: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
-        private void btnLoadSAW2_Click(object sender, EventArgs e)
-        {
+        private void btnLoadSAW2_Click(object sender, EventArgs e) {
             LoadSAWData("SELECT * FROM [SAE01PRESS02].[APEX].[dbo].[V_saw_JOB]", dataGridView3);
-            LoadGridView8();
+            _ = LoadGridView8();
             StyleGrid(dataGridView8);
         }
 
-        private void dataGridView2_CellContentClick(object sender, DataGridViewCellEventArgs e)
-        {
+        private void dataGridView2_CellContentClick(object sender, DataGridViewCellEventArgs e) {
 
         }
 
-        private void dataGridView2_CellClick(object sender, DataGridViewCellEventArgs e)
-        {
+        private void dataGridView2_CellClick(object sender, DataGridViewCellEventArgs e) {
             if (e.RowIndex >= 0)
             {
                 DataGridViewRow row = dataGridView2.Rows[e.RowIndex];
@@ -644,8 +715,7 @@ namespace Stackplan_loadtest
                 StyleGrid(dataGridView5);
             }
         }
-        private void LoadRelatedDataToGrid5(string wo_item, int wo_lot)
-        {
+        private void LoadRelatedDataToGrid5(string wo_item, int wo_lot) {
             string query = @"
         SELECT * 
         FROM [SAE01PRESS01].[APEX].[dbo].[V_WORKORDER] 
@@ -663,8 +733,7 @@ namespace Stackplan_loadtest
                 dataGridView5.DataSource = table;
             }
         }
-        private void LoadRelatedDataToGrid6(string wo_item, int wo_lot)
-        {
+        private void LoadRelatedDataToGrid6(string wo_item, int wo_lot) {
             string query = @"
         SELECT * 
         FROM [SAE01PRESS02].[APEX].[dbo].[V_WORKORDER] 
@@ -682,8 +751,7 @@ namespace Stackplan_loadtest
                 dataGridView6.DataSource = table;
             }
         }
-        private void dataGridView3_CellClick(object sender, DataGridViewCellEventArgs e)
-        {
+        private void dataGridView3_CellClick(object sender, DataGridViewCellEventArgs e) {
             if (e.RowIndex >= 0)
             {
                 DataGridViewRow row = dataGridView3.Rows[e.RowIndex];
@@ -701,22 +769,18 @@ namespace Stackplan_loadtest
                     }
                     else
                     {
-                        //       MessageBox.Show("Invalid lot number in selected row (dataGridView3).");
                     }
                 }
             }
             StyleGrid(dataGridView6);
         }
 
-        private void dataGridView7_CellClick(object sender, DataGridViewCellEventArgs e)
-        {
+        private void dataGridView7_CellClick(object sender, DataGridViewCellEventArgs e) {
 
-            // Check that the click is on a valid row (not the header row or outside bounds)
             if (e.RowIndex >= 0 && e.RowIndex < dataGridView7.Rows.Count)
             {
                 DataGridViewRow clickedRow = dataGridView7.Rows[e.RowIndex];
 
-                // Optional: skip new row (blank row at the end if AllowUserToAddRows = true)
                 if (clickedRow.IsNewRow)
                 {
                     return;
@@ -724,12 +788,10 @@ namespace Stackplan_loadtest
 
                 try
                 {
-                    // Call your method with the clicked row
                     UpsertEpicsProduction(clickedRow, 1);
                 }
                 catch (Exception)
                 {
-                    //   MessageBox.Show($"Error processing row: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
             /* if (e.RowIndex >= 0)
@@ -755,12 +817,7 @@ namespace Stackplan_loadtest
                  }
              } */
         }
-        public void UpsertEpicsProduction(DataGridViewRow row, int Npressum)
-
-        {
-            //string nconnectionString = "your_connection_string_here"; // Replace with your actual connection string
-            //  connectionString_Teststackedplan
-            // Get values from grid
+        public void UpsertEpicsProduction(DataGridViewRow row, int Npressum) {
             _ = int.TryParse(row.Cells["die_num"].Value?.ToString(), out int die_num);
             string sonum = row.Cells["sonum"].Value?.ToString();
             string soitemnum = row.Cells["soitemnum"].Value?.ToString();
@@ -773,7 +830,6 @@ namespace Stackplan_loadtest
             string newSOnum = $"{sonum}-{soitemnum}-{lot}";
             int pressnum; // or get this dynamically if needed
             pressnum = Npressum;
-            // int.TryParse(row.Cells["pressnum"]?.Value?.ToString(), out pressnum);
             using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             {
                 using (SqlCommand cmd = new SqlCommand("UpsertEpicsProduction", conn))
@@ -797,36 +853,29 @@ namespace Stackplan_loadtest
                             string returnedSonum = reader.GetString(reader.GetOrdinal("sonum"));
                             int productionOrder = reader.GetInt32(reader.GetOrdinal("productionorder"));
 
-                            // Use returned values as needed
                             Console.WriteLine($"PressNum: {returnedPressnum}, Die: {returnedDie}, SONum: {returnedSonum}, ProdOrder: {productionOrder}");
                         }
                     }
                 }
             }
         }
-        private void dataGridView7_CellContentClick(object sender, DataGridViewCellEventArgs e)
-        {
-            // MessageBox.Show("cellcontent click: ");
+        private void dataGridView7_CellContentClick(object sender, DataGridViewCellEventArgs e) {
         }
 
-        private void dataGridView5_CellContentClick(object sender, DataGridViewCellEventArgs e)
-        {
+        private void dataGridView5_CellContentClick(object sender, DataGridViewCellEventArgs e) {
 
         }
 
-        private void dataGridView8_CellContentClick(object sender, DataGridViewCellEventArgs e)
-        {
+        private void dataGridView8_CellContentClick(object sender, DataGridViewCellEventArgs e) {
 
         }
 
 
-        private void dataGridView8_CellClick(object sender, DataGridViewCellEventArgs e)
-        {
+        private void dataGridView8_CellClick(object sender, DataGridViewCellEventArgs e) {
             if (e.RowIndex >= 0 && e.RowIndex < dataGridView8.Rows.Count)
             {
                 DataGridViewRow clickedRow = dataGridView8.Rows[e.RowIndex];
 
-                // Optional: skip new row (blank row at the end if AllowUserToAddRows = true)
                 if (clickedRow.IsNewRow)
                 {
                     return;
@@ -834,17 +883,14 @@ namespace Stackplan_loadtest
 
                 try
                 {
-                    // Call your method with the clicked row
                     UpsertEpicsProduction(clickedRow, 2);
                 }
                 catch (Exception)
                 {
-                    // MessageBox.Show($"Error processing row: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }
-        private string GetCurrentJobNumber(string query)
-        {
+        private string GetCurrentJobNumber(string query) {
 
 
             using (SqlConnection connection = new SqlConnection(settings.StackPlan.RawConnectionString))
@@ -869,8 +915,7 @@ namespace Stackplan_loadtest
                 }
             }
         }
-        private string GetDieNumberPrefix(string newsonum, string PServer)
-        {
+        private string GetDieNumberPrefix(string newsonum, string PServer) {
             if (string.IsNullOrWhiteSpace(newsonum) || !newsonum.Contains("-"))
             {
                 return null;
@@ -878,7 +923,6 @@ namespace Stackplan_loadtest
 
             string dieNumPrefix = null;
 
-            // Build the SQL query string dynamically with the database/server name included
             string sqlQuery = $@"
         DECLARE @newsonum NVARCHAR(50) = @input;
         DECLARE @wo_item NVARCHAR(50) = LEFT(@newsonum, LEN(@newsonum) - CHARINDEX('-', REVERSE(@newsonum)));
@@ -895,7 +939,6 @@ namespace Stackplan_loadtest
           AND wo_lot = @wo_lot;
     ";
 
-            // NOTE: connectionString_stackplan must be a valid connection string, adjust server if needed
 
             using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
@@ -915,14 +958,12 @@ namespace Stackplan_loadtest
                 }
                 catch (Exception)
                 {
-                    //  MessageBox.Show("Error querying die number: " + ex.Message, "Error");
                 }
             }
 
             return dieNumPrefix;
         }
-        private string GetPCS_NUM(string newsonum, string PServer)
-        {
+        private string GetPCS_NUM(string newsonum, string PServer) {
             if (string.IsNullOrWhiteSpace(newsonum) || !newsonum.Contains("-"))
             {
                 return null;
@@ -930,7 +971,6 @@ namespace Stackplan_loadtest
 
             string PCSNumPrefix = null;
 
-            // Build the SQL query string dynamically with the database/server name included
             string sqlQuery = $@"
         DECLARE @newsonum NVARCHAR(50) = @input;
         DECLARE @wo_item NVARCHAR(50) = LEFT(@newsonum, LEN(@newsonum) - CHARINDEX('-', REVERSE(@newsonum)));
@@ -943,7 +983,6 @@ namespace Stackplan_loadtest
           AND wo_lot = @wo_lot;
     ";
 
-            // NOTE: connectionString_stackplan must be a valid connection string, adjust server if needed
 
             using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
@@ -963,14 +1002,12 @@ namespace Stackplan_loadtest
                 }
                 catch (Exception)
                 {
-                    //   MessageBox.Show("Error querying die number: " + ex.Message, "Error");
                 }
             }
 
             return PCSNumPrefix;
         }
-        private void btnStartP2_Click(object sender, EventArgs e)
-        {
+        private void btnStartP2_Click(object sender, EventArgs e) {
             button4_Click(sender, e);
             string query = @"
         SELECT TOP (1) [SONUM], [SOITEMNUM], [LOT]
@@ -1074,8 +1111,7 @@ namespace Stackplan_loadtest
             button13_Click(sender, e);
         }
 
-        private void button4_Click(object sender, EventArgs e)
-        {
+        private void button4_Click(object sender, EventArgs e) {
 
             txtTemperC1.Text = string.Empty;
             txtTemperE1.Text = string.Empty;
@@ -1154,8 +1190,7 @@ namespace Stackplan_loadtest
 
 
         }
-        private string GetProductionOrder(string die, string sonum, int pressNum)
-        {
+        private string GetProductionOrder(string die, string sonum, int pressNum) {
             string productionOrder = null;
 
             string sqlQuery = @"
@@ -1184,20 +1219,17 @@ namespace Stackplan_loadtest
                 }
                 catch (Exception)
                 {
-                    // MessageBox.Show("Error getting production order: " + ex.Message, "Error");
                 }
             }
 
             return productionOrder;
         }
-        private void UpdateProductionOrder(TextBox txtDie, TextBox txtCurrJ, int pressNum, TextBox txtCpos, CheckBox chkBox)
-        {
+        private void UpdateProductionOrder(TextBox txtDie, TextBox txtCurrJ, int pressNum, TextBox txtCpos, CheckBox chkBox) {
             string dieText = txtDie.Text.Trim();
             string sonum = txtCurrJ.Text.Trim();
 
             if (!int.TryParse(dieText, out int die))
             {
-                //  MessageBox.Show($"Invalid DIE number for press {pressNum}.", "Input Error");
                 chkBox.Checked = false;
                 txtCpos.Text = "";
                 return;
@@ -1216,8 +1248,7 @@ namespace Stackplan_loadtest
                 chkBox.Checked = false;
             }
         }
-        private ProductionQuantities GetProductionQuantities(int die, string sonum, int pressNum)
-        {
+        private ProductionQuantities GetProductionQuantities(int die, string sonum, int pressNum) {
 
             ProductionQuantities result = new ProductionQuantities();
 
@@ -1226,7 +1257,6 @@ namespace Stackplan_loadtest
         FROM [StackPlan].[dbo].[epicsProduction2]
         WHERE DIE = @die AND sonum = @sonum AND pressNum = @pressNum;
     ";
-            //   MessageBox.Show($"die: {die}\nsonum: {sonum}\npressNum: {pressNum}", "DEBUG INPUT");
             using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
             {
@@ -1256,26 +1286,22 @@ namespace Stackplan_loadtest
                         }
                         else
                         {
-                            //  MessageBox.Show("No row returned from SQL.", "Debug");
                         }
                     }
                 }
                 catch (Exception)
                 {
-                    //  MessageBox.Show("Error reading quantities: " + ex.Message, "Error");
                 }
             }
 
             return result;
         }
-        private void UpdateQuantities(TextBox txtDie, TextBox txtSonum, int pressNum, TextBox txtIBC, TextBox txtTqty)
-        {
+        private void UpdateQuantities(TextBox txtDie, TextBox txtSonum, int pressNum, TextBox txtIBC, TextBox txtTqty) {
             string dieText = txtDie.Text.Trim();
             string sonum = txtSonum.Text.Trim();
 
             if (!int.TryParse(dieText, out int die))
             {
-                //MessageBox.Show($"Invalid DIE number for press {pressNum}.", "Input Error");
                 txtIBC.Text = "";
                 txtTqty.Text = "";
                 return;
@@ -1286,16 +1312,14 @@ namespace Stackplan_loadtest
             txtIBC.Text = quantities.QuantityInBaskets.ToString();
             txtTqty.Text = quantities.TotalQuantity.ToString();
         }
-        private void btnStartP1_Click(object sender, EventArgs e)
-        {
+        private void btnStartP1_Click(object sender, EventArgs e) {
             UpdateProductionOrder(txtDie1, txtCurrJ1, 1, txtCpos1, chkboxCStackplan1);
             UpdateProductionOrder(txtDie2, txtCurrJ2, 2, txtCpos2, chkboxCStackplan2);
             UpdateProductionOrder(txtdieP1, txtPrevJ1, 1, txtPpos1, chkboxPStackplan1);
             UpdateProductionOrder(txtdieP2, txtPrevJ2, 2, txtPpos2, chkboxPStackplan2);
         }
 
-        private void button5_Click(object sender, EventArgs e)
-        {
+        private void button5_Click(object sender, EventArgs e) {
             UpdateQuantities(txtDie1, txtCurrJ1, 1, txtIBC1, txtTqtyC1);
             UpdateQuantities(txtDie2, txtCurrJ2, 2, txtIBC2, txtTqtyC2); // optional second press
             UpdateQuantities(txtdieP1, txtPrevJ1, 1, txtIBP1, txtTqtyP1);
@@ -1310,8 +1334,7 @@ namespace Stackplan_loadtest
     TextBox txtPrevDie,
     TextBox txtCurrSonum,
     TextBox txtCurrDie,
-    int pressNum)
-        {
+    int pressNum) {
             if (int.TryParse(txtPrevPos.Text.Trim(), out int prevPos) &&
                 int.TryParse(txtCurrPos.Text.Trim(), out int currPos) &&
                 prevPos > currPos)
@@ -1330,7 +1353,6 @@ namespace Stackplan_loadtest
                     {
                         try
                         {
-                            // 1. Update previous job
                             using (SqlCommand cmd = new SqlCommand(@"
                         UPDATE [StackPlan].[dbo].[epicsProduction2]
                         SET productionOrder = @newProductionOrder
@@ -1344,7 +1366,6 @@ namespace Stackplan_loadtest
                                 _ = cmd.ExecuteNonQuery();
                             }
 
-                            // 2. Update current job
                             using (SqlCommand cmd = new SqlCommand(@"
                         UPDATE [StackPlan].[dbo].[epicsProduction2]
                         SET productionOrder = @nextProductionOrder
@@ -1359,32 +1380,26 @@ namespace Stackplan_loadtest
                             }
 
                             tran.Commit();
-                            //    MessageBox.Show($"Production order adjusted for press {pressNum}.");
                         }
                         catch (Exception)
                         {
                             tran.Rollback();
-                            //   MessageBox.Show($"Error for press {pressNum}:\n{ex.Message}");
                         }
                     }
                 }
             }
         }
 
-        private void button6_Click(object sender, EventArgs e)
-        {
+        private void button6_Click(object sender, EventArgs e) {
             AdjustProductionOrder(txtPpos1, txtCpos1, txtPrevJ1, txtdieP1, txtCurrJ1, txtDie1, 1);
             AdjustProductionOrder(txtPpos2, txtCpos2, txtPrevJ2, txtdieP2, txtCurrJ2, txtDie2, 2);
-            //  ReorderProductionOrderByPress(1);
-            //   ReorderProductionOrderByPress(2);
         }
         private void AdjustPreviousJobIfNeeded(
     TextBox txtCurrPos,
     TextBox txtPrevPos,
     TextBox txtPrevSonum,
     TextBox txtPrevDie,
-    int pressNum)
-        {
+    int pressNum) {
             if (int.TryParse(txtCurrPos.Text.Trim(), out int currPos) &&
                 int.TryParse(txtPrevPos.Text.Trim(), out int prevPos) &&
                /* prevPos != 0 && */ (currPos - prevPos) > 1)
@@ -1411,16 +1426,13 @@ namespace Stackplan_loadtest
                         int rows = cmd.ExecuteNonQuery();
                         if (rows > 0)
                         {
-                            //  MessageBox.Show($"Press {pressNum}: Previous job updated to position {newProductionOrder}.");
                         }
                         else
                         {
-                            //  MessageBox.Show($"Press {pressNum}: No matching record found to update.");
                         }
                     }
                     catch (Exception)
                     {
-                        //  MessageBox.Show($"Error updating previous job for press {pressNum}:\n" + ex.Message);
                     }
                 }
             }
@@ -1430,8 +1442,7 @@ namespace Stackplan_loadtest
    TextBox txtPrevPos,
    TextBox txtPrevSonum,
    TextBox txtPrevDie,
-   int pressNum)
-        {
+   int pressNum) {
             if (int.TryParse(txtCurrPos.Text.Trim(), out int currPos) &&
                 int.TryParse(txtPrevPos.Text.Trim(), out int prevPos) &&
                 prevPos != 0 && (prevPos - currPos) > 1)
@@ -1458,30 +1469,22 @@ namespace Stackplan_loadtest
                         int rows = cmd.ExecuteNonQuery();
                         if (rows > 0)
                         {
-                            //  MessageBox.Show($"Press {pressNum}: Previous job updated to position {newProductionOrder}.");
                         }
                         else
                         {
-                            //  MessageBox.Show($"Press {pressNum}: No matching record found to update.");
                         }
                     }
                     catch (Exception)
                     {
-                        //  MessageBox.Show($"Error updating previous job for press {pressNum}:\n" + ex.Message);
                     }
                 }
             }
         }
-        private void button7_Click(object sender, EventArgs e)
-        {
+        private void button7_Click(object sender, EventArgs e) {
             AdjustPreviousJobIfNeeded(txtCpos1, txtPpos1, txtPrevJ1, txtdieP1, 1);
             AdjustPreviousJobIfNeeded(txtCpos2, txtPpos2, txtPrevJ2, txtdieP2, 2);
-            // ReorderProductionOrderByPress(1);
-            // ReorderProductionOrderByPress(2);
-            //  MarkUserForUpdate("admin");
         }
-        private void MarkUserForUpdate(string login)
-        {
+        private void MarkUserForUpdate(string login) {
             string updateUserQuery = "UPDATE users SET needsupdate = 1 WHERE login = @login";
             using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(updateUserQuery, conn))
@@ -1492,30 +1495,23 @@ namespace Stackplan_loadtest
                 {
                     conn.Open();
                     int rows = cmd.ExecuteNonQuery();
-                    //  MessageBox.Show($"User '{login}' marked for update. Rows affected: {rows}.");
                 }
                 catch (Exception)
                 {
-                    //   MessageBox.Show($"Error updating user '{login}': {ex.Message}");
                 }
             }
         }
 
-        private void button8_Click(object sender, EventArgs e)
-        {
+        private void button8_Click(object sender, EventArgs e) {
             AdjustPreviousJobIfNeededNeg(txtCpos1, txtPpos1, txtPrevJ1, txtdieP1, 1);
             AdjustPreviousJobIfNeededNeg(txtCpos2, txtPpos2, txtPrevJ2, txtdieP2, 2);
-            // ReorderProductionOrderByPress(1);
-            // ReorderProductionOrderByPress(2);
-            // MarkUserForUpdate("admin");
         }
         private void UpdateTotalQuantityIfSingleGeneric(
     TextBox txtTqty,
     TextBox txtSawQty,
     TextBox txtSonum,
     TextBox txtDie,
-    int pressNum)
-        {
+    int pressNum) {
             if (txtTqty.Text.Trim() != "1")
             {
                 return;
@@ -1523,7 +1519,6 @@ namespace Stackplan_loadtest
 
             if (!int.TryParse(txtSawQty.Text.Trim(), out int newTotalQty))
             {
-                //  MessageBox.Show($"Invalid value in Saw Qty for Press {pressNum}.");
                 return;
             }
 
@@ -1549,20 +1544,14 @@ namespace Stackplan_loadtest
                     conn.Open();
                     int rows = cmd.ExecuteNonQuery();
 
-                    // if (rows > 0)
-                    //    MessageBox.Show($"Press {pressNum}: totalQuantity updated to {newTotalQty}.");
-                    //   else
-                    //    MessageBox.Show($"Press {pressNum}: No matching record found to update.");
                 }
                 catch (Exception)
                 {
-                    // MessageBox.Show($"Error updating totalQuantity for Press {pressNum}:\n" + ex.Message);
                 }
             }
         }
 
-        private void button9_Click(object sender, EventArgs e)
-        {
+        private void button9_Click(object sender, EventArgs e) {
             UpdateTotalQuantityIfSingleGeneric(txtTqtyC1, txtCsawQTY1, txtCurrJ1, txtDie1, 1);
             UpdateTotalQuantityIfSingleGeneric(txtTqtyC2, txtCsawQTY2, txtCurrJ2, txtDie2, 2);
             UpdateTotalQuantityIfSingleGeneric(txtTqtyP1, txtPsawQTY1, txtPrevJ1, txtdieP1, 1);
@@ -1575,8 +1564,7 @@ namespace Stackplan_loadtest
     TextBox txtPrevSonum,
     TextBox txtPrevDie,
     TextBox txtPrevSawQty,
-    int pressNum)
-        {
+    int pressNum) {
             if (!chkboxCurrent.Checked)
             {
                 return;
@@ -1584,7 +1572,6 @@ namespace Stackplan_loadtest
 
             if (!int.TryParse(txtCurrPos.Text.Trim(), out int currPos) || currPos < 1)
             {
-                // MessageBox.Show($"Invalid current position for Press {pressNum}.");
                 return;
             }
 
@@ -1601,7 +1588,6 @@ namespace Stackplan_loadtest
 
             if (!int.TryParse(totalQtyStr, out int totalQty))
             {
-                //  MessageBox.Show($"Invalid saw quantity for Press {pressNum}.");
                 return;
             }
 
@@ -1631,7 +1617,6 @@ namespace Stackplan_loadtest
                     int count = (int)checkCmd.ExecuteScalar();
                     if (count > 0)
                     {
-                        //  MessageBox.Show($"Record already exists for '{sonum}', DIE {die}, Press {pressNum}. Skipping insert.");
                         return;
                     }
                 }
@@ -1649,30 +1634,23 @@ namespace Stackplan_loadtest
                         int rows = insertCmd.ExecuteNonQuery();
                         if (rows > 0)
                         {
-                            //  MessageBox.Show($"Inserted previous job at position {newPrevPos} for Press {pressNum}.");
                         }
                         else
                         {
-                            //   MessageBox.Show("Insert failed.");
                         }
                     }
                     catch (Exception)
                     {
-                        //  MessageBox.Show($"Error inserting job: {ex.Message}");
                     }
                 }
             }
         }
 
-        private void button10_Click(object sender, EventArgs e)
-        {
-            // Press 1
+        private void button10_Click(object sender, EventArgs e) {
             InsertPreviousJobIfMissing(chkboxCStackplan1, chkboxPStackplan1, txtCpos1, txtPrevJ1, txtdieP1, txtPsawQTY1, 1);
 
-            // Press 2
             InsertPreviousJobIfMissing(chkboxCStackplan2, chkboxPStackplan2, txtCpos2, txtPrevJ2, txtdieP2, txtPsawQTY2, 2);
             btnStartP2_Click(sender, e);
-            //  MarkUserForUpdate("admin");
         }
         private void InsertMissingCurrentJobIfPreviousExists(
     CheckBox chkboxPrev,
@@ -1682,8 +1660,7 @@ namespace Stackplan_loadtest
     TextBox txtCurrSonum,
     TextBox txtCurrDie,
     TextBox txtCurrSawQty,
-    int pressNum)
-        {
+    int pressNum) {
             if (!chkboxPrev.Checked || chkboxCurr.Checked)
             {
                 return; // Only run if previous exists and current is missing
@@ -1691,7 +1668,6 @@ namespace Stackplan_loadtest
 
             if (!int.TryParse(txtPpos.Text.Trim(), out int prevPos))
             {
-                //   MessageBox.Show($"Invalid previous position for Press {pressNum}.");
                 return;
             }
 
@@ -1704,7 +1680,6 @@ namespace Stackplan_loadtest
 
             if (!int.TryParse(totalQtyStr, out int totalQty))
             {
-                // MessageBox.Show($"Invalid saw quantity for Press {pressNum}.");
                 return;
             }
 
@@ -1734,7 +1709,6 @@ namespace Stackplan_loadtest
                     int exists = (int)checkCmd.ExecuteScalar();
                     if (exists > 0)
                     {
-                        //   MessageBox.Show($"Current job already exists for Press {pressNum}.");
                         return;
                     }
                 }
@@ -1750,26 +1724,19 @@ namespace Stackplan_loadtest
                     try
                     {
                         int rows = insertCmd.ExecuteNonQuery();
-                        //  if (rows > 0)
-                        //    MessageBox.Show($"Inserted current job at position {newCpos} for Press {pressNum}.");
-                        //  else
-                        //    MessageBox.Show("Insert failed.");
                     }
                     catch (Exception)
                     {
-                        // MessageBox.Show("Error inserting current job:\n" + ex.Message);
 
                     }
                 }
             }
         }
 
-        private void button11_Click(object sender, EventArgs e)
-        {
+        private void button11_Click(object sender, EventArgs e) {
             InsertMissingCurrentJobIfPreviousExists(chkboxPStackplan1, chkboxCStackplan1, txtPpos1, txtCpos1, txtCurrJ1, txtDie1, txtCsawQTY1, 1);
             InsertMissingCurrentJobIfPreviousExists(chkboxPStackplan2, chkboxCStackplan2, txtPpos2, txtCpos2, txtCurrJ2, txtDie2, txtCsawQTY2, 2);
             btnStartP2_Click(sender, e);
-            //   MarkUserForUpdate("admin");
         }
         private void InsertBothJobsIfMissing(
     CheckBox chkboxCurr,
@@ -1782,8 +1749,7 @@ namespace Stackplan_loadtest
     TextBox txtPrevDie,
     TextBox txtCurrQty,
     TextBox txtPrevQty,
-    int pressNum)
-        {
+    int pressNum) {
             if (chkboxCurr.Checked || chkboxPrev.Checked)
             {
                 return; // Only run if both checkboxes are unchecked
@@ -1802,7 +1768,6 @@ namespace Stackplan_loadtest
 
             if (!int.TryParse(prevQtyStr, out int prevQty) || !int.TryParse(currQtyStr, out int currQty))
             {
-                //  MessageBox.Show($"Invalid saw quantities for Press {pressNum}.");
                 return;
             }
 
@@ -1823,8 +1788,7 @@ namespace Stackplan_loadtest
             {
                 conn.Open();
 
-                void TryInsert(string sonum, string die, int qty, int order, string label, CheckBox chkbox)
-                {
+                void TryInsert(string sonum, string die, int qty, int order, string label, CheckBox chkbox) {
                     using (SqlCommand checkCmd = new SqlCommand(checkSql, conn))
                     {
                         _ = checkCmd.Parameters.AddWithValue("@sonum", sonum);
@@ -1834,7 +1798,6 @@ namespace Stackplan_loadtest
                         int exists = (int)checkCmd.ExecuteScalar();
                         if (exists > 0)
                         {
-                            //   MessageBox.Show($"{label} job already exists for Press {pressNum}.");
                             return;
                         }
                     }
@@ -1850,7 +1813,6 @@ namespace Stackplan_loadtest
                         int rows = insertCmd.ExecuteNonQuery();
                         if (rows > 0)
                         {
-                            //  MessageBox.Show($"{label} job inserted at position {order} for Press {pressNum}.");
                             chkbox.Checked = true;
                         }
                     }
@@ -1861,16 +1823,13 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void button12_Click(object sender, EventArgs e)
-        {
+        private void button12_Click(object sender, EventArgs e) {
             InsertBothJobsIfMissing(chkboxCStackplan1, chkboxPStackplan1, txtCpos1, txtPpos1, txtCurrJ1, txtPrevJ1, txtDie1, txtdieP1, txtCsawQTY1, txtPsawQTY1, 1);
 
             InsertBothJobsIfMissing(chkboxCStackplan2, chkboxPStackplan2, txtCpos2, txtPpos2, txtCurrJ2, txtPrevJ2, txtDie2, txtdieP2, txtCsawQTY2, txtPsawQTY2, 2);
             btnStartP2_Click(sender, e);
-            //  MarkUserForUpdate("admin");
         }
-        private void LoadLastBasketId(string sqlServerName, TextBox targetTextBox)
-        {
+        private void LoadLastBasketId(string sqlServerName, TextBox targetTextBox) {
             string sqlQuery = $@"
         SELECT TOP 1
             l.[BASKET_ID]
@@ -1908,12 +1867,10 @@ namespace Stackplan_loadtest
                 }
                 catch (Exception)
                 {
-                    //  MessageBox.Show("Error loading basket ID:\n" + ex.Message);
                 }
             }
         }
-        private void LoadLastBasketIdlayer(string sqlServerName, TextBox targetTextBox)
-        {
+        private void LoadLastBasketIdlayer(string sqlServerName, TextBox targetTextBox) {
             string sqlQuery = $@"
         SELECT TOP 1
             l.SAW_JOB_ID
@@ -1951,12 +1908,10 @@ namespace Stackplan_loadtest
                 }
                 catch (Exception)
                 {
-                    //  MessageBox.Show("Error loading basket ID:\n" + ex.Message);
                 }
             }
         }
-        private void LoadLastCompletedBasketId(string sqlServerName, TextBox targetTextBox)
-        {
+        private void LoadLastCompletedBasketId(string sqlServerName, TextBox targetTextBox) {
             string sqlQuery = $@"
         SELECT TOP 1
             l.[BASKET_ID]
@@ -1994,12 +1949,10 @@ namespace Stackplan_loadtest
                 }
                 catch (Exception)
                 {
-                    // MessageBox.Show("Error loading completed basket ID:\n" + ex.Message);
                 }
             }
         }
-        private void LoadLastCompletedBasketIdLayer(string sqlServerName, TextBox targetTextBox)
-        {
+        private void LoadLastCompletedBasketIdLayer(string sqlServerName, TextBox targetTextBox) {
             string sqlQuery = $@"
         SELECT TOP 1
               l.SAW_JOB_ID
@@ -2037,12 +1990,10 @@ namespace Stackplan_loadtest
                 }
                 catch (Exception)
                 {
-                    //   MessageBox.Show("Error loading completed basket ID:\n" + ex.Message);
                 }
             }
         }
-        private void button13_Click(object sender, EventArgs e)
-        {
+        private void button13_Click(object sender, EventArgs e) {
             LoadLastBasketId("SAE01PRESS01", txtLbasketC1);
             LoadLastBasketId("SAE01PRESS02", txtLbasketC2);
             LoadLastCompletedBasketId("SAE01PRESS01", txtLbasketP1);
@@ -2063,13 +2014,11 @@ namespace Stackplan_loadtest
     TextBox txtDieP,
     TextBox txtPpos,
     int pressNum,
-    TextBox txtLayerid)
-        {
+    TextBox txtLayerid) {
             string basketCurrent = txtLbasketC.Text.Trim();
             string basketPrev = txtLbasketP.Text.Trim();
             if (!int.TryParse(txtLayerid.Text, out int layerId))
             {
-                // Console.WriteLine("Invalid Layer ID");
                 return;
             }
             if (basketCurrent != basketPrev)
@@ -2080,14 +2029,12 @@ namespace Stackplan_loadtest
             if (!int.TryParse(txtDieP.Text.Trim(), out int die) ||
                 !int.TryParse(txtPpos.Text.Trim(), out int ppos))
             {
-                //  MessageBox.Show("Invalid DIE or Position value.");
                 return;
             }
 
             string sonum = txtPrevJ.Text.Trim();
             int sumPCS = 0;
 
-            // Step 1: Get PCS sum from EDW
             string sumPcsQuery = $@"
         SELECT SUM(ISNULL(PCS, 0)) 
         FROM [{pressServerName}].[APEX].[dbo].[LAYER]
@@ -2110,18 +2057,15 @@ namespace Stackplan_loadtest
                     }
                     else
                     {
-                        // MessageBox.Show("No PCS found for the given basket in EDW.");
                         return;
                     }
                 }
                 catch (Exception)
                 {
-                    //  MessageBox.Show("Error fetching PCS sum: " + ex.Message);
                     return;
                 }
             }
 
-            // Step 2: Update StackPlan
             string updateProductionQuery = @"
         UPDATE [StackPlan].[dbo].[epicsProduction2]
         SET totalQuantity = @sumPCS,
@@ -2160,22 +2104,17 @@ namespace Stackplan_loadtest
                     }
 
                     tran.Commit();
-                    //  MessageBox.Show("Production and status updated successfully.");
                 }
                 catch (Exception)
                 {
                     tran.Rollback();
-                    //    MessageBox.Show("Error updating StackPlan: " + ex.Message);
                 }
             }
         }
 
-        private void button14_Click(object sender, EventArgs e)
-        {
+        private void button14_Click(object sender, EventArgs e) {
             UpdateProductionFromBasket("SAE01PRESS01", settings.Edw.RawConnectionString, settings.StackPlan.RawConnectionString, txtLbasketC1, txtLbasketP1, txtPrevJ1, txtdieP1, txtPpos1, 1, txtLayerIDP1);
             UpdateProductionFromBasket("SAE01PRESS02", settings.Edw.RawConnectionString, settings.StackPlan.RawConnectionString, txtLbasketC2, txtLbasketP2, txtPrevJ2, txtdieP2, txtPpos2, 2, txtLayerIDP2);
-            //   btnStartP2_Click(sender, e);
-            //   MarkUserForUpdate("admin");
         }
         private void UpdateCurrentBasketShiftStatus(
     string pressServerName,
@@ -2187,13 +2126,11 @@ namespace Stackplan_loadtest
     TextBox txtDie,
     TextBox txtCpos,
     int pressNum,
-    TextBox txtLayerid)
-        {
+    TextBox txtLayerid) {
             string currentBasket = txtLbasketC.Text.Trim();
             string previousBasket = txtLbasketP.Text.Trim();
             if (!int.TryParse(txtLayerid.Text, out int layerId))
             {
-                // Console.WriteLine("Invalid Layer ID");
                 return;
             }
 
@@ -2205,20 +2142,17 @@ namespace Stackplan_loadtest
             if (!int.TryParse(txtDie.Text.Trim(), out int die) ||
                 !int.TryParse(txtCpos.Text.Trim(), out int cpos))
             {
-                //  MessageBox.Show("Invalid DIE or Position input.");
                 return;
             }
 
             string sonum = txtCurrJ.Text.Trim();
             int sumPCS = 0;
 
-            // Step 1: Sum PCS where BASKET_ID != current
             string sumPCSQuery = $@"
         SELECT SUM(ISNULL(PCS, 0))
         FROM [{pressServerName}].[APEX].[dbo].[LAYER]
          WHERE BASKET_ID != @currentBasket and SAW_JOB_ID = @layerID;
     ";
-            // WHERE BASKET_ID != @currentBasket and SAW_JOB_ID = @layerID; old clause
             using (SqlConnection connEDW = new SqlConnection(connectionString_EDW))
             using (SqlCommand cmdSum = new SqlCommand(sumPCSQuery, connEDW))
             {
@@ -2234,18 +2168,14 @@ namespace Stackplan_loadtest
                     }
                     else
                     {
-                        // MessageBox.Show("No PCS data found for other baskets.");
-                        // return;
                     }
                 }
                 catch (Exception)
                 {
-                    // MessageBox.Show("Error querying PCS sum from EDW: " + ex.Message);
                     return;
                 }
             }
 
-            // Step 2: Update epicsProduction2
             string updateCurrentJobQuery = @"
         UPDATE [StackPlan].[dbo].[epicsProduction2]
         SET quantityInBaskets = @sumPCS,
@@ -2283,31 +2213,25 @@ namespace Stackplan_loadtest
                     }
 
                     tran.Commit();
-                    //  MessageBox.Show("Updated quantityInBaskets and adjusted statuses successfully.");
                 }
                 catch (Exception)
                 {
                     tran.Rollback();
-                    // MessageBox.Show("Error updating StackPlan: " + ex.Message);
                 }
             }
         }
 
-        private void button15_Click(object sender, EventArgs e)
-        {
+        private void button15_Click(object sender, EventArgs e) {
             UpdateCurrentBasketShiftStatus("SAE01PRESS01", settings.Edw.RawConnectionString, settings.StackPlan.RawConnectionString, txtLbasketC1, txtLbasketP1, txtCurrJ1, txtDie1, txtCpos1, 1, txtLayerIDC1);
             UpdateCurrentBasketShiftStatus("SAE01PRESS02", settings.Edw.RawConnectionString, settings.StackPlan.RawConnectionString, txtLbasketC2, txtLbasketP2, txtCurrJ2, txtDie2, txtCpos2, 2, txtLayerIDC2);
             btnStartP2_Click(sender, e);
-            // MarkUserForUpdate("admin");
         }
 
-        private void button16_Click(object sender, EventArgs e)
-        {
+        private void button16_Click(object sender, EventArgs e) {
             MarkUserForUpdate("admin");
         }
 
-        private void button17_Click(object sender, EventArgs e)
-        {
+        private void button17_Click(object sender, EventArgs e) {
             RunLoadStepButton17();
 
         }
@@ -2318,15 +2242,12 @@ namespace Stackplan_loadtest
     TextBox txtDie2,
     TextBox txtCurrJ2,
     TextBox txtCsawQTY2,
-    TextBox txtTemperC1)
-        {
+    TextBox txtTemperC1) {
             if (!string.IsNullOrWhiteSpace(txtLayerIDC2.Text) &&
                 !string.IsNullOrWhiteSpace(txtLbasketC2.Text) &&
                 string.IsNullOrWhiteSpace(txtDie2.Text))
             {
-                // string connectionString = $"Server={sqlServerName};Database=APEX;Trusted_Connection=True;";
 
-                // Build the SQL query with dynamic server reference
                 string query = $@"
             SELECT TOP (1)
                 d.name AS DIE,t.name AS Temper,
@@ -2360,7 +2281,6 @@ namespace Stackplan_loadtest
                 }
                 catch (Exception)
                 {
-                    //  MessageBox.Show("Error loading job data: " + ex.Message);
                 }
             }
         }
@@ -2371,15 +2291,12 @@ namespace Stackplan_loadtest
     TextBox txtDie2,
     TextBox txtCurrJ2,
     TextBox txtCsawQTY2,
-            TextBox txtTemperP1)
-        {
+            TextBox txtTemperP1) {
             if (!string.IsNullOrWhiteSpace(txtLayerIDC2.Text) &&
                 !string.IsNullOrWhiteSpace(txtLbasketC2.Text) &&
                 string.IsNullOrWhiteSpace(txtDie2.Text))
             {
-                // string connectionString = $"Server={sqlServerName};Database=APEX;Trusted_Connection=True;";
 
-                // Build the SQL query with dynamic server reference
                 string query = $@"
             SELECT TOP (1)
                 d.name AS DIE, t,name
@@ -2414,12 +2331,10 @@ namespace Stackplan_loadtest
                 }
                 catch (Exception)
                 {
-                    // MessageBox.Show("Error loading job data: " + ex.Message);
                 }
             }
         }
-        private void button18_Click(object sender, EventArgs e)
-        {
+        private void button18_Click(object sender, EventArgs e) {
             LoadSawJobData("SAE01PRESS02", txtLayerIDC2, txtLbasketC2, txtDie2, txtCurrJ2, txtCsawQTY2, txtTemperC2);
             LoadSawJobDataP("SAE01PRESS02", txtLayerIDP2, txtLbasketP2, txtdieP2, txtPrevJ2, txtPsawQTY2, txtTemperP2);
             LoadSawJobData("SAE01PRESS01", txtLayerIDC1, txtLbasketC1, txtDie1, txtCurrJ1, txtCsawQTY1, txtTemperC1);
@@ -2428,13 +2343,11 @@ namespace Stackplan_loadtest
             button5_Click(sender, e);
             button13_Click(sender, e);
         }
-        private async void AutoRunTimer_Tick(object sender, EventArgs e)
-        {
+        private async void AutoRunTimer_Tick(object sender, EventArgs e) {
             _ = await Task.Run(() => Invoke(new EventHandler(button19_Click), this, EventArgs.Empty));
         }
 
-        private static async Task<bool> IsDatabaseAvailableAsync(string connectionString)
-        {
+        private static async Task<bool> IsDatabaseAvailableAsync(string connectionString) {
             try
             {
                 using (SqlConnection conn = new SqlConnection(connectionString))
@@ -2449,15 +2362,12 @@ namespace Stackplan_loadtest
                 return false;
             }
         }
-        private async Task<bool> AreAllDatabasesAvailableAsync()
-        {
+        private async Task<bool> AreAllDatabasesAvailableAsync() {
             return await IsDatabaseAvailableAsync(settings.Edw.RawConnectionString) && await IsDatabaseAvailableAsync(settings.StackPlan.RawConnectionString) && await IsDatabaseAvailableAsync(settings.StackPlan.RawConnectionString);
         }
 
-        private async void button19_Click(object sender, EventArgs e)
-        {
+        private async void button19_Click(object sender, EventArgs e) {
 
-            // Check databases first
             if (!await AreAllDatabasesAvailableAsync())
             {
                 label50.Text = "Database unavailable. Waiting for retry...";
@@ -2483,7 +2393,6 @@ namespace Stackplan_loadtest
         () => button10_Click(null, EventArgs.Empty),//8
         () => button11_Click(null, EventArgs.Empty),//9
         () => button12_Click(null, EventArgs.Empty),//10
-   //     () => button14_Click(null, EventArgs.Empty),
         () => button15_Click(null, EventArgs.Empty),//11
         () => button16_Click(null, EventArgs.Empty),//12
         () => button18_Click(null, EventArgs.Empty),// repeated, if intended13
@@ -2493,8 +2402,6 @@ namespace Stackplan_loadtest
         () => button25_Click(null, EventArgs.Empty),//16
         () => button26_Click(null, EventArgs.Empty),//17
         () => button28_Click(null, EventArgs.Empty),//18
-      //   () => button23_Click(null, EventArgs.Empty),
-      // () => button29_Click(null, EventArgs.Empty),
          () => button31_Click(null, EventArgs.Empty),//19
          () => button33_Click(null, EventArgs.Empty),//20
          () => button36_Click(null, EventArgs.Empty),//21
@@ -2507,7 +2414,6 @@ namespace Stackplan_loadtest
          () => button37_Click(null, EventArgs.Empty),//28
          () => button38_Click(null, EventArgs.Empty),//29
          () => button39_Click(null, EventArgs.Empty),//30
-          //    () => button23_Click(null, EventArgs.Empty),
          () => button14_Click(null, EventArgs.Empty),//31
            () => button23_Click(null, EventArgs.Empty),//32
          () => button16_Click(null, EventArgs.Empty)//33
@@ -2517,21 +2423,18 @@ namespace Stackplan_loadtest
             {
                 steps[i].Invoke();
 
-                // Let the UI update and avoid freezing
                 await Task.Delay(100); //change back to 100
                 label43.Text = i.ToString();
                 progressBar1.Value = i + 1;
             }
             progressBar1.Value = 0;
         }
-        private void LoadTemperFromEpicsProduction(TextBox txtDie, TextBox txtSonum, int pressNum, TextBox txtTemperOut)
-        {
+        private void LoadTemperFromEpicsProduction(TextBox txtDie, TextBox txtSonum, int pressNum, TextBox txtTemperOut) {
             string die = txtDie.Text.Trim();
             string sonum = txtSonum.Text.Trim();
 
             if (string.IsNullOrWhiteSpace(die) || string.IsNullOrWhiteSpace(sonum))
             {
-                // MessageBox.Show("Missing SONUM or DIE.");
                 return;
             }
 
@@ -2563,14 +2466,12 @@ namespace Stackplan_loadtest
                 }
                 catch (Exception)
                 {
-                    // Handle/log error if needed
                     txtTemperOut.Text = "";
                 }
             }
         }
 
-        private void button20_Click(object sender, EventArgs e)
-        {
+        private void button20_Click(object sender, EventArgs e) {
             LoadTemperFromEpicsProduction(txtDie1, txtCurrJ1, 1, txtTemperC1);
             LoadTemperFromEpicsProduction(txtdieP1, txtPrevJ1, 1, txtTemperP1);
 
@@ -2582,8 +2483,7 @@ namespace Stackplan_loadtest
       int pressNum,
       TextBox txtSonum,
       TextBox txtDie,
-      TextBox txtTemperOutput)
-        {
+      TextBox txtTemperOutput) {
             string[] parts = txtSonum.Text.Trim().Split('-');
             if (parts.Length < 3)
             {
@@ -2598,7 +2498,6 @@ namespace Stackplan_loadtest
                 return;
             }
 
-            // Step 1: Get the temper name from APEX database
             string query = $@"
         SELECT TOP 1 t.name AS TemperName
         FROM [{pressServerName}].[APEX].[dbo].[V_WORKORDER] w
@@ -2628,7 +2527,6 @@ namespace Stackplan_loadtest
                 }
             }
 
-            // Step 2: Update temper in epicsProduction2
             if (!string.IsNullOrEmpty(temperName))
             {
                 string updateSql = @"
@@ -2652,15 +2550,13 @@ namespace Stackplan_loadtest
                     }
                     catch (Exception)
                     {
-                        // Log or silently handle error
                     }
                 }
             }
         }
 
 
-        private void button22_Click(object sender, EventArgs e)
-        {
+        private void button22_Click(object sender, EventArgs e) {
             if (chkboxCStackplan2.Checked)
             {
                 UpdateTemperForCurrentJob("SAE01PRESS02", 2, txtCurrJ2, txtDie2, txtTemperC2);
@@ -2686,20 +2582,17 @@ namespace Stackplan_loadtest
     string die,
     int pressNum,
     string currTemper,
-    string prevTemper)
-        {
+    string prevTemper) {
             if (string.IsNullOrWhiteSpace(currTemper) || string.IsNullOrWhiteSpace(prevTemper))
             {
                 return;
             }
 
-            // Define compatible temper groups
             List<string> group1 = new List<string> { "F", "T1", "T4" };
             List<string> group2 = new List<string> { "T52" };
             List<string> group3 = new List<string> { "T54", "T5", "T6", "T61", "T6511" };
 
-            bool IsSameGroup(string t1, string t2)
-            {
+            bool IsSameGroup(string t1, string t2) {
                 return (group1.Contains(t1) && group1.Contains(t2)) ||
                        (group2.Contains(t1) && group2.Contains(t2)) ||
                        (group3.Contains(t1) && group3.Contains(t2));
@@ -2728,13 +2621,11 @@ namespace Stackplan_loadtest
                 }
                 catch (Exception)
                 {
-                    // Silent catch as requested
                 }
             }
         }
 
-        private void button21_Click(object sender, EventArgs e)
-        {
+        private void button21_Click(object sender, EventArgs e) {
             if (chkboxCStackplan2.Checked)
             {
                 string currTemper = txtTemperC2.Text.Trim();
@@ -2757,8 +2648,7 @@ namespace Stackplan_loadtest
             }
 
         }
-        private void ResetStatusIfNeeded(CheckBox chkbox, TextBox txtCurrJ, TextBox txtDie, int pressNum)
-        {
+        private void ResetStatusIfNeeded(CheckBox chkbox, TextBox txtCurrJ, TextBox txtDie, int pressNum) {
             if (!chkbox.Checked)
             {
                 return;
@@ -2792,18 +2682,15 @@ namespace Stackplan_loadtest
                 }
                 catch
                 {
-                    // Silent catch — do nothing on failure
                 }
             }
         }
 
-        private void button23_Click(object sender, EventArgs e)
-        {
+        private void button23_Click(object sender, EventArgs e) {
             ResetStatusIfNeeded(chkboxCStackplan1, txtCurrJ1, txtDie1, 1);
             ResetStatusIfNeeded(chkboxCStackplan2, txtCurrJ2, txtDie2, 2);
         }
-        private void LoadExtrusionData(string serverName, TextBox txtSoNum, TextBox txtDie, TextBox txtQty, TextBox txtTemper)
-        {
+        private void LoadExtrusionData(string serverName, TextBox txtSoNum, TextBox txtDie, TextBox txtQty, TextBox txtTemper) {
             string query = $@"
         SELECT TOP (1)
             wo.wo_item,
@@ -2840,7 +2727,6 @@ namespace Stackplan_loadtest
             }
             catch (Exception)
             {
-                // Silent catch
             }
         }
         private void UpdateEpos(
@@ -2850,8 +2736,7 @@ namespace Stackplan_loadtest
     TextBox txtDieE,    // e.g. txtdieE2
     TextBox txtEpos,    // e.g. txtEpos2
     TextBox txtCpos     // e.g. txtCpos2
-)
-        {
+) {
             if (!string.IsNullOrWhiteSpace(txtExtJ.Text) &&
      txtCurrJ.Text.Trim() == txtExtJ.Text.Trim() &&
      txtDie.Text.Trim() == txtDieE.Text.Trim())
@@ -2871,8 +2756,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void button24_Click(object sender, EventArgs e)
-        {
+        private void button24_Click(object sender, EventArgs e) {
             string serverName = "SAE01PRESS02";  // Or get dynamically if needed
             LoadExtrusionData(serverName, txtExtJ2, txtdieE2, txtTqtyE2, txtTemperE2);
             serverName = "SAE01PRESS01";
@@ -2886,10 +2770,7 @@ namespace Stackplan_loadtest
 
         }
         private void UpdateOrInsertEpicsProduction2(
-    string sonum, string die, int totalQty, int productionOrder, int pressNum, string temper)
-        {
-            //if (!chkboxEStackplan2.Checked)
-            //    return;  // Exit early if checkbox not checked
+    string sonum, string die, int totalQty, int productionOrder, int pressNum, string temper) {
 
             string checkSql = @"
         SELECT COUNT(*) 
@@ -2924,12 +2805,9 @@ namespace Stackplan_loadtest
 
                     if (count > 0)
                     {
-                        // Update existing record
                         using (SqlCommand updateCmd = new SqlCommand(updateSql, conn))
                         {
-                            // updateCmd.Parameters.AddWithValue("@totalQty", totalQty);
                             _ = updateCmd.Parameters.AddWithValue("@productionOrder", productionOrder);
-                            //  updateCmd.Parameters.AddWithValue("@temper", temper);
                             _ = updateCmd.Parameters.AddWithValue("@sonum", sonum);
                             _ = updateCmd.Parameters.AddWithValue("@die", die);
                             _ = updateCmd.Parameters.AddWithValue("@pressNum", pressNum);
@@ -2939,7 +2817,6 @@ namespace Stackplan_loadtest
                     }
                     else
                     {
-                        // Insert new record
                         using (SqlCommand insertCmd = new SqlCommand(insertSql, conn))
                         {
                             _ = insertCmd.Parameters.AddWithValue("@sonum", sonum);
@@ -2956,11 +2833,8 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void button25_Click(object sender, EventArgs e)
-        {
-            // Declare reusable variables for TryParse
+        private void button25_Click(object sender, EventArgs e) {
 
-            // PRESS 2
             string sonum2 = txtExtJ2.Text.Trim();
             string die2 = txtdieE2.Text.Trim();
             int totalQty2 = int.TryParse(txtTqtyE2.Text.Trim(), out int tq) ? tq : 0;
@@ -2972,9 +2846,7 @@ namespace Stackplan_loadtest
                 UpdateOrInsertEpicsProduction2(sonum2, die2, totalQty2, productionOrder2, pressNum2, temper2);
 
             }
-            // UpdateOrInsertEpicsProduction2(sonum2, die2, totalQty2, productionOrder2, pressNum2, temper2);
 
-            // PRESS 1
             string sonum1 = txtExtJ1.Text.Trim();
             string die1 = txtdieE1.Text.Trim();
             int totalQty1 = int.TryParse(txtTqtyE1.Text.Trim(), out tq) ? tq : 0;
@@ -2988,16 +2860,13 @@ namespace Stackplan_loadtest
             UpdateOrInsertEpicsProduction2(sonum1, die1, totalQty1, productionOrder1, pressNum1, temper1);
 
 
-            // InsertEXTJobIfMissing(chkboxEStackplan2, txtEpos2, txtExtJ2, txtdieE2, txtTqtyE2, 2, txtTemperE2);
-            //  InsertEXTJobIfMissing(chkboxEStackplan1, txtEpos1, txtExtJ1, txtdieE1, txtTqtyE1, 1, txtTemperE1);
         }
         private void UpdateTotalQuantityIfLess(
     TextBox txtTqtyC,
     TextBox txtCsawQTY,
     TextBox txtCurrJ,
     TextBox txtDie,
-    int pressNum)
-        {
+    int pressNum) {
             string sonum = txtCurrJ.Text.Trim();
             string die = txtDie.Text.Trim();
 
@@ -3035,29 +2904,22 @@ namespace Stackplan_loadtest
                     }
                     catch (Exception)
                     {
-                        // Silent catch
                     }
                 }
             }
         }
 
-        private void button26_Click(object sender, EventArgs e)
-        {
-            // For Press 1
+        private void button26_Click(object sender, EventArgs e) {
             UpdateTotalQuantityIfLess(txtTqtyC1, txtCsawQTY1, txtCurrJ1, txtDie1, 1);
 
-            // For Press 2
             UpdateTotalQuantityIfLess(txtTqtyC2, txtCsawQTY2, txtCurrJ2, txtDie2, 2);
         }
 
 
-        private void button27_Click(object sender, EventArgs e)
-        {
+        private void button27_Click(object sender, EventArgs e) {
             RunLoadStepButton27();
         }
-        private void ApplyDieUpdates(string die1, string die2)
-        {
-            // string connectionString = "Data Source=YOUR_SERVER;Initial Catalog=YOUR_DATABASE;Integrated Security=True;";
+        private void ApplyDieUpdates(string die1, string die2) {
 
             string sql = @"
         UPDATE pc
@@ -3088,11 +2950,9 @@ namespace Stackplan_loadtest
             }
             catch (Exception)
             {
-                // Silent catch
             }
         }
-        private void button28_Click(object sender, EventArgs e)
-        {
+        private void button28_Click(object sender, EventArgs e) {
             string die1 = txtDie1.Text.Trim();
             string die2 = txtDie2.Text.Trim();
 
@@ -3103,13 +2963,11 @@ namespace Stackplan_loadtest
 
             ApplyDieUpdates(die1, die2);
         }
-        private void UpdateStatusIfNeeded(int presNum, string txtPposValue)
-        {
+        private void UpdateStatusIfNeeded(int presNum, string txtPposValue) {
             if (int.TryParse(txtPposValue, out int ppos))
             {
                 if (ppos != 1)
                 {
-                    // string connectionString = "your_connection_string_here";
                     string sql = "UPDATE epicsproduction2 SET status = 5 WHERE productionOrder < @ppos AND pressnum = @pressnum";
 
                     using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
@@ -3119,18 +2977,13 @@ namespace Stackplan_loadtest
                         _ = cmd.Parameters.AddWithValue("@pressnum", presNum);
                         conn.Open();
                         _ = cmd.ExecuteNonQuery();
-                        // Removed MessageBox
                     }
                 }
-                // Else: do nothing if value is 1
             }
-            // Else: do nothing if value can't be parsed
         }
-        private void UpdateStatusIfLbEmpty(int pressnum, string sonum, string die, string lbasket)
-        {
+        private void UpdateStatusIfLbEmpty(int pressnum, string sonum, string die, string lbasket) {
             if (string.IsNullOrEmpty(lbasket?.Trim()))
             {
-                //  string connectionString = "your_connection_string_here";
                 string sql = "UPDATE epicsproduction2 SET status = 5 WHERE sonum = @sonum AND die = @die AND pressnum = @pressnum";
 
                 using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
@@ -3142,12 +2995,10 @@ namespace Stackplan_loadtest
 
                     conn.Open();
                     _ = cmd.ExecuteNonQuery();
-                    // No MessageBox
                 }
             }
         }
-        private void UpdateStatusForProductionOrder(int presNum, string txtPposValue)
-        {
+        private void UpdateStatusForProductionOrder(int presNum, string txtPposValue) {
             if (int.TryParse(txtPposValue, out int ppos))
             {
                 if (ppos != 1)
@@ -3166,8 +3017,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void button29_Click(object sender, EventArgs e)
-        {
+        private void button29_Click(object sender, EventArgs e) {
             UpdateStatusIfNeeded(1, txtPpos1.Text);
             UpdateStatusIfNeeded(2, txtPpos2.Text);
             UpdateStatusForProductionOrder(1, txtCpos1.Text);
@@ -3175,8 +3025,7 @@ namespace Stackplan_loadtest
             UpdateStatusIfLbEmpty(1, txtPrevJ1.Text, txtdieP1.Text, txtLbasketP1.Text);
             UpdateStatusIfLbEmpty(2, txtPrevJ2.Text, txtdieP2.Text, txtLbasketP2.Text);
         }
-        private void UpdateProductionOrders(int pressnum, string productionOrder, string sonum, string die)
-        {
+        private void UpdateProductionOrders(int pressnum, string productionOrder, string sonum, string die) {
 
             string query = @"
         UPDATE epicsproduction2
@@ -3204,12 +3053,10 @@ namespace Stackplan_loadtest
             }
             catch
             {
-                // Swallow exceptions silently — optional logging can be added
             }
         }
 
-        private void button31_Click(object sender, EventArgs e)
-        {
+        private void button31_Click(object sender, EventArgs e) {
             int pressnum = 2; // or 1 — depending on your need
             string epos = txtEpos2.Text;
             string sonum = txtExtJ2.Text;
@@ -3223,12 +3070,10 @@ namespace Stackplan_loadtest
             UpdateProductionOrders(pressnum, epos, sonum, die);
         }
 
-        private void button32_Click(object sender, EventArgs e)
-        {
+        private void button32_Click(object sender, EventArgs e) {
             RunLoadStepButton32();
         }
-        private void UpdateLengthForSoNum(string linkedServerName, TextBox txtCurrJ)
-        {
+        private void UpdateLengthForSoNum(string linkedServerName, TextBox txtCurrJ) {
             string soNum = txtCurrJ.Text.Trim();
             if (string.IsNullOrEmpty(soNum))
             {
@@ -3266,12 +3111,10 @@ namespace Stackplan_loadtest
             }
             catch
             {
-                // silently ignore errors or optionally handle them differently
             }
         }
 
-        private void button33_Click(object sender, EventArgs e)
-        {
+        private void button33_Click(object sender, EventArgs e) {
             if (chkboxCStackplan2.Checked)
             {
                 UpdateLengthForSoNum("SAE01PRESS02", txtCurrJ2);
@@ -3282,8 +3125,7 @@ namespace Stackplan_loadtest
                 UpdateLengthForSoNum("SAE01PRESS01", txtCurrJ1);
             }
         }
-        private void ClearPressListBox(int pressNum)
-        {
+        private void ClearPressListBox(int pressNum) {
             if (pressNum == 1)
             {
                 Lbpress1.Items.Clear();
@@ -3297,8 +3139,7 @@ namespace Stackplan_loadtest
     string pressServerName,
     TextBox txtBasketCurrent,
     TextBox txtLayerId,
-    ListBox targetListBox)
-        {
+    ListBox targetListBox) {
             string basketCurrent = txtBasketCurrent.Text.Trim();
             if (string.IsNullOrEmpty(basketCurrent))
             {
@@ -3341,7 +3182,6 @@ namespace Stackplan_loadtest
                 }
                 catch (Exception)
                 {
-                    // handle exception if needed
                     return;
                 }
             }
@@ -3361,18 +3201,15 @@ namespace Stackplan_loadtest
         }
 
 
-        private void button34_Click(object sender, EventArgs e)
-        {
+        private void button34_Click(object sender, EventArgs e) {
             ClearPressListBox(1);  // Clears Lbpress1
             ClearPressListBox(2);  // Clears Lbpress2
-                                   // For press 1
 
 
             UpdatePressListBoxWithSumPCSByLayer("SAE01PRESS01", txtLbasketC1, txtLayerIDC1, Lbpress1);
             UpdatePressListBoxWithSumPCSByLayer("SAE01PRESS02", txtLbasketC2, txtLayerIDC2, Lbpress2);
         }
-        public static void SyncPressData(IAppDbSettings settings, int pressNum, string currj, int currdie, int csawjob)
-        {
+        public static void SyncPressData(IAppDbSettings settings, int pressNum, string currj, int currdie, int csawjob) {
             string sourceServer = pressNum == 1 ? "SAE01PRESS01" : "SAE01PRESS02";
 
             string sourceConnStr = settings.Edw.RawConnectionString;
@@ -3469,11 +3306,9 @@ END";
         }
 
 
-        private void button35_Click(object sender, EventArgs e)
-        {
+        private void button35_Click(object sender, EventArgs e) {
             try
             {
-                // ----- Press 1 -----
                 if (!string.IsNullOrWhiteSpace(txtLayerIDC1.Text))
                 {
                     string sonum1 = txtCurrJ1.Text.Trim();
@@ -3483,7 +3318,6 @@ END";
                     SyncPressData(settings, 1, sonum1, dienumber1, csawjob1);
                 }
 
-                // ----- Press 2 -----
                 if (!string.IsNullOrWhiteSpace(txtLayerIDC2.Text))
                 {
                     string sonum2 = txtCurrJ2.Text.Trim();
@@ -3495,15 +3329,10 @@ END";
             }
             catch
             {
-                // Suppress all errors silently
             }
         }
 
-        private void button36_Click(object sender, EventArgs e)
-
-
-        {
-            //string connectionString = "Data Source=YOUR_SERVER;Initial Catalog=YOUR_DATABASE;Integrated Security=True";
+        private void button36_Click(object sender, EventArgs e) {
 
             string sql = @"
     UPDATE ep
@@ -3526,18 +3355,15 @@ END";
                     using (SqlCommand command = new SqlCommand(sql, connection))
                     {
                         int rowsAffected = command.ExecuteNonQuery();
-                        //    MessageBox.Show($"Update successful. {rowsAffected} rows affected.");
                     }
                 }
             }
             catch
             {
-                //   MessageBox.Show("Error: " + ex.Message);
             }
         }
 
-        private void button37_Click(object sender, EventArgs e)
-        {
+        private void button37_Click(object sender, EventArgs e) {
             string sql = @"
         UPDATE ep
         SET ep.totalQuantity = ls.sum_total_pcs
@@ -3564,17 +3390,14 @@ END";
                 {
                     conn.Open();
                     _ = cmd.ExecuteNonQuery();
-                    // No feedback
                 }
             }
             catch
             {
-                // Optionally log the error or ignore silently
             }
         }
 
-        private void button38_Click(object sender, EventArgs e)
-        {
+        private void button38_Click(object sender, EventArgs e) {
             {
                 using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
                 {
@@ -3586,21 +3409,17 @@ END";
                         {
                             conn.Open();
                             _ = cmd.ExecuteNonQuery();
-                            //     MessageBox.Show("Stored procedure executed successfully!");
                         }
                         catch (Exception)
                         {
-                            //    MessageBox.Show("Error executing stored procedure: " + ex.Message);
                         }
                     }
                 }
             }
         }
 
-        private void button39_Click(object sender, EventArgs e)
-        {
+        private void button39_Click(object sender, EventArgs e) {
 
-            // Define the SQL update command
             string sql = @"
 WITH CTE AS (
     SELECT
@@ -3628,17 +3447,13 @@ INNER JOIN ToUpdate tu ON ep.tid = tu.tid;
                     conn.Open();
                     int rowsAffected = cmd.ExecuteNonQuery(); // Executes the UPDATE
 
-                    //   MessageBox.Show($"{rowsAffected} row(s) updated successfully.");
                 }
             }
             catch (Exception)
             {
-                //   MessageBox.Show("Error: " + ex.Message);
             }
         }
-        public void SyncPressWorkorders(string pressServer)
-        {
-            // string connectionString = "Server=YOUR_SQL_SERVER;Database=StackPlan;Integrated Security=True;";
+        public void SyncPressWorkorders(string pressServer) {
 
             string sql = $@"
 INSERT INTO [StackPlan].[dbo].[epicsProduction2] (
@@ -3687,12 +3502,10 @@ ORDER BY wo.READY_DT;
             {
                 con.Open();
                 int rows = cmd.ExecuteNonQuery();
-                //   MessageBox.Show($"{rows} new rows inserted from {pressServer}.");
             }
         }
 
-        private void button40_Click(object sender, EventArgs e)
-        {
+        private void button40_Click(object sender, EventArgs e) {
             SyncPressWorkorders("SAE01PRESS01");
             SyncPressWorkorders("SAE01PRESS02");
         }

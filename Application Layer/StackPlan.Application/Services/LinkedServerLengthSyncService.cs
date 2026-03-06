@@ -1,7 +1,7 @@
 ﻿using StackPlan.Application.Abstraction;
 using StackPlan.Domain.Constants;
-using StackPlan.Infrasctructure.Data;
 using StackPlan.Infrasctructure.Logging;
+using StackPlan.Infrasctructure.Utilities;
 using System;
 using System.Data;
 using System.Data.SqlClient;
@@ -17,21 +17,18 @@ namespace StackPlan.Application.Services
         public LinkedServerLengthSyncService(
             string stackPlanConnectionString,
             ISqlExecutionStrategy sqlExecutionStrategy,
-            ILogger logger)
-        {
+            ILogger logger) {
             _stackPlanConnectionString = stackPlanConnectionString ?? throw new ArgumentNullException(nameof(stackPlanConnectionString));
             _sqlExecutionStrategy = sqlExecutionStrategy ?? throw new ArgumentNullException(nameof(sqlExecutionStrategy));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        public void UpdateLengthsFromAllLinkedServers()
-        {
+        public void UpdateLengthsFromAllLinkedServers() {
             UpdateLengthFromLinkedServer("SAE01PRESS02");
             UpdateLengthFromLinkedServer("SAE01PRESS01");
         }
 
-        public void UpdateLengthFromLinkedServer(string linkedServerName)
-        {
+        public void UpdateLengthFromLinkedServer(string linkedServerName) {
             if (string.IsNullOrWhiteSpace(linkedServerName))
             {
                 throw new ArgumentException("Linked server name is required.", nameof(linkedServerName));
@@ -39,10 +36,9 @@ namespace StackPlan.Application.Services
 
             _sqlExecutionStrategy.ExecuteInTransaction(
                 _stackPlanConnectionString,
-                IsolationLevel.ReadCommitted,
                 (connection, transaction) =>
                 {
-                    EnsureLinkedServerExists(connection, transaction, linkedServerName);
+                    LinkedServerValidator.EnsureLinkedServerExists(connection, transaction, linkedServerName);
                     EnsureLinkedServerCommunication(connection, transaction, linkedServerName);
 
                     string sql = string.Format(
@@ -54,31 +50,12 @@ namespace StackPlan.Application.Services
                         transaction,
                         sql,
                         300);
-                });
+                }, IsolationLevel.ReadCommitted);
 
             _logger.Info($"Length update completed from linked server '{linkedServerName}'.");
         }
 
-        private void EnsureLinkedServerExists(SqlConnection connection, SqlTransaction transaction, string linkedServerName)
-        {
-            int exists = _sqlExecutionStrategy.ExecuteScalar<int>(
-                connection,
-                transaction,
-                LinkedServerSqlScripts.CheckLinkedServerExists,
-                60,
-                parameters =>
-                {
-                    SqlParameterMapper.Add(parameters, "@linkedServerName", SqlDbType.VarChar, linkedServerName, 128);
-                });
-
-            if (exists <= 0)
-            {
-                throw new InvalidOperationException($"Linked server '{linkedServerName}' does not exist.");
-            }
-        }
-
-        private void EnsureLinkedServerCommunication(SqlConnection connection, SqlTransaction transaction, string linkedServerName)
-        {
+        private void EnsureLinkedServerCommunication(SqlConnection connection, SqlTransaction transaction, string linkedServerName) {
             string sql = string.Format(
                 LinkedServerSqlScripts.CheckLinkedServerCommunicationTemplate,
                 SanitizeLinkedServerName(linkedServerName));
@@ -90,8 +67,7 @@ namespace StackPlan.Application.Services
                 60);
         }
 
-        private static string SanitizeLinkedServerName(string linkedServerName)
-        {
+        private static string SanitizeLinkedServerName(string linkedServerName) {
             return linkedServerName.Replace("]", "]]");
         }
     }

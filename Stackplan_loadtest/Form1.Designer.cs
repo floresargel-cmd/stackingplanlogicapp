@@ -330,7 +330,7 @@
             this.btntemperupdate.TabIndex = 9;
             this.btntemperupdate.Text = "update quantity of currentJob";
             this.btntemperupdate.UseVisualStyleBackColor = true;
-            this.btntemperupdate.Click += new System.EventHandler(this.btntemperupdate_Click);
+
             // 
             // btnClearGrid
             // 

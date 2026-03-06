@@ -9,7 +9,9 @@ namespace StackPlan.Application.Services
     public sealed class ProductionQueryService : IProductionQueryService
     {
         private readonly string _stackPlanConnectionString;
+
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
+
         private readonly ILogger _logger;
 
         public ProductionQueryService(

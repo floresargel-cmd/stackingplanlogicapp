@@ -44,7 +44,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="ConnectionValidator\ConnectionValidator.cs" />
-    <Compile Include="Data\SqlCommandHelper.cs" />
     <Compile Include="Data\SqlExecutionStrategy.cs" />
     <Compile Include="Data\StoredProcedureExecutor.cs" />
     <Compile Include="Data\SyncConfigRepository.cs" />
