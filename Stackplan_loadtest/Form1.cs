@@ -28,6 +28,7 @@ namespace Stackplan_loadtest
         private IProductionOrderService _productionOrderService;
         private IProfileCodeSyncService _profileCodeSyncService;
         private ILinkedServerLengthSyncService _linkedServerLengthSyncService;
+        private IProductionQueryService _productionQueryService;
 
         public Form1()
         {
@@ -72,10 +73,15 @@ namespace Stackplan_loadtest
                     tableMaintenanceService,
                     postLoadProcessor);
 
+                _productionQueryService = new ProductionQueryService(
+                   settings.StackPlan.RawConnectionString,
+                   sqlExecutionStrategy,
+                   _logger);
+
                 _productionSyncService = new ProductionSyncService(
-               settings.StackPlan.RawConnectionString,
-               sqlExecutionStrategy,
-               _logger);
+                   settings.StackPlan.RawConnectionString,
+                   sqlExecutionStrategy,
+                   _logger);
 
                 _productionOrderService = new ProductionOrderService(
                     settings.StackPlan.RawConnectionString,
@@ -164,6 +170,36 @@ namespace Stackplan_loadtest
             }
         }
 
+        private void RunLoadStepButton1()
+        {
+            button1.Enabled = false;
+
+            try
+            {
+                _logger.Info("Loading data for epicsProduction_Test.");
+                Cursor.Current = Cursors.WaitCursor;
+
+                DataTable dataTable = _productionQueryService.GetEpicsProductionTest();
+                dataGridView1.DataSource = dataTable;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error loading data for epicsProduction_Test", ex);
+                _ = MessageBox.Show(
+                    "Error loading data: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Data load for epicsProduction_Test completed.");
+                _logger.Dispose();
+                Cursor.Current = Cursors.Default;
+                button1.Enabled = true;
+            }
+
+        }
         private void RunLoadStepButton2()
         {
             try
@@ -294,39 +330,15 @@ namespace Stackplan_loadtest
 
         private void btnExitApp_Click(object sender, EventArgs e)
         {
+            _logger.Info("Application exit initiated by user.");
+            _logger.Dispose();
             Application.Exit();
         }
 
-        private void dataGridView3_CellContentClick(object sender, DataGridViewCellEventArgs e)
-        {
-
-        }
 
         private void button1_Click(object sender, EventArgs e)
         {
-            button1.Enabled = false;
-
-            try
-            {
-                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-                {
-                    string query = "SELECT * FROM epicsProduction_Test"; // You can customize this query
-
-                    SqlDataAdapter adapter = new SqlDataAdapter(query, conn);
-                    DataTable dataTable = new DataTable();
-                    _ = adapter.Fill(dataTable);
-
-                    dataGridView1.DataSource = dataTable;
-                }
-            }
-            catch (Exception)
-            {
-                // MessageBox.Show("Error loading data: " + ex.Message);
-            }
-            finally
-            {
-                button1.Enabled = true;
-            }
+            RunLoadStepButton1();
         }
         private void StyleGrid(DataGridView grid)
         {

@@ -20,5 +20,10 @@
         public const string SetBasketsToNull = @"
 			UPDATE dbo.epicsProduction2
 			SET baskets = NULL;";
+
+        public const string SelectEpicsProductionTest = @"
+			SELECT *
+			FROM dbo.epicsProduction_Test;";
+
     }
 }

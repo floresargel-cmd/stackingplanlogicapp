@@ -48,6 +48,7 @@
     <Compile Include="Abstraction\ILinkedServerLengthSyncService.cs" />
     <Compile Include="Abstraction\IPostLoadProcessor.cs" />
     <Compile Include="Abstraction\IProductionOrderService.cs" />
+    <Compile Include="Abstraction\IProductionQueryService.cs" />
     <Compile Include="Abstraction\IProductionSyncService.cs" />
     <Compile Include="Abstraction\IProfileCodeSyncService.cs" />
     <Compile Include="Abstraction\ISqlExecutionStrategy.cs" />
@@ -60,6 +61,7 @@
     <Compile Include="Services\DeadlockRetryService.cs" />
     <Compile Include="Services\LinkedServerLengthSyncService.cs" />
     <Compile Include="Services\ProductionOrderService.cs" />
+    <Compile Include="Services\ProductionQueryService.cs" />
     <Compile Include="Services\ProductionSyncService.cs" />
     <Compile Include="Services\ProfileCodeSyncService.cs" />
   </ItemGroup>
