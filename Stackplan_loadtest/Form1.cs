@@ -353,40 +353,6 @@ namespace Stackplan_loadtest
         {
             RunLoadStepButton2();
         }
-        private void AddParameters(SqlCommand cmd, DataRow row, bool includeTid)
-        {
-            if (includeTid)
-            {
-                _ = cmd.Parameters.AddWithValue("@tid", row["tid"]);
-            }
-
-            _ = cmd.Parameters.AddWithValue("@pressNum", row["pressNum"]);
-            _ = cmd.Parameters.AddWithValue("@die", row["die"]);
-            _ = cmd.Parameters.AddWithValue("@productionOrder", row["productionOrder"]);
-            _ = cmd.Parameters.AddWithValue("@status", row["status"]);
-            _ = cmd.Parameters.AddWithValue("@totalQuantity", row["totalQuantity"]);
-            _ = cmd.Parameters.AddWithValue("@quantityInBaskets", row["quantityInBaskets"]);
-            _ = cmd.Parameters.AddWithValue("@temper", row["temper"]);
-            _ = cmd.Parameters.AddWithValue("@length", row["billetLength"]);
-            _ = cmd.Parameters.AddWithValue("@linearDencity", row["linearDencity"]);
-            _ = cmd.Parameters.AddWithValue("@profileSpacing", row["profileSpacing"]);
-            _ = cmd.Parameters.AddWithValue("@doubleLength", 0);
-            _ = cmd.Parameters.AddWithValue("@inComb", row["inComb"]);
-            _ = cmd.Parameters.AddWithValue("@onNextBasket", row["onNextBasket"]);
-            _ = cmd.Parameters.AddWithValue("@onNextLayer", 1);
-            _ = cmd.Parameters.AddWithValue("@scheduleDate", row["scheduleDate"]);
-            _ = cmd.Parameters.AddWithValue("@scheduleShift", row["scheduleShift"]);
-            _ = cmd.Parameters.AddWithValue("@soNum", row["soNum"]);
-            _ = cmd.Parameters.AddWithValue("@isVirtual", row["isVirtual"]);
-            _ = cmd.Parameters.AddWithValue("@billetsNo", row["billetsNo"]);
-            _ = cmd.Parameters.AddWithValue("@billetLength", row["billetLength"]);
-            _ = cmd.Parameters.AddWithValue("@billetButtLength", row["billetButtLength"]);
-            _ = cmd.Parameters.AddWithValue("@scrapFrontLength", row["scrapFrontLength"]);
-            _ = cmd.Parameters.AddWithValue("@scrapRearLength", row["scrapRearLength"]);
-            _ = cmd.Parameters.AddWithValue("@runOutLength", row["runOutLength"]);
-            _ = cmd.Parameters.AddWithValue("@dieMultiplicity", row["dieMultiplicity"]);
-            _ = cmd.Parameters.AddWithValue("@baskets", row["baskets"]);
-        }
 
         private void button3_Click(object sender, EventArgs e)
         {
@@ -1385,39 +1351,6 @@ namespace Stackplan_loadtest
                 }
             }
         }
-        private void ReorderProductionOrderByPress(int pressNum)
-        {
-            string sql = @"
-      WITH OrderedJobs AS (
-    SELECT 
-        tid,  -- assuming 'tid' is the primary key
-        ROW_NUMBER() OVER (ORDER BY productionOrder ASC) AS NewOrder
-    FROM [StackPlan].[dbo].[epicsProduction2]
-    WHERE pressNum = @pressNum
-)
-UPDATE epics
-SET productionOrder = OrderedJobs.NewOrder
-FROM [StackPlan].[dbo].[epicsProduction2] epics
-JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
-    ";
-
-            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(sql, conn))
-            {
-                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
-
-                try
-                {
-                    conn.Open();
-                    int rows = cmd.ExecuteNonQuery();
-                    //    MessageBox.Show($"Reordered {rows} jobs for press {pressNum}.");
-                }
-                catch (Exception)
-                {
-                    //   MessageBox.Show($"Error reordering press {pressNum}:\n{ex.Message}");
-                }
-            }
-        }
 
         private void button6_Click(object sender, EventArgs e)
         {
@@ -2353,26 +2286,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
         {
             MarkUserForUpdate("admin");
         }
-        private void SetBasketsToNull(string connectionString)
-        {
-            string query = "UPDATE epicsproduction2 SET baskets = NULL";
 
-            try
-            {
-                using (SqlConnection conn = new SqlConnection(connectionString))
-                {
-                    conn.Open();
-                    using (SqlCommand cmd = new SqlCommand(query, conn))
-                    {
-                        _ = cmd.ExecuteNonQuery(); // No user feedback
-                    }
-                }
-            }
-            catch
-            {
-                // Swallow exceptions silently — use cautiously in production
-            }
-        }
         private void button17_Click(object sender, EventArgs e)
         {
             RunLoadStepButton17();
@@ -3117,41 +3031,7 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             UpdateTotalQuantityIfLess(txtTqtyC2, txtCsawQTY2, txtCurrJ2, txtDie2, 2);
         }
 
-        private void UpdateProfileCodeFromDie()
-        {
 
-            string sql = @"
-            UPDATE pc
-            SET
-                pc.inComb = CASE 
-                              WHEN d.UserAlpha14 = 'H' THEN 1 
-                              ELSE 0 
-                            END,
-                pc.angle = ISNULL(d.UserNumeric7, 0),
-                pc.interProfileSpace = ISNULL(d.UserNumeric9, 0),
-                pc.multiplicity = ISNULL(d.UserNumeric10,1)
-
-            FROM [StackPlan].[dbo].[profileCode] pc
-            JOIN [epics].[foy].[die] d 
-                ON pc.die = TRY_CAST(d.DieNum AS INT);
-        ";
-
-            try
-            {
-                using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
-                {
-                    conn.Open();
-                    using (SqlCommand cmd = new SqlCommand(sql, conn))
-                    {
-                        _ = cmd.ExecuteNonQuery();
-                    }
-                }
-            }
-            catch (Exception)
-            {
-                // Silent catch — do nothing
-            }
-        }
         private void button27_Click(object sender, EventArgs e)
         {
             RunLoadStepButton27();
@@ -3322,34 +3202,6 @@ JOIN OrderedJobs ON epics.tid = OrderedJobs.tid;
             sonum = txtExtJ1.Text;
             die = txtdieE1.Text;
             UpdateProductionOrders(pressnum, epos, sonum, die);
-        }
-        private void UpdateLengthFromLinkedServer(string linkedServerName)
-        {
-            string sql = $@"
-    UPDATE ep
-    SET ep.length = vw.extrude_len,ep.doubleLength = 0
-    FROM stackplan.dbo.epicsproduction2 ep
-    CROSS APPLY (
-        SELECT 
-            LEFT(ep.soNum, CHARINDEX('-', ep.soNum) + CHARINDEX('-', STUFF(ep.soNum, 1, CHARINDEX('-', ep.soNum), '')) - 1) AS wo_item,
-            TRY_CAST(RIGHT(ep.soNum, CHARINDEX('-', REVERSE(ep.soNum)) - 1) AS INT) AS wo_lot
-    ) parsed
-    OUTER APPLY (
-        SELECT TOP 1 extrude_len
-        FROM [{linkedServerName}].[APEX].[dbo].[V_WORKORDER] vw
-        WHERE vw.wo_item = parsed.wo_item
-          AND vw.wo_lot = parsed.wo_lot
-    ) vw
-    WHERE vw.extrude_len IS NOT NULL;
-    ";
-
-            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(sql, conn))
-            {
-                conn.Open();
-                int rowsAffected = cmd.ExecuteNonQuery();
-                //  MessageBox.Show($"{rowsAffected} rows updated from {linkedServerName}.", "Update Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
         }
 
         private void button32_Click(object sender, EventArgs e)
