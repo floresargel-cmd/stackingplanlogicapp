@@ -362,7 +362,7 @@
             this.label1.Size = new System.Drawing.Size(159, 16);
             this.label1.TabIndex = 12;
             this.label1.Text = "Press 1 Current Saw Jobs";
-            this.label1.Click += new System.EventHandler(this.label1_Click);
+          
             // 
             // label2
             // 

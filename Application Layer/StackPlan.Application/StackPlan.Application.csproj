@@ -34,6 +34,7 @@
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Transactions" />
+    <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="Microsoft.CSharp" />
@@ -43,9 +44,11 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Abstraction\IClock.cs" />
+    <Compile Include="Abstraction\ICompletedJobSyncService.cs" />
     <Compile Include="Abstraction\IDataLoadOrchestrator.cs" />
     <Compile Include="Abstraction\IDeadlockRetry.cs" />
     <Compile Include="Abstraction\IGridDataLoaderService.cs" />
+    <Compile Include="Abstraction\IGridUtilityService.cs" />
     <Compile Include="Abstraction\ILinkedServerLengthSyncService.cs" />
     <Compile Include="Abstraction\IPostLoadProcessor.cs" />
     <Compile Include="Abstraction\IProductionOrderService.cs" />
@@ -58,10 +61,12 @@
     <Compile Include="Abstraction\ISyncConfigRepository.cs" />
     <Compile Include="Abstraction\ITableMaintenanceService.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Services\CompletedJobSyncService .cs" />
     <Compile Include="Services\DatabaseValidationService.cs" />
     <Compile Include="Services\DataLoadOrchestrator.cs" />
     <Compile Include="Services\DeadlockRetryService.cs" />
     <Compile Include="Services\GridDataLoaderService.cs" />
+    <Compile Include="Services\GridUtilityService .cs" />
     <Compile Include="Services\LinkedServerLengthSyncService.cs" />
     <Compile Include="Services\ProductionOrderService.cs" />
     <Compile Include="Services\ProductionQueryService.cs" />

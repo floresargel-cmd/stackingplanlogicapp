@@ -31,10 +31,11 @@ namespace Stackplan_loadtest
         private IProductionOrderService _productionOrderService;
         private IProfileCodeSyncService _profileCodeSyncService;
         private ILinkedServerLengthSyncService _linkedServerLengthSyncService;
-        private IProductionQueryService _productionQueryService;
-        private ISawJobQueryService _sawJobQueryService;
         private IGridDataLoaderService _gridDataLoaderService;
         private CancellationTokenSource _gridLoadCancellationTokenSource;
+        private IGridUtilityService _gridUtilityService;
+        private ICompletedJobSyncService _completedJobSyncService;
+
 
         public Form1() {
             InitializeComponent();
@@ -113,6 +114,13 @@ namespace Stackplan_loadtest
                 IStoredProcedureExecutor storedProcedureExecutor = new StoredProcedureExecutor();
                 ITableMaintenanceService tableMaintenanceService = new TableMaintenanceService();
                 ISqlExecutionStrategy sqlExecutionStrategy = new SqlExecutionStrategy(deadlockRetry, _logger);
+                _gridUtilityService = new GridUtilityService();
+
+                _completedJobSyncService = new CompletedJobSyncService(
+                   settings.Edw.RawConnectionString,
+                   settings.StackPlan.RawConnectionString,
+                   sqlExecutionStrategy,
+                   _logger);
 
                 IPostLoadProcessor postLoadProcessor = new PostLoadProcessor(
                     RunLoadStepButton2,
@@ -134,10 +142,6 @@ namespace Stackplan_loadtest
                     tableMaintenanceService,
                     postLoadProcessor);
 
-                _productionQueryService = new ProductionQueryService(
-                   settings.StackPlan.RawConnectionString,
-                   sqlExecutionStrategy,
-                   _logger);
 
                 _productionSyncService = new ProductionSyncService(
                    settings.StackPlan.RawConnectionString,
@@ -159,10 +163,7 @@ namespace Stackplan_loadtest
                     sqlExecutionStrategy,
                     _logger);
 
-                _sawJobQueryService = new SawJobQueryService(
-                    settings.Edw.RawConnectionString,
-                    sqlExecutionStrategy,
-                    _logger);
+
             }
             catch (Exception ex)
             {
@@ -520,148 +521,68 @@ namespace Stackplan_loadtest
 
 
         private void btnClearGrid_Click(object sender, EventArgs e) {
-            dataGridView1.Columns.Clear();
-            dataGridView2.Columns.Clear();
-            dataGridView3.Columns.Clear();
-            dataGridView4.Columns.Clear();
-            dataGridView5.Columns.Clear();
-            dataGridView6.Columns.Clear();
-            dataGridView7.Columns.Clear();
-            dataGridView8.Columns.Clear();
-            dataGridView9.Columns.Clear();
-            dataGridView10.Columns.Clear();
+            try
+            {
+                _logger.Info("Clearing all data grids as requested by user.");
+                Cursor.Current = Cursors.WaitCursor;
+
+                _gridUtilityService.ClearGrids(
+                    dataGridView1,
+                    dataGridView2,
+                    dataGridView3,
+                    dataGridView4,
+                    dataGridView5,
+                    dataGridView6,
+                    dataGridView7,
+                    dataGridView8,
+                    dataGridView9,
+                    dataGridView10);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while clearing grids", ex);
+                _ = MessageBox.Show(
+                    "Error clearing grids: " + ex.Message,
+                    "Grid Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Grid clearing process ended.");
+                _logger.Dispose();
+                Cursor.Current = Cursors.Default;
+            }
         }
 
         private void btncompleted_Click(object sender, EventArgs e) {
 
             try
             {
+                _logger.Info("Starting completed job sync as requested by user.");
                 Cursor.Current = Cursors.WaitCursor;
+                btncompleted.Enabled = false;
 
-                DataTable edwData = new DataTable();
-                using (SqlConnection edwConn = new SqlConnection(settings.Edw.RawConnectionString))
-                {
-                    edwConn.Open();
-
-                    string query = @"
-                SELECT 
-                    ewo.SONum, 
-                    ewo.SOItemNum, 
-                    ewo.Lot, 
-                    pj.Start_Time, 
-                    sj.Completed_Dt, 
-                    ewo.SchedDt, 
-                    ewo.DieNum, 
-                    ewo.CopyNum,
-                    CONCAT(
-                        CAST(ewo.SONum AS VARCHAR(100)) COLLATE Latin1_General_CI_AS,
-                        '-', 
-                        CAST(ewo.SOItemNum AS VARCHAR(100)) COLLATE Latin1_General_CI_AS,
-                        '-', 
-                        CAST(ewo.Lot AS VARCHAR(100)) COLLATE Latin1_General_CI_AS
-                    ) AS neSoNum,
-                    ewo.Press
-                FROM SAE01PRESS02.APEX.dbo.Press_Job pj
-                JOIN SAE01PRESS02.APEX.dbo.Saw_Job sj 
-                    ON pj.ID = sj.Press_Job_ID
-                JOIN EPICS.foy.WorkOrder ewo 
-                    ON ewo.SONum = sj.SONum 
-                    AND ewo.SOItemNum = sj.SOItemNum 
-                    AND ewo.Lot = sj.Lot
-                WHERE CAST(pj.Start_Time AS DATE) = CAST(GETDATE() AS DATE)
-                    AND sj.Completed_Dt IS NOT NULL
-
-                UNION
-
-                SELECT 
-                    ewo.SONum, 
-                    ewo.SOItemNum, 
-                    ewo.Lot, 
-                    pj.Start_Time, 
-                    sj.Completed_Dt, 
-                    ewo.SchedDt, 
-                    ewo.DieNum, 
-                    ewo.CopyNum,
-                    CONCAT(
-                        CAST(ewo.SONum AS VARCHAR(100)) COLLATE Latin1_General_CI_AS,
-                        '-', 
-                        CAST(ewo.SOItemNum AS VARCHAR(100)) COLLATE Latin1_General_CI_AS,
-                        '-', 
-                        CAST(ewo.Lot AS VARCHAR(100)) COLLATE Latin1_General_CI_AS
-                    ) AS neSoNum,
-                    ewo.Press
-                FROM SAE01PRESS01.APEX.dbo.Press_Job pj
-                JOIN SAE01PRESS01.APEX.dbo.Saw_Job sj 
-                    ON pj.ID = sj.Press_Job_ID
-                JOIN EPICS.foy.WorkOrder ewo 
-                    ON ewo.SONum = sj.SONum 
-                    AND ewo.SOItemNum = sj.SOItemNum 
-                    AND ewo.Lot = sj.Lot
-                WHERE CAST(pj.Start_Time AS DATE) = CAST(GETDATE() AS DATE)
-                    AND sj.Completed_Dt IS NOT NULL
-
-                ORDER BY Completed_Dt DESC;
-            ";
-
-                    using (SqlCommand cmd = new SqlCommand(query, edwConn))
-                    using (SqlDataAdapter adapter = new SqlDataAdapter(cmd))
-                    {
-                        _ = adapter.Fill(edwData);
-                    }
-                }
-
-                using (SqlConnection stackPlanConn = new SqlConnection(settings.StackPlan.RawConnectionString))
-                {
-                    stackPlanConn.Open();
-
-                    foreach (DataRow row in edwData.Rows)
-                    {
-                        string checkQuery = @"
-                    SELECT COUNT(*) 
-                    FROM epicsproduction2 
-                    WHERE die = @DieNum AND pressnum = @Press AND sonum = @NeSoNum";
-
-                        using (SqlCommand checkCmd = new SqlCommand(checkQuery, stackPlanConn))
-                        {
-                            _ = checkCmd.Parameters.AddWithValue("@DieNum", row["DieNum"]);
-                            _ = checkCmd.Parameters.AddWithValue("@Press", row["Press"]);
-                            _ = checkCmd.Parameters.AddWithValue("@NeSoNum", row["neSoNum"]);
-
-                            int count = (int)checkCmd.ExecuteScalar();
-
-                            if (count > 0)
-                            {
-                                string updateQuery = @"
-                            UPDATE epicsproduction2
-                            SET status = 5
-                            WHERE die = @DieNum AND pressnum = @Press AND sonum = @NeSoNum";
-
-                                using (SqlCommand updateCmd = new SqlCommand(updateQuery, stackPlanConn))
-                                {
-                                    _ = updateCmd.Parameters.AddWithValue("@DieNum", row["DieNum"]);
-                                    _ = updateCmd.Parameters.AddWithValue("@Press", row["Press"]);
-                                    _ = updateCmd.Parameters.AddWithValue("@NeSoNum", row["neSoNum"]);
-
-                                    _ = updateCmd.ExecuteNonQuery();
-                                }
-                            }
-                        }
-                    }
-                }
-
+                _completedJobSyncService.SyncCompletedJobs();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                _logger.Error("Error during completed job sync", ex);
+                _ = MessageBox.Show(
+                    "Completed job sync failed: " + ex.Message,
+                    "Sync Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
             finally
             {
+                _logger.Info("Completed job sync process ended.");
+                _logger.Dispose();
+                btncompleted.Enabled = true;
                 Cursor.Current = Cursors.Default;
             }
         }
 
-        private void label1_Click(object sender, EventArgs e) {
-
-        }
 
         private void btnLoadSAW1_Click(object sender, EventArgs e) {
             LoadSAWData("SELECT * FROM [SAE01PRESS01].[APEX].[dbo].[V_saw_JOB]", dataGridView2);

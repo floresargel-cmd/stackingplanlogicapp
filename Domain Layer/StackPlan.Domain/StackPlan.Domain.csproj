@@ -41,6 +41,7 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Constants\CompletedJobSqlScripts.cs" />
     <Compile Include="Constants\LinkedServerSqlScripts.cs" />
     <Compile Include="Constants\ProductionSqlScripts.cs" />
     <Compile Include="Constants\ProfileSqlScripts.cs" />
