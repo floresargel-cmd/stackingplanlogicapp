@@ -506,9 +506,9 @@ namespace Stackplan_loadtest
             _logger.Info("Completed loading SAW Job data from Press01 linked server into grid.");
         }
 
-        private async Task LoadGridView8() {
+        private async Task LoadGridView8(CancellationToken cancellationToken = default) {
             _logger.Info("Loading SAW Job data from Press02 linked server into grid.");
-            CancellationToken cancellationToken = BeginGridLoad();
+
 
             await LoadGridFromLinkedServerAsync(
                 dataGridView8,
@@ -519,6 +519,7 @@ namespace Stackplan_loadtest
                 120,
                 "Load Error",
                 cancellationToken);
+            _gridStyleService.ApplyDefaultStyle(dataGridView8);
             _logger.Info("Completed loading SAW Job data from Press02 linked server into grid.");
         }
 
@@ -633,31 +634,50 @@ namespace Stackplan_loadtest
         }
 
 
-        private void LoadSAWData(string query, DataGridView targetGridView) {
+
+
+        private async void btnLoadSAW2_Click(object sender, EventArgs e) {
+            CancellationToken cancellationToken = BeginGridLoad();
+
             try
             {
-                using (SqlConnection connection = new SqlConnection(settings.Edw.RawConnectionString))
-                using (SqlDataAdapter adapter = new SqlDataAdapter(query, connection))
-                {
-                    DataTable table = new DataTable();
-                    _ = adapter.Fill(table);
-                    targetGridView.DataSource = table;
-                }
+                btnLoadSAW2.Enabled = false;
+                Cursor.Current = Cursors.WaitCursor;
+
+                await LoadGridFromLinkedServerAsync(
+                    dataGridView3,
+                    settings.Edw.RawConnectionString,
+                    "SAE01PRESS02",
+                    SawJobSqlScripts.SelectSawJobFromPress02,
+                    null,
+                    120,
+                    "Load Error",
+                    cancellationToken);
+
+                _gridStyleService.ApplyDefaultStyle(dataGridView3);
+
+                await LoadGridView8(cancellationToken);
             }
-            catch (Exception)
+            catch (OperationCanceledException)
             {
+                // ignore cancellation silently
+            }
+            catch (Exception ex)
+            {
+                _ = MessageBox.Show(
+                    "Error loading SAW2 data: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                Cursor.Current = Cursors.Default;
+                btnLoadSAW2.Enabled = true;
             }
         }
 
-        private void btnLoadSAW2_Click(object sender, EventArgs e) {
-            LoadSAWData("SELECT * FROM [SAE01PRESS02].[APEX].[dbo].[V_saw_JOB]", dataGridView3);
-            _ = LoadGridView8();
-            StyleGrid(dataGridView8);
-        }
 
-        private void dataGridView2_CellContentClick(object sender, DataGridViewCellEventArgs e) {
-
-        }
 
         private void dataGridView2_CellClick(object sender, DataGridViewCellEventArgs e) {
             if (e.RowIndex >= 0)
