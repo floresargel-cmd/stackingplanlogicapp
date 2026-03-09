@@ -254,7 +254,7 @@ namespace Stackplan_loadtest
                 _productionOrderAdjustmentService = new ProductionOrderAdjustmentService(
                     settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy,
-                    logger);
+                    _logger);
 
                 _basketLookupService = new BasketLookupService(
                     settings.StackPlan.RawConnectionString,
@@ -586,7 +586,7 @@ namespace Stackplan_loadtest
 
                 RunLoadStepButton1();
                 _logger.Info("Button 1 load step process completed successfully.");
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Load step 1 completed successfully.",
                     "Load Complete",
                     MessageBoxButtons.OK,
@@ -595,7 +595,7 @@ namespace Stackplan_loadtest
             catch (Exception ex)
             {
                 _logger.Error("Error during load step 1", ex);
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Load step 1 failed: " + ex.Message,
                     "Load Error",
                     MessageBoxButtons.OK,
@@ -615,7 +615,7 @@ namespace Stackplan_loadtest
                 _logger.Info("Button 2 clicked - starting load step 2.");
                 RunLoadStepButton2();
                 _logger.Info("Button 2 load step process completed successfully.");
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Load step 2 completed successfully.",
                     "Load Complete",
                     MessageBoxButtons.OK,
@@ -624,7 +624,7 @@ namespace Stackplan_loadtest
             catch (Exception ex)
             {
                 _logger.Error("Error during load step 2", ex);
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Load step 2 failed: " + ex.Message,
                     "Load Error",
                     MessageBoxButtons.OK,
@@ -644,7 +644,7 @@ namespace Stackplan_loadtest
                 _logger.Info("Button 3 clicked - starting load step 3.");
                 RunLoadStepButton3();
                 _logger.Info("Button 3 load step process completed successfully.");
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Load step 3 completed successfully.",
                     "Load Complete",
                     MessageBoxButtons.OK,
@@ -653,7 +653,7 @@ namespace Stackplan_loadtest
             catch (Exception ex)
             {
                 _logger.Error("Error during load step 3", ex);
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Load step 3 failed: " + ex.Message,
                     "Load Error",
                     MessageBoxButtons.OK,
@@ -685,7 +685,7 @@ namespace Stackplan_loadtest
                     dataGridView9,
                     dataGridView10);
                 _logger.Info("All data grids cleared successfully.");
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "All grids cleared.",
                     "Clear Complete",
                     MessageBoxButtons.OK,
@@ -717,7 +717,7 @@ namespace Stackplan_loadtest
 
                 _completedJobSyncService.SyncCompletedJobs();
                 _logger.Info("Completed job sync completed successfully.");
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Completed job sync completed successfully.",
                     "Sync Complete",
                     MessageBoxButtons.OK,
@@ -756,7 +756,7 @@ namespace Stackplan_loadtest
                     btnLoadSAW1,
                     cancellationToken);
                 _logger.Info("Finished loading SAW Job and Stack Plan data from Press01 linked server into grids.");
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Finished loading SAW Job and Stack Plan data from Press01 linked server.",
                     "Load Complete",
                     MessageBoxButtons.OK,
@@ -1261,7 +1261,7 @@ namespace Stackplan_loadtest
                 _logger.Info("Clearing start panel fields as requested by user.");
                 ClearStartPanelFields();
                 _logger.Info("Start panel fields cleared successfully.");
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Start panel fields cleared.",
                     "Clear Complete",
                     MessageBoxButtons.OK,
@@ -1270,7 +1270,7 @@ namespace Stackplan_loadtest
             catch (Exception ex)
             {
                 _logger.Error("Error while clearing start panel fields", ex);
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Error clearing fields: " + ex.Message,
                     "Clear Error",
                     MessageBoxButtons.OK,
@@ -1362,7 +1362,7 @@ namespace Stackplan_loadtest
                 UpdateProductionOrder(txtdieP1, txtPrevJ1, 1, txtPpos1, chkboxPStackplan1);
                 UpdateProductionOrder(txtdieP2, txtPrevJ2, 2, txtPpos2, chkboxPStackplan2);
                 _logger.Info("Finished updating production orders based on current and previous job information from start panel fields.");
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Production orders updated based on current and previous job information.",
                     "Update Complete",
                     MessageBoxButtons.OK,
@@ -1394,7 +1394,7 @@ namespace Stackplan_loadtest
                 UpdateQuantities(txtdieP1, txtPrevJ1, 1, txtIBP1, txtTqtyP1);
                 UpdateQuantities(txtdieP2, txtPrevJ2, 2, txtIBP2, txtTqtyP2);
                 _logger.Info("Finished updating quantities based on current and previous job information from start panel fields.");
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Quantities updated based on current and previous job information.",
                     "Update Complete",
                     MessageBoxButtons.OK,
@@ -1459,7 +1459,7 @@ namespace Stackplan_loadtest
                 AdjustProductionOrder(txtPpos1, txtCpos1, txtPrevJ1, txtdieP1, txtCurrJ1, txtDie1, 1);
                 AdjustProductionOrder(txtPpos2, txtCpos2, txtPrevJ2, txtdieP2, txtCurrJ2, txtDie2, 2);
                 _logger.Info("Finished attempt to adjust production orders based on current and previous job positions.");
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Production orders adjusted based on current and previous job positions.",
                     "Adjustment Complete",
                     MessageBoxButtons.OK,
@@ -1567,7 +1567,7 @@ namespace Stackplan_loadtest
             catch (Exception)
             {
                 _logger.Error("Error while adjusting previous job production orders based on current and previous job positions");
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Error adjusting previous job production orders.",
                     "Adjustment Error",
                     MessageBoxButtons.OK,
@@ -1603,7 +1603,7 @@ namespace Stackplan_loadtest
                 AdjustPreviousJobIfNeededNeg(txtCpos1, txtPpos1, txtPrevJ1, txtdieP1, 1);
                 AdjustPreviousJobIfNeededNeg(txtCpos2, txtPpos2, txtPrevJ2, txtdieP2, 2);
                 _logger.Info("Finished attempt to adjust previous job production orders (negative adjustment) if needed based on current and previous job positions.");
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Previous job production orders adjusted (negative adjustment) based on current and previous job positions.",
                     "Adjustment Complete",
                     MessageBoxButtons.OK,
@@ -1612,7 +1612,7 @@ namespace Stackplan_loadtest
             catch (Exception)
             {
                 _logger.Error("Error while adjusting previous job production orders based on current and previous job positions (negative adjustment)");
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Error adjusting previous job production orders.",
                     "Adjustment Error",
                     MessageBoxButtons.OK,
@@ -1622,6 +1622,7 @@ namespace Stackplan_loadtest
             {
                 _logger.Dispose();
             }
+        }
         private void UpdateTotalQuantityIfSingleGeneric(
     TextBox txtTqty,
     TextBox txtSawQty,
@@ -1677,7 +1678,7 @@ namespace Stackplan_loadtest
                 UpdateTotalQuantityIfSingleGeneric(txtTqtyP1, txtPsawQTY1, txtPrevJ1, txtdieP1, 1);
                 UpdateTotalQuantityIfSingleGeneric(txtTqtyP2, txtPsawQTY2, txtPrevJ2, txtdieP2, 2);
                 _logger.Info("Finished updating total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields.");
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Total quantities updated to match SAW quantities for any job where total quantity was 1.",
                     "Update Complete",
                     MessageBoxButtons.OK,
@@ -1686,7 +1687,7 @@ namespace Stackplan_loadtest
             catch (Exception ex)
             {
                 _logger.Error("Error while updating total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields", ex);
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Error updating total quantities: " + ex.Message,
                     "Update Error",
                     MessageBoxButtons.OK,
@@ -1972,7 +1973,7 @@ namespace Stackplan_loadtest
 
                 LoadBasketLookupToTextBox(_basketLookupService.GetLastLayerId, "SAE01PRESS01", txtLayerIDC1);
                 LoadBasketLookupToTextBox(_basketLookupService.GetLastLayerId, "SAE01PRESS02", txtLayerIDC2);
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Last basket and layer information loaded successfully.",
                     "Load Complete",
                     MessageBoxButtons.OK,
@@ -1981,7 +1982,7 @@ namespace Stackplan_loadtest
             catch (Exception ex)
             {
                 _logger.Error("Error loading basket and layer information for both presses", ex);
-                MessageBox.Show(
+                _ = MessageBox.Show(
                     "Error loading basket and layer information: " + ex.Message,
                     "Load Error",
                     MessageBoxButtons.OK,
