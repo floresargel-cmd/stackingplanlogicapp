@@ -36,7 +36,7 @@ namespace Stackplan_loadtest
         private IGridUtilityService _gridUtilityService;
         private ICompletedJobSyncService _completedJobSyncService;
         private IGridStyleService _gridStyleService;
-
+        private IEpicsProductionUpsertService _epicsProductionUpsertService;
 
 
         public Form1() {
@@ -119,6 +119,11 @@ namespace Stackplan_loadtest
                 _gridUtilityService = new GridUtilityService();
                 _gridStyleService = new GridStyleService();
 
+                _epicsProductionUpsertService = new EpicsProductionUpsertService(
+                    settings.StackPlan.RawConnectionString,
+                    sqlExecutionStrategy,
+                    _logger);
+
                 _completedJobSyncService = new CompletedJobSyncService(
                    settings.Edw.RawConnectionString,
                    settings.StackPlan.RawConnectionString,
@@ -198,63 +203,6 @@ namespace Stackplan_loadtest
             _gridLoadCancellationTokenSource = new CancellationTokenSource();
             return _gridLoadCancellationTokenSource.Token;
         }
-
-        private async Task LoadGridFromLinkedServerAsync(
-            DataGridView targetGridView,
-            string connectionString,
-            string linkedServerName,
-            string sql,
-            Button triggerButton = null,
-            int commandTimeoutSeconds = 120,
-            string errorTitle = "Load Error",
-            CancellationToken cancellationToken = default) {
-            if (targetGridView == null)
-            {
-                throw new ArgumentNullException(nameof(targetGridView));
-            }
-
-            try
-            {
-                if (triggerButton != null)
-                {
-                    triggerButton.Enabled = false;
-                }
-
-                Cursor.Current = Cursors.WaitCursor;
-
-                DataTable table = await _gridDataLoaderService.LoadFromLinkedServerAsync(
-                    connectionString,
-                    linkedServerName,
-                    sql,
-                    commandTimeoutSeconds,
-                    cancellationToken);
-
-                targetGridView.DataSource = table;
-            }
-            catch (OperationCanceledException)
-            {
-                // optional: ignore cancellation silently
-            }
-            catch (Exception ex)
-            {
-                _ = MessageBox.Show(
-                    "Error loading data: " + ex.Message,
-                    errorTitle,
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-            }
-            finally
-            {
-                Cursor.Current = Cursors.Default;
-
-                if (triggerButton != null)
-                {
-                    triggerButton.Enabled = true;
-                }
-            }
-        }
-
-
 
         private void Form1_Load(object sender, EventArgs e) {
             StartPosition = FormStartPosition.CenterScreen;
@@ -465,21 +413,7 @@ namespace Stackplan_loadtest
         private void button1_Click(object sender, EventArgs e) {
             RunLoadStepButton1();
         }
-        private void StyleGrid(DataGridView grid) {
-            grid.EnableHeadersVisualStyles = false;
 
-            grid.ColumnHeadersDefaultCellStyle.BackColor = Color.SteelBlue;
-            grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-            grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9, FontStyle.Bold);
-
-            grid.RowsDefaultCellStyle.BackColor = Color.White;
-            grid.AlternatingRowsDefaultCellStyle.BackColor = Color.LightGray;
-
-            grid.DefaultCellStyle.SelectionBackColor = Color.DarkBlue;
-            grid.DefaultCellStyle.SelectionForeColor = Color.White;
-
-            grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells;
-        }
 
         private void button2_Click(object sender, EventArgs e) {
             RunLoadStepButton2();
@@ -488,39 +422,6 @@ namespace Stackplan_loadtest
         private void button3_Click(object sender, EventArgs e) {
 
             RunLoadStepButton3();
-        }
-
-        private async Task LoadGridView7(CancellationToken cancellationToken = default) {
-            _logger.Info("Loading SAW Job data from Press01 linked server into grid.");
-
-            await LoadGridFromLinkedServerAsync(
-                dataGridView7,
-                settings.Edw.RawConnectionString,
-                "SAE01PRESS01",
-                SawJobSqlScripts.SelectSawJobsFromPress01,
-                null,
-                120,
-                "Load Error",
-                cancellationToken);
-            _gridStyleService.ApplyDefaultStyle(dataGridView7);
-            _logger.Info("Completed loading SAW Job data from Press01 linked server into grid.");
-        }
-
-        private async Task LoadGridView8(CancellationToken cancellationToken = default) {
-            _logger.Info("Loading SAW Job data from Press02 linked server into grid.");
-
-
-            await LoadGridFromLinkedServerAsync(
-                dataGridView8,
-                settings.Edw.RawConnectionString,
-                "SAE01PRESS02",
-                SawJobSqlScripts.SelectSawJobsFromPress02,
-                null,
-                120,
-                "Load Error",
-                cancellationToken);
-            _gridStyleService.ApplyDefaultStyle(dataGridView8);
-            _logger.Info("Completed loading SAW Job data from Press02 linked server into grid.");
         }
 
 
@@ -590,26 +491,101 @@ namespace Stackplan_loadtest
 
         private async void btnLoadSAW1_Click(object sender, EventArgs e) {
             CancellationToken cancellationToken = BeginGridLoad();
+            try
+            {
+                _logger.Info("Loading SAW Job and Stack Plan data from Press01 linked server into grids.");
+                await LoadSawAndStackPlanGridAsync(
+                    "SAE01PRESS01",
+                    SawJobSqlScripts.SelectSawJobFromPress01,
+                    dataGridView2,
+                    SawJobSqlScripts.SelectSawJobsForStackPlanFromPress01,
+                    dataGridView7,
+                    btnLoadSAW1,
+                    cancellationToken);
+            }
+            catch
+            {
+                _logger.Error("Error while loading SAW Job and Stack Plan data from Press01 linked server.");
+                _ = MessageBox.Show(
+                    "Error loading SAW Job and Stack Plan data from Press01 linked server.",
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished loading SAW Job and Stack Plan data from Press01 linked server.");
+                _logger.Dispose();
+                _ = MessageBox.Show(
+                    "Finished loading SAW Job and Stack Plan data from Press01 linked server.",
+                    "Load Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+        }
+
+
+        private async Task LoadSawAndStackPlanGridAsync(
+            string linkedServerName,
+            string sawJobSql,
+            DataGridView sawJobGrid,
+            string stackPlanSql,
+            DataGridView stackPlanGrid,
+            Button triggerButton,
+            CancellationToken cancellationToken = default) {
+            if (string.IsNullOrWhiteSpace(linkedServerName))
+            {
+                throw new ArgumentException("Linked server name is required.", nameof(linkedServerName));
+            }
+
+            if (string.IsNullOrWhiteSpace(sawJobSql))
+            {
+                throw new ArgumentException("SAW job SQL is required.", nameof(sawJobSql));
+            }
+
+            if (string.IsNullOrWhiteSpace(stackPlanSql))
+            {
+                throw new ArgumentException("StackPlan SQL is required.", nameof(stackPlanSql));
+            }
+
+            if (sawJobGrid == null)
+            {
+                throw new ArgumentNullException(nameof(sawJobGrid));
+            }
+
+            if (stackPlanGrid == null)
+            {
+                throw new ArgumentNullException(nameof(stackPlanGrid));
+            }
 
             try
             {
-                _logger.Info("Loading SAW1 data from Press01 linked server into grid as requested by user.");
-                btnLoadSAW1.Enabled = false;
+                if (triggerButton != null)
+                {
+                    triggerButton.Enabled = false;
+                }
+
                 Cursor.Current = Cursors.WaitCursor;
 
-                await LoadGridFromLinkedServerAsync(
-                    dataGridView2,
+                DataTable sawJobTable = await _gridDataLoaderService.LoadFromLinkedServerAsync(
                     settings.Edw.RawConnectionString,
-                    "SAE01PRESS01",
-                    SawJobSqlScripts.SelectSawJobFromPress01,
-                    null,
+                    linkedServerName,
+                    sawJobSql,
                     120,
-                    "Load Error",
                     cancellationToken);
 
-                _gridStyleService.ApplyDefaultStyle(dataGridView2);
+                sawJobGrid.DataSource = sawJobTable;
+                _gridStyleService.ApplyDefaultStyle(sawJobGrid);
 
-                await LoadGridView7(cancellationToken);
+                DataTable stackPlanTable = await _gridDataLoaderService.LoadFromLinkedServerAsync(
+                    settings.Edw.RawConnectionString,
+                    linkedServerName,
+                    stackPlanSql,
+                    120,
+                    cancellationToken);
+
+                stackPlanGrid.DataSource = stackPlanTable;
+                _gridStyleService.ApplyDefaultStyle(stackPlanGrid);
             }
             catch (OperationCanceledException)
             {
@@ -617,23 +593,22 @@ namespace Stackplan_loadtest
             }
             catch (Exception ex)
             {
-                _logger.Error("Error loading SAW1 data", ex);
                 _ = MessageBox.Show(
-                    "Error loading SAW1 data: " + ex.Message,
+                    "Error loading SAW data: " + ex.Message,
                     "Load Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
             finally
             {
-                _logger.Info("SAW1 data load process ended.");
-                _logger.Dispose();
                 Cursor.Current = Cursors.Default;
-                btnLoadSAW1.Enabled = true;
+
+                if (triggerButton != null)
+                {
+                    triggerButton.Enabled = true;
+                }
             }
         }
-
-
 
 
         private async void btnLoadSAW2_Click(object sender, EventArgs e) {
@@ -641,236 +616,314 @@ namespace Stackplan_loadtest
 
             try
             {
-                btnLoadSAW2.Enabled = false;
-                Cursor.Current = Cursors.WaitCursor;
-
-                await LoadGridFromLinkedServerAsync(
-                    dataGridView3,
-                    settings.Edw.RawConnectionString,
+                _logger.Info("Loading SAW Job and Stack Plan data from Press02 linked server into grids.");
+                await LoadSawAndStackPlanGridAsync(
                     "SAE01PRESS02",
                     SawJobSqlScripts.SelectSawJobFromPress02,
-                    null,
-                    120,
-                    "Load Error",
+                    dataGridView3,
+                    SawJobSqlScripts.SelectSawJobsForStackPlanFromPress02,
+                    dataGridView8,
+                    btnLoadSAW2,
                     cancellationToken);
-
-                _gridStyleService.ApplyDefaultStyle(dataGridView3);
-
-                await LoadGridView8(cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                // ignore cancellation silently
+                _ = MessageBox.Show(
+                    "Finished loading SAW Job and Stack Plan data from Press02 linked server.",
+                    "Load Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
+                _logger.Error("Error while loading SAW Job and Stack Plan data from Press02 linked server.", ex);
                 _ = MessageBox.Show(
-                    "Error loading SAW2 data: " + ex.Message,
+                    "Error loading SAW Job and Stack Plan data from Press02 linked server: " + ex.Message,
                     "Load Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
             finally
             {
-                Cursor.Current = Cursors.Default;
-                btnLoadSAW2.Enabled = true;
+                _logger.Info("Finished loading SAW Job and Stack Plan data from Press02 linked server.");
+                _logger.Dispose();
             }
         }
 
-
-
-        private void dataGridView2_CellClick(object sender, DataGridViewCellEventArgs e) {
-            if (e.RowIndex >= 0)
+        private async Task LoadRelatedWorkOrderGridAsync(
+            string linkedServerName,
+            string sql,
+            DataGridView targetGrid,
+            string woItem,
+            int woLot,
+            CancellationToken cancellationToken = default) {
+            if (string.IsNullOrWhiteSpace(linkedServerName))
             {
+                throw new ArgumentException("Linked server name is required.", nameof(linkedServerName));
+            }
+
+            if (string.IsNullOrWhiteSpace(sql))
+            {
+                throw new ArgumentException("SQL is required.", nameof(sql));
+            }
+
+            if (targetGrid == null)
+            {
+                throw new ArgumentNullException(nameof(targetGrid));
+            }
+
+            if (string.IsNullOrWhiteSpace(woItem))
+            {
+                throw new ArgumentException("Work order item is required.", nameof(woItem));
+            }
+
+            DataTable table = await _gridDataLoaderService.LoadFromLinkedServerAsync(
+                settings.Edw.RawConnectionString,
+                linkedServerName,
+                sql,
+                parameters =>
+                {
+                    SqlParameterMapper.Add(parameters, "@wo_item", SqlDbType.VarChar, woItem, 100);
+                    SqlParameterMapper.Add(parameters, "@wo_lot", SqlDbType.Int, woLot);
+                },
+                120,
+                cancellationToken);
+
+            targetGrid.DataSource = table;
+            _gridStyleService.ApplyDefaultStyle(targetGrid);
+        }
+
+        private async void dataGridView2_CellClick(object sender, DataGridViewCellEventArgs e) {
+            if (e.RowIndex < 0)
+            {
+                return;
+            }
+
+            try
+            {
+                _logger.Info("SAW Job grid row clicked, loading related work order data.");
                 DataGridViewRow row = dataGridView2.Rows[e.RowIndex];
 
-                string sonum = row.Cells["sonum"].Value?.ToString();
-                string soitemnum = row.Cells["soitemnum"].Value?.ToString();
+                string soNum = row.Cells["sonum"].Value?.ToString();
+                string soItemNum = row.Cells["soitemnum"].Value?.ToString();
 
-                if (!string.IsNullOrEmpty(sonum) && !string.IsNullOrEmpty(soitemnum))
-                {
-                    string wo_item = $"{sonum}-{soitemnum}";
-
-                    int wo_lot = Convert.ToInt32(row.Cells["lot"].Value);
-
-                    LoadRelatedDataToGrid5(wo_item, wo_lot);
-                }
-                StyleGrid(dataGridView5);
-            }
-        }
-        private void LoadRelatedDataToGrid5(string wo_item, int wo_lot) {
-            string query = @"
-        SELECT * 
-        FROM [SAE01PRESS01].[APEX].[dbo].[V_WORKORDER] 
-        WHERE wo_item = @wo_item AND wo_lot = @wo_lot";
-
-            using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(query, conn))
-            {
-                _ = cmd.Parameters.AddWithValue("@wo_item", wo_item);
-                _ = cmd.Parameters.AddWithValue("@wo_lot", wo_lot);
-
-                SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-                DataTable table = new DataTable();
-                _ = adapter.Fill(table);
-                dataGridView5.DataSource = table;
-            }
-        }
-        private void LoadRelatedDataToGrid6(string wo_item, int wo_lot) {
-            string query = @"
-        SELECT * 
-        FROM [SAE01PRESS02].[APEX].[dbo].[V_WORKORDER] 
-        WHERE wo_item = @wo_item AND wo_lot = @wo_lot";
-
-            using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(query, conn))
-            {
-                _ = cmd.Parameters.AddWithValue("@wo_item", wo_item);
-                _ = cmd.Parameters.AddWithValue("@wo_lot", wo_lot);
-
-                SqlDataAdapter adapter = new SqlDataAdapter(cmd);
-                DataTable table = new DataTable();
-                _ = adapter.Fill(table);
-                dataGridView6.DataSource = table;
-            }
-        }
-        private void dataGridView3_CellClick(object sender, DataGridViewCellEventArgs e) {
-            if (e.RowIndex >= 0)
-            {
-                DataGridViewRow row = dataGridView3.Rows[e.RowIndex];
-
-                string sonum = row.Cells["sonum"].Value?.ToString();
-                string soitemnum = row.Cells["soitemnum"].Value?.ToString();
-
-                if (!string.IsNullOrEmpty(sonum) && !string.IsNullOrEmpty(soitemnum))
-                {
-                    string wo_item = $"{sonum}-{soitemnum}";
-
-                    if (int.TryParse(row.Cells["lot"].Value?.ToString(), out int wo_lot))
-                    {
-                        LoadRelatedDataToGrid6(wo_item, wo_lot);
-                    }
-                    else
-                    {
-                    }
-                }
-            }
-            StyleGrid(dataGridView6);
-        }
-
-        private void dataGridView7_CellClick(object sender, DataGridViewCellEventArgs e) {
-
-            if (e.RowIndex >= 0 && e.RowIndex < dataGridView7.Rows.Count)
-            {
-                DataGridViewRow clickedRow = dataGridView7.Rows[e.RowIndex];
-
-                if (clickedRow.IsNewRow)
+                if (string.IsNullOrWhiteSpace(soNum) || string.IsNullOrWhiteSpace(soItemNum))
                 {
                     return;
                 }
 
-                try
+                if (!int.TryParse(row.Cells["lot"].Value?.ToString(), out int woLot))
                 {
-                    UpsertEpicsProduction(clickedRow, 1);
+                    _ = MessageBox.Show(
+                        "Invalid lot value.",
+                        "Selection Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    return;
                 }
-                catch (Exception)
-                {
-                }
+
+                string woItem = $"{soNum}-{soItemNum}";
+                CancellationToken cancellationToken = BeginGridLoad();
+
+                await LoadRelatedWorkOrderGridAsync(
+                    "SAE01PRESS01",
+                    WorkOrderSqlScripts.SelectWorkOrderFromPress01ByItemAndLot,
+                    dataGridView5,
+                    woItem,
+                    woLot,
+                    cancellationToken);
+                _ = MessageBox.Show(
+                    "Finished loading related work order data for selected SAW job.",
+                    "Load Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
             }
-            /* if (e.RowIndex >= 0)
-             {
-                 DataGridViewRow row = dataGridView7.Rows[e.RowIndex];
-
-                 var startDtVal = row.Cells["start_dt"].Value;
-                 if (startDtVal != null && DateTime.TryParse(startDtVal.ToString(), out _))
-                 {
-                     string sonum = row.Cells["sonum"].Value?.ToString();
-                     string soitemnum = row.Cells["soitemnum"].Value?.ToString();
-                     string lot = row.Cells["lot"].Value?.ToString();
-                     string die_num = row.Cells["die_num"].Value?.ToString();
-
-                     if (!string.IsNullOrEmpty(sonum) && !string.IsNullOrEmpty(soitemnum)
-                         && !string.IsNullOrEmpty(lot) && !string.IsNullOrEmpty(die_num))
-                     {
-                         string newSOnum = $"{sonum}-{soitemnum}-{lot}";
-                         int pressnum = 1;
-
-                         LoadDataToGridView9(newSOnum, die_num, pressnum);
-                     }
-                 }
-             } */
-        }
-        public void UpsertEpicsProduction(DataGridViewRow row, int Npressum) {
-            _ = int.TryParse(row.Cells["die_num"].Value?.ToString(), out int die_num);
-            string sonum = row.Cells["sonum"].Value?.ToString();
-            string soitemnum = row.Cells["soitemnum"].Value?.ToString();
-            string lot = row.Cells["lot"].Value?.ToString();
-
-            string temper = row.Cells["temper"].Value?.ToString();
-
-            _ = int.TryParse(row.Cells["pcs_num"]?.Value?.ToString(), out int pcs_num);
-
-            string newSOnum = $"{sonum}-{soitemnum}-{lot}";
-            int pressnum; // or get this dynamically if needed
-            pressnum = Npressum;
-            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
+            catch (OperationCanceledException)
             {
-                using (SqlCommand cmd = new SqlCommand("UpsertEpicsProduction", conn))
-                {
-                    cmd.CommandType = CommandType.StoredProcedure;
-
-                    _ = cmd.Parameters.AddWithValue("@pressnum", pressnum);
-                    _ = cmd.Parameters.AddWithValue("@die_num", die_num);
-                    _ = cmd.Parameters.AddWithValue("@newSOnum", newSOnum ?? (object)DBNull.Value);
-                    _ = cmd.Parameters.AddWithValue("@pcs_num", pcs_num);
-                    _ = cmd.Parameters.AddWithValue("@temper", temper ?? (object)DBNull.Value);
-
-                    conn.Open();
-
-                    using (SqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            int returnedPressnum = reader.GetInt32(reader.GetOrdinal("pressnum"));
-                            int returnedDie = reader.GetInt32(reader.GetOrdinal("die"));
-                            string returnedSonum = reader.GetString(reader.GetOrdinal("sonum"));
-                            int productionOrder = reader.GetInt32(reader.GetOrdinal("productionorder"));
-
-                            Console.WriteLine($"PressNum: {returnedPressnum}, Die: {returnedDie}, SONum: {returnedSonum}, ProdOrder: {productionOrder}");
-                        }
-                    }
-                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while loading related work order data for selected SAW job.", ex);
+                _ = MessageBox.Show(
+                    "Error loading related work order data: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished processing SAW Job grid row click.");
+                _logger.Dispose();
             }
         }
-        private void dataGridView7_CellContentClick(object sender, DataGridViewCellEventArgs e) {
+
+        private async void dataGridView3_CellClick(object sender, DataGridViewCellEventArgs e) {
+            if (e.RowIndex < 0)
+            {
+                return;
+            }
+
+            try
+            {
+                _logger.Info("SAW Job grid (Press02) row clicked, loading related work order data.");
+                DataGridViewRow row = dataGridView3.Rows[e.RowIndex];
+
+                string soNum = row.Cells["sonum"].Value?.ToString();
+                string soItemNum = row.Cells["soitemnum"].Value?.ToString();
+
+                if (string.IsNullOrWhiteSpace(soNum) || string.IsNullOrWhiteSpace(soItemNum))
+                {
+                    return;
+                }
+
+                if (!int.TryParse(row.Cells["lot"].Value?.ToString(), out int woLot))
+                {
+                    _ = MessageBox.Show(
+                        "Invalid lot value.",
+                        "Selection Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    return;
+                }
+
+                string woItem = $"{soNum}-{soItemNum}";
+                CancellationToken cancellationToken = BeginGridLoad();
+
+                await LoadRelatedWorkOrderGridAsync(
+                    "SAE01PRESS02",
+                    WorkOrderSqlScripts.SelectWorkOrderFromPress02ByItemAndLot,
+                    dataGridView6,
+                    woItem,
+                    woLot,
+                    cancellationToken);
+                _ = MessageBox.Show(
+                    "Finished loading related work order data for selected SAW job.",
+                    "Load Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while loading related work order data for selected SAW job (Press02).", ex);
+                _ = MessageBox.Show(
+                    "Error loading related work order data: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished processing SAW Job grid (Press02) row click.");
+                _logger.Dispose();
+            }
         }
 
-        private void dataGridView5_CellContentClick(object sender, DataGridViewCellEventArgs e) {
-
+        private void dataGridView7_CellClick(object sender, DataGridViewCellEventArgs e) {
+            try
+            {
+                _logger.Info("epicsProduction grid cell clicked, attempting to upsert production data based on selected row.");
+                HandleEpicsProductionGridCellClick(dataGridView7, e.RowIndex, 1);
+                _ = MessageBox.Show(
+                    "Finished processing cell click for epicsProduction grid (Press01).",
+                    "Process Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while handling cell click in epicsProduction grid (Press01).", ex);
+                _ = MessageBox.Show(
+                    "Error processing cell click: " + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished processing cell click in epicsProduction grid (Press01).");
+                _logger.Dispose();
+            }
         }
 
-        private void dataGridView8_CellContentClick(object sender, DataGridViewCellEventArgs e) {
+        private void HandleEpicsProductionGridCellClick(DataGridView sourceGrid, int rowIndex, int pressNum) {
+            if (sourceGrid == null)
+            {
+                throw new ArgumentNullException(nameof(sourceGrid));
+            }
 
+            if (rowIndex < 0 || rowIndex >= sourceGrid.Rows.Count)
+            {
+                return;
+            }
+
+            DataGridViewRow clickedRow = sourceGrid.Rows[rowIndex];
+
+            if (clickedRow.IsNewRow)
+            {
+                return;
+            }
+
+            try
+            {
+                _ = int.TryParse(clickedRow.Cells["die_num"].Value?.ToString(), out int dieNum);
+                _ = int.TryParse(clickedRow.Cells["pcs_num"].Value?.ToString(), out int pcsNum);
+
+                string soNum = clickedRow.Cells["sonum"].Value?.ToString();
+                string soItemNum = clickedRow.Cells["soitemnum"].Value?.ToString();
+                string lot = clickedRow.Cells["lot"].Value?.ToString();
+                string temper = clickedRow.Cells["temper"].Value?.ToString();
+
+                if (string.IsNullOrWhiteSpace(soNum) ||
+                    string.IsNullOrWhiteSpace(soItemNum) ||
+                    string.IsNullOrWhiteSpace(lot))
+                {
+                    return;
+                }
+
+                _ = _epicsProductionUpsertService.UpsertFromGridRow(
+                    pressNum,
+                    dieNum,
+                    soNum,
+                    soItemNum,
+                    lot,
+                    pcsNum,
+                    temper);
+            }
+            catch (Exception ex)
+            {
+                _ = MessageBox.Show(
+                    "Error upserting epics production: " + ex.Message,
+                    "Upsert Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
         }
 
 
         private void dataGridView8_CellClick(object sender, DataGridViewCellEventArgs e) {
-            if (e.RowIndex >= 0 && e.RowIndex < dataGridView8.Rows.Count)
+            try
             {
-                DataGridViewRow clickedRow = dataGridView8.Rows[e.RowIndex];
-
-                if (clickedRow.IsNewRow)
-                {
-                    return;
-                }
-
-                try
-                {
-                    UpsertEpicsProduction(clickedRow, 2);
-                }
-                catch (Exception)
-                {
-                }
+                _logger.Info("epicsProduction grid (Press02) cell clicked, attempting to upsert production data based on selected row.");
+                HandleEpicsProductionGridCellClick(dataGridView8, e.RowIndex, 2);
+                _ = MessageBox.Show(
+                    "Finished processing cell click for epicsProduction grid (Press02).",
+                    "Process Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while handling cell click in epicsProduction grid (Press02).", ex);
+                _ = MessageBox.Show(
+                    "Error processing cell click: " + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished processing cell click in epicsProduction grid (Press02).");
+                _logger.Dispose();
             }
         }
         private string GetCurrentJobNumber(string query) {

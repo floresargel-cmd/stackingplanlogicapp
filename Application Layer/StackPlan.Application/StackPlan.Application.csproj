@@ -48,6 +48,7 @@
     <Compile Include="Abstraction\ICompletedJobSyncService.cs" />
     <Compile Include="Abstraction\IDataLoadOrchestrator.cs" />
     <Compile Include="Abstraction\IDeadlockRetry.cs" />
+    <Compile Include="Abstraction\IEpicsProductionUpsertService.cs" />
     <Compile Include="Abstraction\IGridDataLoaderService.cs" />
     <Compile Include="Abstraction\IGridStyleService.cs" />
     <Compile Include="Abstraction\IGridUtilityService.cs" />
@@ -67,6 +68,7 @@
     <Compile Include="Services\DatabaseValidationService.cs" />
     <Compile Include="Services\DataLoadOrchestrator.cs" />
     <Compile Include="Services\DeadlockRetryService.cs" />
+    <Compile Include="Services\EpicsProductionUpsertService .cs" />
     <Compile Include="Services\GridDataLoaderService.cs" />
     <Compile Include="Services\GridStyleService.cs" />
     <Compile Include="Services\GridUtilityService .cs" />

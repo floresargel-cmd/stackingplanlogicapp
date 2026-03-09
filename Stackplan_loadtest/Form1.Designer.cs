@@ -259,7 +259,7 @@
             this.dataGridView2.Size = new System.Drawing.Size(476, 156);
             this.dataGridView2.TabIndex = 3;
             this.dataGridView2.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dataGridView2_CellClick);
-            this.dataGridView2.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dataGridView2_CellContentClick);
+
             // 
             // dataGridView3
             // 
