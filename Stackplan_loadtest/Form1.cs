@@ -43,23 +43,38 @@ namespace Stackplan_loadtest
         private IStackPlanLookupService _stackPlanLookupService;
         private IStartPanelOrchestrator _startPanelOrchestrator;
         private IBasketLookupService _basketLookupService;
+        private IProductionOrderAdjustmentService _productionOrderAdjustmentService;
 
 
         private void LoadBasketLookupToTextBox(
             Func<string, string> lookup,
             string pressServerName,
             TextBox targetTextBox) {
-            if (lookup == null)
+            try
             {
-                throw new ArgumentNullException(nameof(lookup));
-            }
+                if (lookup == null)
+                {
+                    throw new ArgumentNullException(nameof(lookup));
+                }
 
-            if (targetTextBox == null)
+                if (targetTextBox == null)
+                {
+                    throw new ArgumentNullException(nameof(targetTextBox));
+                }
+
+                targetTextBox.Text = lookup(pressServerName) ?? string.Empty;
+                _logger.Info($"Basket lookup for {pressServerName} completed successfully. Result: {targetTextBox.Text}");
+            }
+            catch (Exception ex)
             {
-                throw new ArgumentNullException(nameof(targetTextBox));
-            }
+                _logger.Error("Error during basket lookup for " + pressServerName, ex);
 
-            targetTextBox.Text = lookup(pressServerName) ?? string.Empty;
+            }
+            finally
+            {
+
+                _logger.Info($"Basket lookup for {pressServerName} process ended.");
+            }
         }
 
         public Form1() {
@@ -142,26 +157,18 @@ namespace Stackplan_loadtest
                 txtLayerIDE1.Text = string.Empty;
                 txtLayerIDE2.Text = string.Empty;
                 _logger.Info("Start panel fields cleared successfully.");
-                MessageBox.Show(
-                    "Start panel fields have been cleared.",
-                    "Fields Cleared",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
                 _logger.Error("Error while clearing start panel fields", ex);
-                _ = MessageBox.Show(
-                    "Error clearing start panel fields: " + ex.Message,
-                    "Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+
             }
             finally
             {
-                _logger.Info("Finished clearing start panel fields.");
-                _logger.Dispose();
+
+                _logger.Info("Clear start panel fields process ended.");
             }
+        }
 
         private async Task LoadGridAsync(
             DataGridView targetGridView,
@@ -178,6 +185,7 @@ namespace Stackplan_loadtest
 
             try
             {
+                _logger.Info("Starting grid load with SQL: " + sql);
                 if (triggerButton != null)
                 {
                     triggerButton.Enabled = false;
@@ -192,6 +200,7 @@ namespace Stackplan_loadtest
                     cancellationToken);
 
                 targetGridView.DataSource = table;
+                _logger.Info("Grid load completed successfully with " + table.Rows.Count + " rows.");
             }
             catch (OperationCanceledException)
             {
@@ -199,8 +208,9 @@ namespace Stackplan_loadtest
             }
             catch (Exception ex)
             {
+                _logger.Error("Error during grid load", ex);
                 _ = MessageBox.Show(
-                    "Error loading data: " + ex.Message,
+                    "Error loading grid: " + ex.Message,
                     errorTitle,
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
@@ -213,6 +223,7 @@ namespace Stackplan_loadtest
                 {
                     triggerButton.Enabled = true;
                 }
+                _logger.Info("Grid load process ended.");
             }
         }
 
@@ -239,6 +250,11 @@ namespace Stackplan_loadtest
                 _sawJobStatusService = new SawJobStatusService(
                     settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy);
+
+                _productionOrderAdjustmentService = new ProductionOrderAdjustmentService(
+                    settings.StackPlan.RawConnectionString,
+                    sqlExecutionStrategy,
+                    logger);
 
                 _basketLookupService = new BasketLookupService(
                     settings.StackPlan.RawConnectionString,
@@ -325,7 +341,7 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Dispose();
+                _logger.Info("Startup process completed.");
             }
         }
 
@@ -337,6 +353,7 @@ namespace Stackplan_loadtest
                 _gridLoadCancellationTokenSource?.Cancel();
                 _gridLoadCancellationTokenSource?.Dispose();
                 base.OnFormClosing(e);
+                _logger.Dispose();
             }
             catch (Exception ex)
             {
@@ -345,20 +362,34 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Dispose();
+                _logger?.Info("Form closing process ended.");
             }
         }
 
         private CancellationToken BeginGridLoad() {
-            _gridLoadCancellationTokenSource?.Cancel();
-            _gridLoadCancellationTokenSource?.Dispose();
-            _gridLoadCancellationTokenSource = new CancellationTokenSource();
-            return _gridLoadCancellationTokenSource.Token;
+            try
+            {
+                _logger.Info("Beginning grid load, cancelling any existing grid load operations.");
+                _gridLoadCancellationTokenSource?.Cancel();
+                _gridLoadCancellationTokenSource?.Dispose();
+                _gridLoadCancellationTokenSource = new CancellationTokenSource();
+                return _gridLoadCancellationTokenSource.Token;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while beginning grid load", ex);
+                throw;
+            }
+            finally
+            {
+                _logger.Info("Begin grid load process completed.");
+            }
         }
 
         private void Form1_Load(object sender, EventArgs e) {
             try
             {
+                _logger.Info("Form load started.");
                 StartPosition = FormStartPosition.CenterScreen;
                 Text = "Stack Plan backend data Processing";
                 autoRunTimer = new SysTimer.Timer
@@ -367,6 +398,8 @@ namespace Stackplan_loadtest
                 };
                 autoRunTimer.Tick += AutoRunTimer_Tick;
                 autoRunTimer.Start();
+                _logger.Info("Auto-run timer started with 3 minute interval.");
+
             }
             catch (Exception ex)
             {
@@ -379,55 +412,35 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Dispose();
-            }
-        }
-
-        public class BasketUpdater
-        {
-            private readonly string _connectionString;
-
-            public BasketUpdater(string connectionString) {
-                _connectionString = connectionString;
-            }
-
-            public void UpdateOnNextBasket() {
-                using (SqlConnection conn = new SqlConnection(_connectionString))
-                using (SqlCommand cmd = new SqlCommand("dbo.sp_UpdateOnNextBasket", conn))
-                {
-                    cmd.CommandType = CommandType.StoredProcedure;
-
-                    try
-                    {
-                        conn.Open();
-                        _ = cmd.ExecuteNonQuery();
-                        Console.WriteLine("Stored procedure executed successfully.");
-                    }
-                    catch (SqlException ex)
-                    {
-                        Console.Error.WriteLine("SQL Error: " + ex.Message);
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.Error.WriteLine("General Error: " + ex.Message);
-                    }
-                }
+                _logger.Info("Form load process completed.");
             }
         }
 
         private async void RunLoadStepButton1() {
-            _logger.Info("Starting load of epicsProduction_Test data into grid.");
-            CancellationToken cancellationToken = BeginGridLoad();
+            try
+            {
+                _logger.Info("Starting load of epicsProduction_Test data into grid.");
+                CancellationToken cancellationToken = BeginGridLoad();
 
-            await LoadGridAsync(
-                dataGridView1,
-                settings.StackPlan.RawConnectionString,
-                ProductionSqlScripts.SelectEpicsProductionTest,
-                button1,
-                120,
-                "Load Error",
-                cancellationToken);
-            _logger.Info("Completed load of epicsProduction_Test data into grid.");
+                await LoadGridAsync(
+                    dataGridView1,
+                    settings.StackPlan.RawConnectionString,
+                    ProductionSqlScripts.SelectEpicsProductionTest,
+                    button1,
+                    120,
+                    "Load Error",
+                    cancellationToken);
+                _logger.Info("Completed load of epicsProduction_Test data into grid.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during load of epicsProduction_Test data", ex);
+
+            }
+            finally
+            {
+                _logger.Info("RunLoadStepButton1 process ended.");
+            }
         }
         private void RunLoadStepButton2() {
             try
@@ -435,36 +448,43 @@ namespace Stackplan_loadtest
                 _logger.Info("Starting production sync from epicsProduction_Test to epicsProduction2.");
                 Cursor.Current = Cursors.WaitCursor;
                 _productionSyncService.SyncEpicsProductionTestToEpicsProduction2();
+                _logger.Info("Completed production sync from epicsProduction_Test to epicsProduction2.");
             }
             catch (Exception ex)
             {
                 _logger.Error("Error during production sync", ex);
-                _ = MessageBox.Show(
-                    "Production sync failed: " + ex.Message,
-                    "Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+
             }
             finally
             {
-                _logger.Info("Production sync process ended.");
                 Cursor.Current = Cursors.Default;
-                _logger.Dispose();
+                _logger.Info("RunLoadStepButton2 process ended.");
             }
         }
         private async void RunLoadStepButton3() {
-            _logger.Info("Starting load of epicsProduction2 data into grid.");
-            CancellationToken cancellationToken = BeginGridLoad();
+            try
+            {
+                _logger.Info("Starting load of epicsProduction2 data into grid.");
+                CancellationToken cancellationToken = BeginGridLoad();
 
-            await LoadGridAsync(
-                dataGridView4,
-                settings.StackPlan.RawConnectionString,
-                ProductionSqlScripts.SelectEpicsProduction2Ordered,
-                button3,
-                120,
-                "Load Error",
-                cancellationToken);
-            _logger.Info("Completed load of epicsProduction2 data into grid.");
+                await LoadGridAsync(
+                    dataGridView4,
+                    settings.StackPlan.RawConnectionString,
+                    ProductionSqlScripts.SelectEpicsProduction2Ordered,
+                    button3,
+                    120,
+                    "Load Error",
+                    cancellationToken);
+                _logger.Info("Completed load of epicsProduction2 data into grid.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during load of epicsProduction2 data", ex);
+            }
+            finally
+            {
+                _logger.Info("RunLoadStepButton3 process ended.");
+            }
         }
 
         private void RunLoadStepButton17() {
@@ -473,20 +493,16 @@ namespace Stackplan_loadtest
                 _logger.Info("Starting reorder of production orders and reset of baskets.");
                 Cursor.Current = Cursors.WaitCursor;
                 _productionOrderService.ReorderProductionOrdersAndResetBaskets();
+                _logger.Info("Completed reorder of production orders and reset of baskets.");
             }
             catch (Exception ex)
             {
                 _logger.Error("Error during reorder of production orders", ex);
-                _ = MessageBox.Show(
-                    "Reorder failed: " + ex.Message,
-                    "Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+
             }
             finally
             {
-                _logger.Info("Reorder process ended.");
-                _logger.Dispose();
+                _logger.Info("RunLoadStepButton17 process ended.");
                 Cursor.Current = Cursors.Default;
             }
         }
@@ -494,19 +510,18 @@ namespace Stackplan_loadtest
         private void RunLoadStepButton27() {
             try
             {
+                _logger.Info("Starting profile code update from die information.");
                 Cursor.Current = Cursors.WaitCursor;
                 _profileCodeSyncService.UpdateProfileCodeFromDie();
+                _logger.Info("Completed profile code update from die information.");
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show(
-                    "Profile code update failed: " + ex.Message,
-                    "Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+                _logger.Error("Error during profile code update", ex);
             }
             finally
             {
+                _logger.Info("RunLoadStepButton27 process ended.");
                 Cursor.Current = Cursors.Default;
             }
         }
@@ -517,20 +532,17 @@ namespace Stackplan_loadtest
                 _logger.Info("Starting linked server length update.");
                 Cursor.Current = Cursors.WaitCursor;
                 _linkedServerLengthSyncService.UpdateLengthsFromAllLinkedServers();
+                _logger.Info("Completed linked server length update.");
             }
             catch (Exception ex)
             {
                 _logger.Error("Error during linked server length update", ex);
-                _ = MessageBox.Show(
-                    "Linked server length update failed: " + ex.Message,
-                    "Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+
             }
             finally
             {
-                _logger.Info("Linked server length update process ended.");
-                _logger.Dispose();
+
+                _logger.Info("RunLoadStepButton32 process ended.");
                 Cursor.Current = Cursors.Default;
             }
         }
@@ -546,28 +558,23 @@ namespace Stackplan_loadtest
                     "Daily_morning_load",
                     "usp_GetStackLoadPlanFromWorkOrder4B",
                     settings.Edw.RawConnectionString);
+                _logger.Info("Manual load completed successfully.");
 
             }
             catch (Exception ex)
             {
                 _logger.Error("Error during manual load", ex);
-                _ = MessageBox.Show(
-                    "Load failed: " + ex.Message,
-                    "Load Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+
             }
             finally
             {
+
                 _logger.Info("Manual load process ended.");
-                _logger.Dispose();
                 Cursor.Current = Cursors.Default;
             }
         }
 
         private void btnExitApp_Click(object sender, EventArgs e) {
-            _logger.Info("Application exit initiated by user.");
-            _logger.Dispose();
             Application.Exit();
         }
 
@@ -597,18 +604,66 @@ namespace Stackplan_loadtest
             finally
             {
                 _logger.Info("Button 1 load step process ended.");
-                _logger.Dispose();
+
             }
         }
 
 
         private void button2_Click(object sender, EventArgs e) {
-            RunLoadStepButton2();
+            try
+            {
+                _logger.Info("Button 2 clicked - starting load step 2.");
+                RunLoadStepButton2();
+                _logger.Info("Button 2 load step process completed successfully.");
+                MessageBox.Show(
+                    "Load step 2 completed successfully.",
+                    "Load Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during load step 2", ex);
+                MessageBox.Show(
+                    "Load step 2 failed: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Button 2 load step process ended.");
+
+            }
         }
 
         private void button3_Click(object sender, EventArgs e) {
 
-            RunLoadStepButton3();
+            try
+            {
+                _logger.Info("Button 3 clicked - starting load step 3.");
+                RunLoadStepButton3();
+                _logger.Info("Button 3 load step process completed successfully.");
+                MessageBox.Show(
+                    "Load step 3 completed successfully.",
+                    "Load Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during load step 3", ex);
+                MessageBox.Show(
+                    "Load step 3 failed: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Button 3 load step process ended.");
+
+            }
         }
 
 
@@ -629,6 +684,12 @@ namespace Stackplan_loadtest
                     dataGridView8,
                     dataGridView9,
                     dataGridView10);
+                _logger.Info("All data grids cleared successfully.");
+                MessageBox.Show(
+                    "All grids cleared.",
+                    "Clear Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
@@ -641,8 +702,7 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Info("Grid clearing process ended.");
-                _logger.Dispose();
+                _logger.Info("Clear grids process ended.");
                 Cursor.Current = Cursors.Default;
             }
         }
@@ -656,6 +716,12 @@ namespace Stackplan_loadtest
                 btncompleted.Enabled = false;
 
                 _completedJobSyncService.SyncCompletedJobs();
+                _logger.Info("Completed job sync completed successfully.");
+                MessageBox.Show(
+                    "Completed job sync completed successfully.",
+                    "Sync Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
@@ -668,8 +734,8 @@ namespace Stackplan_loadtest
             }
             finally
             {
+
                 _logger.Info("Completed job sync process ended.");
-                _logger.Dispose();
                 btncompleted.Enabled = true;
                 Cursor.Current = Cursors.Default;
             }
@@ -689,6 +755,12 @@ namespace Stackplan_loadtest
                     dataGridView7,
                     btnLoadSAW1,
                     cancellationToken);
+                _logger.Info("Finished loading SAW Job and Stack Plan data from Press01 linked server into grids.");
+                MessageBox.Show(
+                    "Finished loading SAW Job and Stack Plan data from Press01 linked server.",
+                    "Load Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
             }
             catch
             {
@@ -701,13 +773,9 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Info("Finished loading SAW Job and Stack Plan data from Press01 linked server.");
-                _logger.Dispose();
-                _ = MessageBox.Show(
-                    "Finished loading SAW Job and Stack Plan data from Press01 linked server.",
-                    "Load Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
+                _logger.Info("Load SAW Job and Stack Plan data from Press01 linked server process ended.");
+
             }
         }
 
@@ -747,6 +815,7 @@ namespace Stackplan_loadtest
 
             try
             {
+                _logger.Info($"Loading SAW Job and Stack Plan data from linked server '{linkedServerName}' with SAW job SQL: {sawJobSql} and Stack Plan SQL: {stackPlanSql}");
                 if (triggerButton != null)
                 {
                     triggerButton.Enabled = false;
@@ -773,6 +842,7 @@ namespace Stackplan_loadtest
 
                 stackPlanGrid.DataSource = stackPlanTable;
                 _gridStyleService.ApplyDefaultStyle(stackPlanGrid);
+                _logger.Info($"Successfully loaded SAW Job and Stack Plan data from linked server '{linkedServerName}' with {sawJobTable.Rows.Count} SAW job rows and {stackPlanTable.Rows.Count} stack plan rows.");
             }
             catch (OperationCanceledException)
             {
@@ -780,14 +850,16 @@ namespace Stackplan_loadtest
             }
             catch (Exception ex)
             {
+                _logger.Error($"Error while loading SAW Job and Stack Plan data from linked server '{linkedServerName}'", ex);
                 _ = MessageBox.Show(
-                    "Error loading SAW data: " + ex.Message,
+                    "Error loading SAW Job and Stack Plan data from linked server: " + ex.Message,
                     "Load Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
             finally
             {
+                _logger.Info($"Load SAW Job and Stack Plan data from linked server '{linkedServerName}' process ended.");
                 Cursor.Current = Cursors.Default;
 
                 if (triggerButton != null)
@@ -829,8 +901,7 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Info("Finished loading SAW Job and Stack Plan data from Press02 linked server.");
-                _logger.Dispose();
+                _logger.Info("Load SAW Job and Stack Plan data from Press02 linked server process ended.");
             }
         }
 
@@ -841,40 +912,54 @@ namespace Stackplan_loadtest
             string woItem,
             int woLot,
             CancellationToken cancellationToken = default) {
-            if (string.IsNullOrWhiteSpace(linkedServerName))
+            try
             {
-                throw new ArgumentException("Linked server name is required.", nameof(linkedServerName));
-            }
-
-            if (string.IsNullOrWhiteSpace(sql))
-            {
-                throw new ArgumentException("SQL is required.", nameof(sql));
-            }
-
-            if (targetGrid == null)
-            {
-                throw new ArgumentNullException(nameof(targetGrid));
-            }
-
-            if (string.IsNullOrWhiteSpace(woItem))
-            {
-                throw new ArgumentException("Work order item is required.", nameof(woItem));
-            }
-
-            DataTable table = await _gridDataLoaderService.LoadFromLinkedServerAsync(
-                settings.Edw.RawConnectionString,
-                linkedServerName,
-                sql,
-                parameters =>
+                _logger.Info($"Loading related work order data from linked server '{linkedServerName}' for WO item '{woItem}' and lot '{woLot}' with SQL: {sql}");
+                if (string.IsNullOrWhiteSpace(linkedServerName))
                 {
-                    SqlParameterMapper.Add(parameters, "@wo_item", SqlDbType.VarChar, woItem, 100);
-                    SqlParameterMapper.Add(parameters, "@wo_lot", SqlDbType.Int, woLot);
-                },
-                120,
-                cancellationToken);
+                    throw new ArgumentException("Linked server name is required.", nameof(linkedServerName));
+                }
 
-            targetGrid.DataSource = table;
-            _gridStyleService.ApplyDefaultStyle(targetGrid);
+                if (string.IsNullOrWhiteSpace(sql))
+                {
+                    throw new ArgumentException("SQL is required.", nameof(sql));
+                }
+
+                if (targetGrid == null)
+                {
+                    throw new ArgumentNullException(nameof(targetGrid));
+                }
+
+                if (string.IsNullOrWhiteSpace(woItem))
+                {
+                    throw new ArgumentException("Work order item is required.", nameof(woItem));
+                }
+
+                DataTable table = await _gridDataLoaderService.LoadFromLinkedServerAsync(
+                    settings.Edw.RawConnectionString,
+                    linkedServerName,
+                    sql,
+                    parameters =>
+                    {
+                        SqlParameterMapper.Add(parameters, "@wo_item", SqlDbType.VarChar, woItem, 100);
+                        SqlParameterMapper.Add(parameters, "@wo_lot", SqlDbType.Int, woLot);
+                    },
+                    120,
+                    cancellationToken);
+
+                targetGrid.DataSource = table;
+                _gridStyleService.ApplyDefaultStyle(targetGrid);
+                _logger.Info($"Successfully loaded related work order data from linked server '{linkedServerName}' for WO item '{woItem}' and lot '{woLot}' with {table.Rows.Count} rows.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while loading related work order data from linked server.", ex);
+
+            }
+            finally
+            {
+                _logger.Info("Load related work order data from linked server process ended.");
+            }
         }
 
         private async void dataGridView2_CellClick(object sender, DataGridViewCellEventArgs e) {
@@ -936,8 +1021,8 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Info("Finished processing SAW Job grid row click.");
-                _logger.Dispose();
+
+                _logger.Info("Load related work order data for selected SAW job process ended.");
             }
         }
 
@@ -1000,8 +1085,8 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Info("Finished processing SAW Job grid (Press02) row click.");
-                _logger.Dispose();
+
+                _logger.Info("Load related work order data for selected SAW job (Press02) process ended.");
             }
         }
 
@@ -1027,12 +1112,15 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Info("Finished processing cell click in epicsProduction grid (Press01).");
-                _logger.Dispose();
+
+                _logger.Info("Handle cell click for epicsProduction grid (Press01) process ended.");
+
             }
         }
 
         private void HandleEpicsProductionGridCellClick(DataGridView sourceGrid, int rowIndex, int pressNum) {
+
+
             if (sourceGrid == null)
             {
                 throw new ArgumentNullException(nameof(sourceGrid));
@@ -1052,6 +1140,7 @@ namespace Stackplan_loadtest
 
             try
             {
+                _logger.Info($"Handling cell click for epicsProduction grid (Press{pressNum}) at row index {rowIndex}.");
                 _ = int.TryParse(clickedRow.Cells["die_num"].Value?.ToString(), out int dieNum);
                 _ = int.TryParse(clickedRow.Cells["pcs_num"].Value?.ToString(), out int pcsNum);
 
@@ -1075,17 +1164,18 @@ namespace Stackplan_loadtest
                     lot,
                     pcsNum,
                     temper);
+                _logger.Info($"Successfully upserted production data for die {dieNum}, job {soNum}-{soItemNum}, lot {lot} from epicsProduction grid (Press{pressNum}).");
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show(
-                    "Error upserting epics production: " + ex.Message,
-                    "Upsert Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+                _logger.Error($"Error while upserting production data from epicsProduction grid (Press{pressNum})", ex);
+
+            }
+            finally
+            {
+                _logger.Info($"Handle cell click for epicsProduction grid (Press{pressNum}) process ended.");
             }
         }
-
 
         private void dataGridView8_CellClick(object sender, DataGridViewCellEventArgs e) {
             try
@@ -1109,8 +1199,7 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Info("Finished processing cell click in epicsProduction grid (Press02).");
-                _logger.Dispose();
+                _logger.Info("Handle cell click for epicsProduction grid (Press02) process ended.");
             }
         }
 
@@ -1162,8 +1251,7 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Info("Finished attempt to load current and previous job information into start panel fields.");
-                _logger.Dispose();
+                _logger.Info("Load current and previous job information into start panel fields process ended.");
             }
         }
 
@@ -1190,7 +1278,7 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Dispose();
+                _logger.Info("Clear start panel fields process ended.");
             }
         }
 
@@ -1230,7 +1318,7 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Dispose();
+                _logger.Info($"Update production order process ended for die {txtDie.Text} and job {txtCurrJ.Text} on press {pressNum}.");
 
             }
         }
@@ -1262,7 +1350,7 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Dispose();
+                _logger.Info($"Update quantities process ended for die {txtDie.Text} and job {txtSonum.Text} on press {pressNum}.");
             }
         }
         private void btnStartP1_Click(object sender, EventArgs e) {
@@ -1292,7 +1380,7 @@ namespace Stackplan_loadtest
             finally
             {
                 _logger.Info("Finished attempt to update production orders based on current and previous job information.");
-                _logger.Dispose();
+
             }
         }
 
@@ -1323,121 +1411,108 @@ namespace Stackplan_loadtest
             }
             finally
             {
+
                 _logger.Info("Finished attempt to update quantities based on current and previous job information.");
-                _logger.Dispose();
             }
 
         }
         private void AdjustProductionOrder(
-    TextBox txtPrevPos,
-    TextBox txtCurrPos,
-    TextBox txtPrevSonum,
-    TextBox txtPrevDie,
-    TextBox txtCurrSonum,
-    TextBox txtCurrDie,
-    int pressNum) {
-            if (int.TryParse(txtPrevPos.Text.Trim(), out int prevPos) &&
-                int.TryParse(txtCurrPos.Text.Trim(), out int currPos) &&
-                prevPos > currPos)
+            TextBox txtPrevPos,
+            TextBox txtCurrPos,
+            TextBox txtPrevSonum,
+            TextBox txtPrevDie,
+            TextBox txtCurrSonum,
+            TextBox txtCurrDie,
+            int pressNum) {
+            try
             {
-                string prevSonum = txtPrevSonum.Text.Trim();
-                string prevDie = txtPrevDie.Text.Trim();
-                string currSonum = txtCurrSonum.Text.Trim();
-                string currDie = txtCurrDie.Text.Trim();
-
-                int newProductionOrder = prevPos;
-
-                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
+                _logger.Info($"Adjusting production order based on previous position {txtPrevPos.Text} and current position {txtCurrPos.Text} for press {pressNum}.");
+                if (!int.TryParse(txtPrevPos.Text.Trim(), out int previousPosition) ||
+                    !int.TryParse(txtCurrPos.Text.Trim(), out int currentPosition))
                 {
-                    conn.Open();
-                    using (SqlTransaction tran = conn.BeginTransaction())
-                    {
-                        try
-                        {
-                            using (SqlCommand cmd = new SqlCommand(@"
-                        UPDATE [StackPlan].[dbo].[epicsProduction2]
-                        SET productionOrder = @newProductionOrder
-                        WHERE sonum = @prevSonum AND DIE = @prevDie AND pressNum = @pressNum;
-                    ", conn, tran))
-                            {
-                                _ = cmd.Parameters.AddWithValue("@newProductionOrder", newProductionOrder);
-                                _ = cmd.Parameters.AddWithValue("@prevSonum", prevSonum);
-                                _ = cmd.Parameters.AddWithValue("@prevDie", prevDie);
-                                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
-                                _ = cmd.ExecuteNonQuery();
-                            }
-
-                            using (SqlCommand cmd = new SqlCommand(@"
-                        UPDATE [StackPlan].[dbo].[epicsProduction2]
-                        SET productionOrder = @nextProductionOrder
-                        WHERE sonum = @currSonum AND DIE = @currDie AND pressNum = @pressNum;
-                    ", conn, tran))
-                            {
-                                _ = cmd.Parameters.AddWithValue("@nextProductionOrder", newProductionOrder + 1);
-                                _ = cmd.Parameters.AddWithValue("@currSonum", currSonum);
-                                _ = cmd.Parameters.AddWithValue("@currDie", currDie);
-                                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
-                                _ = cmd.ExecuteNonQuery();
-                            }
-
-                            tran.Commit();
-                        }
-                        catch (Exception)
-                        {
-                            tran.Rollback();
-                        }
-                    }
+                    return;
                 }
+
+                _productionOrderAdjustmentService.AdjustProductionOrder(
+                    previousPosition,
+                    currentPosition,
+                    txtPrevSonum.Text.Trim(),
+                    txtPrevDie.Text.Trim(),
+                    txtCurrSonum.Text.Trim(),
+                    txtCurrDie.Text.Trim(),
+                    pressNum);
+                _logger.Info($"Finished adjusting production order based on previous position {txtPrevPos.Text} and current position {txtCurrPos.Text} for press {pressNum}.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while adjusting production order based on previous and current positions", ex);
+            }
+            finally
+            {
+                _logger.Info($"Adjust production order process ended for press {pressNum} based on previous position {txtPrevPos.Text} and current position {txtCurrPos.Text}.");
             }
         }
-
         private void button6_Click(object sender, EventArgs e) {
-            AdjustProductionOrder(txtPpos1, txtCpos1, txtPrevJ1, txtdieP1, txtCurrJ1, txtDie1, 1);
-            AdjustProductionOrder(txtPpos2, txtCpos2, txtPrevJ2, txtdieP2, txtCurrJ2, txtDie2, 2);
-        }
-        private void AdjustPreviousJobIfNeeded(
-    TextBox txtCurrPos,
-    TextBox txtPrevPos,
-    TextBox txtPrevSonum,
-    TextBox txtPrevDie,
-    int pressNum) {
-            if (int.TryParse(txtCurrPos.Text.Trim(), out int currPos) &&
-                int.TryParse(txtPrevPos.Text.Trim(), out int prevPos) &&
-               /* prevPos != 0 && */ (currPos - prevPos) > 1)
+            try
             {
-                string prevSonum = txtPrevSonum.Text.Trim();
-                string prevDie = txtPrevDie.Text.Trim();
-                int newProductionOrder = currPos - 1;
-
-                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-                using (SqlCommand cmd = new SqlCommand(@"
-            UPDATE [StackPlan].[dbo].[epicsProduction2]
-            SET productionOrder = @newProductionOrder
-            WHERE sonum = @prevSonum AND DIE = @prevDie AND pressNum = @pressNum;
-        ", conn))
-                {
-                    _ = cmd.Parameters.AddWithValue("@newProductionOrder", newProductionOrder);
-                    _ = cmd.Parameters.AddWithValue("@prevSonum", prevSonum);
-                    _ = cmd.Parameters.AddWithValue("@prevDie", prevDie);
-                    _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
-
-                    try
-                    {
-                        conn.Open();
-                        int rows = cmd.ExecuteNonQuery();
-                        if (rows > 0)
-                        {
-                        }
-                        else
-                        {
-                        }
-                    }
-                    catch (Exception)
-                    {
-                    }
-                }
+                _logger.Info("Adjusting production orders based on current and previous job positions from start panel fields.");
+                AdjustProductionOrder(txtPpos1, txtCpos1, txtPrevJ1, txtdieP1, txtCurrJ1, txtDie1, 1);
+                AdjustProductionOrder(txtPpos2, txtCpos2, txtPrevJ2, txtdieP2, txtCurrJ2, txtDie2, 2);
+                _logger.Info("Finished attempt to adjust production orders based on current and previous job positions.");
+                MessageBox.Show(
+                    "Production orders adjusted based on current and previous job positions.",
+                    "Adjustment Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while adjusting production orders based on current and previous job positions", ex);
+                _ = MessageBox.Show(
+                    "Error adjusting production orders: " + ex.Message,
+                    "Adjustment Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to adjust production orders based on current and previous job positions.");
             }
         }
+
+        private void AdjustPreviousJobIfNeeded(
+          TextBox txtCurrPos,
+          TextBox txtPrevPos,
+          TextBox txtPrevSonum,
+          TextBox txtPrevDie,
+          int pressNum) {
+            try
+            {
+                _logger.Info($"Adjusting previous job production order if needed based on current position {txtCurrPos.Text} and previous position {txtPrevPos.Text} for press {pressNum}.");
+                if (!int.TryParse(txtCurrPos.Text.Trim(), out int currentPosition) ||
+                    !int.TryParse(txtPrevPos.Text.Trim(), out int previousPosition))
+                {
+                    return;
+                }
+
+                _productionOrderAdjustmentService.AdjustPreviousJobIfNeeded(
+                    currentPosition,
+                    previousPosition,
+                    txtPrevSonum.Text.Trim(),
+                    txtPrevDie.Text.Trim(),
+                    pressNum);
+                _logger.Info($"Finished adjusting previous job production order if needed based on current position {txtCurrPos.Text} and previous position {txtPrevPos.Text} for press {pressNum}.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while adjusting previous job production order based on current and previous positions", ex);
+            }
+            finally
+            {
+                _logger.Info($"Adjust previous job production order if needed process ended for press {pressNum} based on current position {txtCurrPos.Text} and previous position {txtPrevPos.Text}.");
+            }
+        }
+
         private void AdjustPreviousJobIfNeededNeg(
    TextBox txtCurrPos,
    TextBox txtPrevPos,
@@ -1482,8 +1557,26 @@ namespace Stackplan_loadtest
             }
         }
         private void button7_Click(object sender, EventArgs e) {
-            AdjustPreviousJobIfNeeded(txtCpos1, txtPpos1, txtPrevJ1, txtdieP1, 1);
-            AdjustPreviousJobIfNeeded(txtCpos2, txtPpos2, txtPrevJ2, txtdieP2, 2);
+            try
+            {
+                _logger.Info("Adjusting previous job production orders if needed based on current and previous job positions from start panel fields.");
+                AdjustPreviousJobIfNeeded(txtCpos1, txtPpos1, txtPrevJ1, txtdieP1, 1);
+                AdjustPreviousJobIfNeeded(txtCpos2, txtPpos2, txtPrevJ2, txtdieP2, 2);
+                _logger.Info("Finished attempt to adjust previous job production orders if needed based on current and previous job positions.");
+            }
+            catch (Exception)
+            {
+                _logger.Error("Error while adjusting previous job production orders based on current and previous job positions");
+                MessageBox.Show(
+                    "Error adjusting previous job production orders.",
+                    "Adjustment Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to adjust previous job production orders based on current and previous job positions.");
+            }
         }
         private void MarkUserForUpdate(string login) {
             string updateUserQuery = "UPDATE users SET needsupdate = 1 WHERE login = @login";
@@ -1504,9 +1597,31 @@ namespace Stackplan_loadtest
         }
 
         private void button8_Click(object sender, EventArgs e) {
-            AdjustPreviousJobIfNeededNeg(txtCpos1, txtPpos1, txtPrevJ1, txtdieP1, 1);
-            AdjustPreviousJobIfNeededNeg(txtCpos2, txtPpos2, txtPrevJ2, txtdieP2, 2);
-        }
+            try
+            {
+                _logger.Info("Adjusting previous job production orders (negative adjustment) if needed based on current and previous job positions from start panel fields.");
+                AdjustPreviousJobIfNeededNeg(txtCpos1, txtPpos1, txtPrevJ1, txtdieP1, 1);
+                AdjustPreviousJobIfNeededNeg(txtCpos2, txtPpos2, txtPrevJ2, txtdieP2, 2);
+                _logger.Info("Finished attempt to adjust previous job production orders (negative adjustment) if needed based on current and previous job positions.");
+                MessageBox.Show(
+                    "Previous job production orders adjusted (negative adjustment) based on current and previous job positions.",
+                    "Adjustment Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception)
+            {
+                _logger.Error("Error while adjusting previous job production orders based on current and previous job positions (negative adjustment)");
+                MessageBox.Show(
+                    "Error adjusting previous job production orders.",
+                    "Adjustment Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Dispose();
+            }
         private void UpdateTotalQuantityIfSingleGeneric(
     TextBox txtTqty,
     TextBox txtSawQty,
@@ -1553,10 +1668,34 @@ namespace Stackplan_loadtest
         }
 
         private void button9_Click(object sender, EventArgs e) {
-            UpdateTotalQuantityIfSingleGeneric(txtTqtyC1, txtCsawQTY1, txtCurrJ1, txtDie1, 1);
-            UpdateTotalQuantityIfSingleGeneric(txtTqtyC2, txtCsawQTY2, txtCurrJ2, txtDie2, 2);
-            UpdateTotalQuantityIfSingleGeneric(txtTqtyP1, txtPsawQTY1, txtPrevJ1, txtdieP1, 1);
-            UpdateTotalQuantityIfSingleGeneric(txtTqtyP2, txtPsawQTY2, txtPrevJ2, txtdieP2, 2);
+            try
+            {
+                _logger.Info("Updating total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields.");
+
+                UpdateTotalQuantityIfSingleGeneric(txtTqtyC1, txtCsawQTY1, txtCurrJ1, txtDie1, 1);
+                UpdateTotalQuantityIfSingleGeneric(txtTqtyC2, txtCsawQTY2, txtCurrJ2, txtDie2, 2);
+                UpdateTotalQuantityIfSingleGeneric(txtTqtyP1, txtPsawQTY1, txtPrevJ1, txtdieP1, 1);
+                UpdateTotalQuantityIfSingleGeneric(txtTqtyP2, txtPsawQTY2, txtPrevJ2, txtdieP2, 2);
+                _logger.Info("Finished updating total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields.");
+                MessageBox.Show(
+                    "Total quantities updated to match SAW quantities for any job where total quantity was 1.",
+                    "Update Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while updating total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields", ex);
+                MessageBox.Show(
+                    "Error updating total quantities: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Dispose();
+            }
         }
         private void InsertPreviousJobIfMissing(
     CheckBox chkboxCurrent,

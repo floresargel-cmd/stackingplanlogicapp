@@ -45,6 +45,7 @@
     <Compile Include="Constants\CompletedJobSqlScripts.cs" />
     <Compile Include="Constants\EpicsProductionSqlScripts.cs" />
     <Compile Include="Constants\LinkedServerSqlScripts.cs" />
+    <Compile Include="Constants\ProductionOrderSqlScripts.cs" />
     <Compile Include="Constants\ProductionSqlScripts.cs" />
     <Compile Include="Constants\ProfileSqlScripts.cs" />
     <Compile Include="Constants\SawJobSqlScripts.cs" />

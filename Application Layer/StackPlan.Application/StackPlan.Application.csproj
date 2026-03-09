@@ -55,6 +55,7 @@
     <Compile Include="Abstraction\IGridUtilityService.cs" />
     <Compile Include="Abstraction\ILinkedServerLengthSyncService.cs" />
     <Compile Include="Abstraction\IPostLoadProcessor.cs" />
+    <Compile Include="Abstraction\IProductionOrderAdjustmentService.cs" />
     <Compile Include="Abstraction\IProductionOrderService.cs" />
     <Compile Include="Abstraction\IProductionQueryService.cs" />
     <Compile Include="Abstraction\IProductionSyncService.cs" />
@@ -83,6 +84,7 @@
     <Compile Include="Services\GridStyleService.cs" />
     <Compile Include="Services\GridUtilityService .cs" />
     <Compile Include="Services\LinkedServerLengthSyncService.cs" />
+    <Compile Include="Services\ProductionOrderAdjustmentService.cs" />
     <Compile Include="Services\ProductionOrderService.cs" />
     <Compile Include="Services\ProductionQueryService.cs" />
     <Compile Include="Services\ProductionSyncService.cs" />
