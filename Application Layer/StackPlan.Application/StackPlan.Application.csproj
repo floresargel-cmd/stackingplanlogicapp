@@ -33,6 +33,7 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="System.Drawing" />
     <Reference Include="System.Transactions" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml.Linq" />
@@ -48,6 +49,7 @@
     <Compile Include="Abstraction\IDataLoadOrchestrator.cs" />
     <Compile Include="Abstraction\IDeadlockRetry.cs" />
     <Compile Include="Abstraction\IGridDataLoaderService.cs" />
+    <Compile Include="Abstraction\IGridStyleService.cs" />
     <Compile Include="Abstraction\IGridUtilityService.cs" />
     <Compile Include="Abstraction\ILinkedServerLengthSyncService.cs" />
     <Compile Include="Abstraction\IPostLoadProcessor.cs" />
@@ -66,6 +68,7 @@
     <Compile Include="Services\DataLoadOrchestrator.cs" />
     <Compile Include="Services\DeadlockRetryService.cs" />
     <Compile Include="Services\GridDataLoaderService.cs" />
+    <Compile Include="Services\GridStyleService.cs" />
     <Compile Include="Services\GridUtilityService .cs" />
     <Compile Include="Services\LinkedServerLengthSyncService.cs" />
     <Compile Include="Services\ProductionOrderService.cs" />

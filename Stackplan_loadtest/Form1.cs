@@ -35,6 +35,8 @@ namespace Stackplan_loadtest
         private CancellationTokenSource _gridLoadCancellationTokenSource;
         private IGridUtilityService _gridUtilityService;
         private ICompletedJobSyncService _completedJobSyncService;
+        private IGridStyleService _gridStyleService;
+
 
 
         public Form1() {
@@ -115,6 +117,7 @@ namespace Stackplan_loadtest
                 ITableMaintenanceService tableMaintenanceService = new TableMaintenanceService();
                 ISqlExecutionStrategy sqlExecutionStrategy = new SqlExecutionStrategy(deadlockRetry, _logger);
                 _gridUtilityService = new GridUtilityService();
+                _gridStyleService = new GridStyleService();
 
                 _completedJobSyncService = new CompletedJobSyncService(
                    settings.Edw.RawConnectionString,
@@ -487,9 +490,8 @@ namespace Stackplan_loadtest
             RunLoadStepButton3();
         }
 
-        private async Task LoadGridView7() {
+        private async Task LoadGridView7(CancellationToken cancellationToken = default) {
             _logger.Info("Loading SAW Job data from Press01 linked server into grid.");
-            CancellationToken cancellationToken = BeginGridLoad();
 
             await LoadGridFromLinkedServerAsync(
                 dataGridView7,
@@ -500,6 +502,7 @@ namespace Stackplan_loadtest
                 120,
                 "Load Error",
                 cancellationToken);
+            _gridStyleService.ApplyDefaultStyle(dataGridView7);
             _logger.Info("Completed loading SAW Job data from Press01 linked server into grid.");
         }
 
@@ -584,10 +587,49 @@ namespace Stackplan_loadtest
         }
 
 
-        private void btnLoadSAW1_Click(object sender, EventArgs e) {
-            LoadSAWData("SELECT * FROM [SAE01PRESS01].[APEX].[dbo].[V_saw_JOB]", dataGridView2);
-            _ = LoadGridView7();
-            StyleGrid(dataGridView7);
+        private async void btnLoadSAW1_Click(object sender, EventArgs e) {
+            CancellationToken cancellationToken = BeginGridLoad();
+
+            try
+            {
+                _logger.Info("Loading SAW1 data from Press01 linked server into grid as requested by user.");
+                btnLoadSAW1.Enabled = false;
+                Cursor.Current = Cursors.WaitCursor;
+
+                await LoadGridFromLinkedServerAsync(
+                    dataGridView2,
+                    settings.Edw.RawConnectionString,
+                    "SAE01PRESS01",
+                    SawJobSqlScripts.SelectSawJobFromPress01,
+                    null,
+                    120,
+                    "Load Error",
+                    cancellationToken);
+
+                _gridStyleService.ApplyDefaultStyle(dataGridView2);
+
+                await LoadGridView7(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // ignore cancellation silently
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error loading SAW1 data", ex);
+                _ = MessageBox.Show(
+                    "Error loading SAW1 data: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("SAW1 data load process ended.");
+                _logger.Dispose();
+                Cursor.Current = Cursors.Default;
+                btnLoadSAW1.Enabled = true;
+            }
         }
 
 
