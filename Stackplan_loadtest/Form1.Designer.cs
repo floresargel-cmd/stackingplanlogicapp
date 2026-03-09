@@ -405,7 +405,6 @@
             this.dataGridView5.RowTemplate.Height = 24;
             this.dataGridView5.Size = new System.Drawing.Size(377, 116);
             this.dataGridView5.TabIndex = 16;
-            this.dataGridView5.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dataGridView5_CellContentClick);
             // 
             // dataGridView6
             // 
@@ -429,7 +428,6 @@
             this.dataGridView7.Size = new System.Drawing.Size(377, 108);
             this.dataGridView7.TabIndex = 18;
             this.dataGridView7.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dataGridView7_CellClick);
-            this.dataGridView7.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dataGridView7_CellContentClick);
             // 
             // dataGridView8
             // 
@@ -442,7 +440,6 @@
             this.dataGridView8.Size = new System.Drawing.Size(377, 134);
             this.dataGridView8.TabIndex = 19;
             this.dataGridView8.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dataGridView8_CellClick);
-            this.dataGridView8.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dataGridView8_CellContentClick);
             // 
             // label3
             // 
