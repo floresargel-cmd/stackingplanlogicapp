@@ -1,5 +1,6 @@
 ﻿using StackPlan.Application.Abstraction;
 using StackPlan.Application.Interfaces;
+using StackPlan.Application.Models;
 using StackPlan.Application.Services;
 using StackPlan.Common.Infrasctructure.Logging;
 using StackPlan.Domain.Constants;
@@ -37,13 +38,130 @@ namespace Stackplan_loadtest
         private ICompletedJobSyncService _completedJobSyncService;
         private IGridStyleService _gridStyleService;
         private IEpicsProductionUpsertService _epicsProductionUpsertService;
+        private ISawJobStatusService _sawJobStatusService;
+        private IWorkOrderLookupService _workOrderLookupService;
+        private IStackPlanLookupService _stackPlanLookupService;
+        private IStartPanelOrchestrator _startPanelOrchestrator;
+        private IBasketLookupService _basketLookupService;
 
+
+        private void LoadBasketLookupToTextBox(
+            Func<string, string> lookup,
+            string pressServerName,
+            TextBox targetTextBox) {
+            if (lookup == null)
+            {
+                throw new ArgumentNullException(nameof(lookup));
+            }
+
+            if (targetTextBox == null)
+            {
+                throw new ArgumentNullException(nameof(targetTextBox));
+            }
+
+            targetTextBox.Text = lookup(pressServerName) ?? string.Empty;
+        }
 
         public Form1() {
             InitializeComponent();
             FormBorderStyle = FormBorderStyle.FixedDialog;
 
         }
+
+        private void ClearStartPanelFields() {
+            try
+            {
+                _logger.Info("Clearing start panel fields.");
+                txtTemperC1.Text = string.Empty;
+                txtTemperE1.Text = string.Empty;
+                txtTemperP1.Text = string.Empty;
+                txtTemperC2.Text = string.Empty;
+                txtTemperE2.Text = string.Empty;
+                txtTemperP2.Text = string.Empty;
+
+                txtCurrJ1.Text = string.Empty;
+                txtCurrJ2.Text = string.Empty;
+                txtExtJ1.Text = string.Empty;
+                txtExtJ2.Text = string.Empty;
+                txtPrevJ1.Text = string.Empty;
+                txtPrevJ2.Text = string.Empty;
+
+                txtDie1.Text = string.Empty;
+                txtDie2.Text = string.Empty;
+                txtdieP1.Text = string.Empty;
+                txtdieP2.Text = string.Empty;
+                txtdieE1.Text = string.Empty;
+                txtdieE2.Text = string.Empty;
+
+                txtCpos1.Text = string.Empty;
+                txtCpos2.Text = string.Empty;
+                txtPpos1.Text = string.Empty;
+                txtPpos2.Text = string.Empty;
+                txtEpos1.Text = string.Empty;
+                txtEpos2.Text = string.Empty;
+
+                chkboxCStackplan1.Checked = false;
+                chkboxCStackplan2.Checked = false;
+                chkboxPStackplan1.Checked = false;
+                chkboxPStackplan2.Checked = false;
+                chkboxEStackplan1.Checked = false;
+                chkboxEStackplan2.Checked = false;
+
+                txtTqtyC1.Text = string.Empty;
+                txtTqtyC2.Text = string.Empty;
+                txtTqtyP1.Text = string.Empty;
+                txtTqtyP2.Text = string.Empty;
+                txtTqtyE1.Text = string.Empty;
+                txtTqtyE2.Text = string.Empty;
+
+                txtIBC1.Text = string.Empty;
+                txtIBC2.Text = string.Empty;
+                txtIBP1.Text = string.Empty;
+                txtIBP2.Text = string.Empty;
+                txtIBE1.Text = string.Empty;
+                txtIBE2.Text = string.Empty;
+
+                txtCsawQTY1.Text = string.Empty;
+                txtCsawQTY2.Text = string.Empty;
+                txtPsawQTY1.Text = string.Empty;
+                txtPsawQTY2.Text = string.Empty;
+                txtEsawQTY1.Text = string.Empty;
+                txtEsawQTY2.Text = string.Empty;
+
+                txtLbasketC1.Text = string.Empty;
+                txtLbasketC2.Text = string.Empty;
+                txtLbasketP1.Text = string.Empty;
+                txtLbasketP2.Text = string.Empty;
+                txtLbasketE1.Text = string.Empty;
+                txtLbasketE2.Text = string.Empty;
+
+                txtLayerIDC1.Text = string.Empty;
+                txtLayerIDC2.Text = string.Empty;
+                txtLayerIDP1.Text = string.Empty;
+                txtLayerIDP2.Text = string.Empty;
+                txtLayerIDE1.Text = string.Empty;
+                txtLayerIDE2.Text = string.Empty;
+                _logger.Info("Start panel fields cleared successfully.");
+                MessageBox.Show(
+                    "Start panel fields have been cleared.",
+                    "Fields Cleared",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while clearing start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error clearing start panel fields: " + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished clearing start panel fields.");
+                _logger.Dispose();
+            }
 
         private async Task LoadGridAsync(
             DataGridView targetGridView,
@@ -118,6 +236,26 @@ namespace Stackplan_loadtest
                 ISqlExecutionStrategy sqlExecutionStrategy = new SqlExecutionStrategy(deadlockRetry, _logger);
                 _gridUtilityService = new GridUtilityService();
                 _gridStyleService = new GridStyleService();
+                _sawJobStatusService = new SawJobStatusService(
+                    settings.StackPlan.RawConnectionString,
+                    sqlExecutionStrategy);
+
+                _basketLookupService = new BasketLookupService(
+                    settings.StackPlan.RawConnectionString,
+                    sqlExecutionStrategy);
+
+                _workOrderLookupService = new WorkOrderLookupService(
+                    settings.StackPlan.RawConnectionString,
+                    settings.Edw.RawConnectionString,
+                    sqlExecutionStrategy);
+
+                _stackPlanLookupService = new StackPlanLookupService(
+                    settings.StackPlan.RawConnectionString,
+                    sqlExecutionStrategy);
+
+                _startPanelOrchestrator = new StartPanelOrchestrator(
+                    _sawJobStatusService,
+                    _workOrderLookupService);
 
                 _epicsProductionUpsertService = new EpicsProductionUpsertService(
                     settings.StackPlan.RawConnectionString,
@@ -192,9 +330,23 @@ namespace Stackplan_loadtest
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e) {
-            _gridLoadCancellationTokenSource?.Cancel();
-            _gridLoadCancellationTokenSource?.Dispose();
-            base.OnFormClosing(e);
+            try
+            {
+                _logger.Info("Application is closing.");
+
+                _gridLoadCancellationTokenSource?.Cancel();
+                _gridLoadCancellationTokenSource?.Dispose();
+                base.OnFormClosing(e);
+            }
+            catch (Exception ex)
+            {
+                _logger?.Error("Error during form closing", ex);
+                base.OnFormClosing(e);
+            }
+            finally
+            {
+                _logger.Dispose();
+            }
         }
 
         private CancellationToken BeginGridLoad() {
@@ -205,22 +357,32 @@ namespace Stackplan_loadtest
         }
 
         private void Form1_Load(object sender, EventArgs e) {
-            StartPosition = FormStartPosition.CenterScreen;
-            Text = "Stack Plan backend data Processing";
-            autoRunTimer = new SysTimer.Timer
+            try
             {
-                Interval = 3 * 60 * 1000 // 5 minutes in milliseconds changed to 3 minutes
-            };
-            autoRunTimer.Tick += AutoRunTimer_Tick;
-            autoRunTimer.Start();
+                StartPosition = FormStartPosition.CenterScreen;
+                Text = "Stack Plan backend data Processing";
+                autoRunTimer = new SysTimer.Timer
+                {
+                    Interval = 3 * 60 * 1000 // 5 minutes in milliseconds changed to 3 minutes
+                };
+                autoRunTimer.Tick += AutoRunTimer_Tick;
+                autoRunTimer.Start();
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during form load", ex);
+                _ = MessageBox.Show(
+                    "Error during form load: " + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Dispose();
+            }
         }
 
-
-        public class ProductionQuantities
-        {
-            public int QuantityInBaskets { get; set; }
-            public int TotalQuantity { get; set; }
-        }
         public class BasketUpdater
         {
             private readonly string _connectionString;
@@ -411,7 +573,32 @@ namespace Stackplan_loadtest
 
 
         private void button1_Click(object sender, EventArgs e) {
-            RunLoadStepButton1();
+            try
+            {
+                _logger.Info("Button 1 clicked - starting load step 1.");
+
+                RunLoadStepButton1();
+                _logger.Info("Button 1 load step process completed successfully.");
+                MessageBox.Show(
+                    "Load step 1 completed successfully.",
+                    "Load Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during load step 1", ex);
+                MessageBox.Show(
+                    "Load step 1 failed: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Button 1 load step process ended.");
+                _logger.Dispose();
+            }
         }
 
 
@@ -926,443 +1113,221 @@ namespace Stackplan_loadtest
                 _logger.Dispose();
             }
         }
-        private string GetCurrentJobNumber(string query) {
 
 
-            using (SqlConnection connection = new SqlConnection(settings.StackPlan.RawConnectionString))
-            using (SqlCommand command = new SqlCommand(query, connection))
-            {
-                connection.Open();
 
-                using (SqlDataReader reader = command.ExecuteReader())
-                {
-                    if (reader.Read())
-                    {
-                        string sonum = reader["SONUM"].ToString();
-                        string soitemnum = reader["SOITEMNUM"].ToString();
-                        string lot = reader["LOT"].ToString();
-
-                        return $"{sonum}-{soitemnum}-{lot}";
-                    }
-                    else
-                    {
-                        return "No Active Job.";
-                    }
-                }
-            }
-        }
-        private string GetDieNumberPrefix(string newsonum, string PServer) {
-            if (string.IsNullOrWhiteSpace(newsonum) || !newsonum.Contains("-"))
-            {
-                return null;
-            }
-
-            string dieNumPrefix = null;
-
-            string sqlQuery = $@"
-        DECLARE @newsonum NVARCHAR(50) = @input;
-        DECLARE @wo_item NVARCHAR(50) = LEFT(@newsonum, LEN(@newsonum) - CHARINDEX('-', REVERSE(@newsonum)));
-        DECLARE @wo_lot INT = CAST(RIGHT(@newsonum, CHARINDEX('-', REVERSE(@newsonum)) - 1) AS INT);
-
-        SELECT TOP (1)
-            CASE 
-                WHEN CHARINDEX('-', die_num) > 0 
-                THEN LEFT(die_num, CHARINDEX('-', die_num) - 1)
-                ELSE die_num
-            END AS dienum
-        FROM [{PServer}].[APEX].[dbo].[V_WORKORDER]
-        WHERE wo_item = @wo_item
-          AND wo_lot = @wo_lot;
-    ";
-
-
-            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
-            {
-                _ = cmd.Parameters.AddWithValue("@input", newsonum);
-
-                try
-                {
-                    conn.Open();
-                    using (SqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        if (reader.Read())
-                        {
-                            dieNumPrefix = reader["dienum"].ToString();
-                        }
-                    }
-                }
-                catch (Exception)
-                {
-                }
-            }
-
-            return dieNumPrefix;
-        }
-        private string GetPCS_NUM(string newsonum, string PServer) {
-            if (string.IsNullOrWhiteSpace(newsonum) || !newsonum.Contains("-"))
-            {
-                return null;
-            }
-
-            string PCSNumPrefix = null;
-
-            string sqlQuery = $@"
-        DECLARE @newsonum NVARCHAR(50) = @input;
-        DECLARE @wo_item NVARCHAR(50) = LEFT(@newsonum, LEN(@newsonum) - CHARINDEX('-', REVERSE(@newsonum)));
-        DECLARE @wo_lot INT = CAST(RIGHT(@newsonum, CHARINDEX('-', REVERSE(@newsonum)) - 1) AS INT);
-
-        SELECT TOP (1)
-            PCS_NUM
-        FROM [{PServer}].[APEX].[dbo].[V_WORKORDER]
-        WHERE wo_item = @wo_item
-          AND wo_lot = @wo_lot;
-    ";
-
-
-            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
-            {
-                _ = cmd.Parameters.AddWithValue("@input", newsonum);
-
-                try
-                {
-                    conn.Open();
-                    using (SqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        if (reader.Read())
-                        {
-                            PCSNumPrefix = reader["PCS_NUM"].ToString();
-                        }
-                    }
-                }
-                catch (Exception)
-                {
-                }
-            }
-
-            return PCSNumPrefix;
-        }
         private void btnStartP2_Click(object sender, EventArgs e) {
-            button4_Click(sender, e);
-            string query = @"
-        SELECT TOP (1) [SONUM], [SOITEMNUM], [LOT]
-        FROM [SAE01PRESS02].[APEX].[dbo].[SAW_JOB]
-        WHERE START_DT IS NOT NULL AND STOP_DT IS NULL";
-
-            string newSOnum = GetCurrentJobNumber(query);
-            txtCurrJ2.Text = newSOnum;
-            query = @"
-         SELECT TOP (1) [SONUM],[SOITEMNUM],[LOT]
-         FROM [SAE01PRESS02].[APEX].[dbo].[SAW_JOB] 
-         WHERE START_DT IS NOT NULL AND STOP_DT IS NOT NULL ORDER BY STOP_DT DESC;";
-            newSOnum = GetCurrentJobNumber(query);
-            txtPrevJ2.Text = newSOnum;
-
-            query = @"
-        SELECT TOP (1) [SONUM], [SOITEMNUM], [LOT]
-        FROM [SAE01PRESS01].[APEX].[dbo].[SAW_JOB]
-        WHERE START_DT IS NOT NULL AND STOP_DT IS NULL";
-
-            newSOnum = GetCurrentJobNumber(query);
-            txtCurrJ1.Text = newSOnum;
-            query = @"
-         SELECT TOP (1) [SONUM],[SOITEMNUM],[LOT]
-         FROM [SAE01PRESS01].[APEX].[dbo].[SAW_JOB] 
-         WHERE START_DT IS NOT NULL AND STOP_DT IS NOT NULL ORDER BY STOP_DT DESC;";
-            string Sserver = "SAE01PRESS01";
-            newSOnum = GetCurrentJobNumber(query);
-            txtPrevJ1.Text = newSOnum;
-            string newsonum = txtCurrJ1.Text.Trim();
-            string dieNum = GetDieNumberPrefix(newsonum, Sserver);
-
-            if (!string.IsNullOrEmpty(dieNum))
+            try
             {
-                txtDie1.Text = dieNum;
-            }
-            Sserver = "SAE01PRESS02";
-            newsonum = txtCurrJ2.Text.Trim();
-            dieNum = GetDieNumberPrefix(newsonum, Sserver);
+                _logger.Info("Loading current and previous job information into start panel fields.");
+                ClearStartPanelFields();
 
-            if (!string.IsNullOrEmpty(dieNum))
+                StartPanelSnapshot snapshot = _startPanelOrchestrator.BuildSnapshot();
+
+                txtCurrJ1.Text = snapshot.CurrentJob1;
+                txtPrevJ1.Text = snapshot.PreviousJob1;
+                txtCurrJ2.Text = snapshot.CurrentJob2;
+                txtPrevJ2.Text = snapshot.PreviousJob2;
+
+                txtDie1.Text = snapshot.CurrentDie1 ?? string.Empty;
+                txtdieP1.Text = snapshot.PreviousDie1 ?? string.Empty;
+                txtDie2.Text = snapshot.CurrentDie2 ?? string.Empty;
+                txtdieP2.Text = snapshot.PreviousDie2 ?? string.Empty;
+
+                txtCsawQTY1.Text = snapshot.CurrentQty1 ?? string.Empty;
+                txtPsawQTY1.Text = snapshot.PreviousQty1 ?? string.Empty;
+                txtCsawQTY2.Text = snapshot.CurrentQty2 ?? string.Empty;
+                txtPsawQTY2.Text = snapshot.PreviousQty2 ?? string.Empty;
+
+                btnStartP1_Click(sender, e);
+                button5_Click(sender, e);
+                button20_Click(sender, e);
+                button22_Click(sender, e);
+                button13_Click(sender, e);
+                _logger.Info("Successfully loaded current and previous job information into start panel fields.");
+                _ = MessageBox.Show(
+                    "Current and previous job information loaded successfully.",
+                    "Load Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
             {
-                txtDie2.Text = dieNum;
+                _logger.Error("Error while loading current and previous job information into start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error loading press status: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
-            Sserver = "SAE01PRESS02";
-            newsonum = txtPrevJ2.Text.Trim();
-            dieNum = GetDieNumberPrefix(newsonum, Sserver);
-
-            if (!string.IsNullOrEmpty(dieNum))
+            finally
             {
-                txtdieP2.Text = dieNum;
+                _logger.Info("Finished attempt to load current and previous job information into start panel fields.");
+                _logger.Dispose();
             }
-            Sserver = "SAE01PRESS01";
-            newsonum = txtPrevJ1.Text.Trim();
-            dieNum = GetDieNumberPrefix(newsonum, Sserver);
-
-            if (!string.IsNullOrEmpty(dieNum))
-            {
-                txtdieP1.Text = dieNum;
-            }
-            Sserver = "SAE01PRESS01";
-
-            newsonum = txtCurrJ1.Text.Trim();
-            string PCSNum = GetPCS_NUM(newsonum, Sserver);
-
-            if (!string.IsNullOrEmpty(PCSNum))
-            {
-                txtCsawQTY1.Text = PCSNum;
-            }
-            Sserver = "SAE01PRESS01";
-
-            newsonum = txtPrevJ1.Text.Trim();
-            PCSNum = GetPCS_NUM(newsonum, Sserver);
-
-            if (!string.IsNullOrEmpty(PCSNum))
-            {
-                txtPsawQTY1.Text = PCSNum;
-            }
-            Sserver = "SAE01PRESS02";
-
-            newsonum = txtCurrJ2.Text.Trim();
-            PCSNum = GetPCS_NUM(newsonum, Sserver);
-
-            if (!string.IsNullOrEmpty(PCSNum))
-            {
-                txtCsawQTY2.Text = PCSNum;
-            }
-            Sserver = "SAE01PRESS02";
-
-            newsonum = txtPrevJ2.Text.Trim();
-            PCSNum = GetPCS_NUM(newsonum, Sserver);
-
-            if (!string.IsNullOrEmpty(PCSNum))
-            {
-                txtPsawQTY2.Text = PCSNum;
-            }
-            btnStartP1_Click(sender, e);
-            button5_Click(sender, e);
-            button20_Click(sender, e);
-            button22_Click(sender, e);
-            button13_Click(sender, e);
         }
 
         private void button4_Click(object sender, EventArgs e) {
-
-            txtTemperC1.Text = string.Empty;
-            txtTemperE1.Text = string.Empty;
-            txtTemperP1.Text = string.Empty;
-            txtTemperC2.Text = string.Empty;
-            txtTemperE2.Text = string.Empty;
-            txtTemperP2.Text = string.Empty;
-
-            txtCurrJ1.Text = string.Empty;
-            txtCurrJ2.Text = string.Empty;
-            txtExtJ1.Text = string.Empty;
-            txtExtJ2.Text = string.Empty;
-            txtPrevJ1.Text = string.Empty;
-            txtPrevJ2.Text = string.Empty;
-
-            txtDie1.Text = string.Empty;
-            txtDie2.Text = string.Empty;
-            txtdieP1.Text = string.Empty;
-            txtdieP2.Text = string.Empty;
-            txtdieE1.Text = string.Empty;
-            txtdieE2.Text = string.Empty;
-
-            txtCpos1.Text = string.Empty;
-            txtCpos2.Text = string.Empty;
-            txtPpos1.Text = string.Empty;
-            txtPpos2.Text = string.Empty;
-            txtEpos1.Text = string.Empty;
-            txtEpos2.Text = string.Empty;
-
-            chkboxCStackplan1.Checked = false;
-            chkboxCStackplan2.Checked = false;
-            chkboxPStackplan1.Checked = false;
-            chkboxPStackplan2.Checked = false;
-            chkboxEStackplan1.Checked = false;
-            chkboxEStackplan2.Checked = false;
-
-            txtTqtyC1.Text = string.Empty;
-            txtTqtyC2.Text = string.Empty;
-            txtTqtyP1.Text = string.Empty;
-            txtTqtyP2.Text = string.Empty;
-            txtTqtyE1.Text = string.Empty;
-            txtTqtyE2.Text = string.Empty;
-
-            txtIBC1.Text = string.Empty;
-            txtIBC2.Text = string.Empty;
-            txtIBP1.Text = string.Empty;
-            txtIBP2.Text = string.Empty;
-            txtIBE1.Text = string.Empty;
-            txtIBE2.Text = string.Empty;
-
-            txtCsawQTY1.Text = string.Empty;
-            txtCsawQTY2.Text = string.Empty;
-            txtPsawQTY1.Text = string.Empty;
-            txtPsawQTY2.Text = string.Empty;
-            txtEsawQTY1.Text = string.Empty;
-            txtEsawQTY2.Text = string.Empty;
-
-
-            txtLbasketC1.Text = string.Empty;
-            txtLbasketC2.Text = string.Empty;
-            txtLbasketP1.Text = string.Empty;
-            txtLbasketP2.Text = string.Empty;
-            txtLbasketE1.Text = string.Empty;
-            txtLbasketE2.Text = string.Empty;
-
-            txtLayerIDC1.Text = string.Empty;
-            txtLayerIDC2.Text = string.Empty;
-            txtLayerIDP1.Text = string.Empty;
-            txtLayerIDP2.Text = string.Empty;
-            txtLayerIDE1.Text = string.Empty;
-            txtLayerIDE2.Text = string.Empty;
-
-
-
-
-
-
-        }
-        private string GetProductionOrder(string die, string sonum, int pressNum) {
-            string productionOrder = null;
-
-            string sqlQuery = @"
-        SELECT TOP 1 productionOrder 
-        FROM [StackPlan].[dbo].[epicsProduction2]
-        WHERE DIE = @die AND sonum = @sonum AND pressNum = @pressNum;
-    ";
-
-            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
+            try
             {
-                _ = cmd.Parameters.AddWithValue("@die", die);
-                _ = cmd.Parameters.AddWithValue("@sonum", sonum);
-                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
-
-                try
-                {
-                    conn.Open();
-                    using (SqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        if (reader.Read())
-                        {
-                            productionOrder = reader["productionOrder"].ToString();
-                        }
-                    }
-                }
-                catch (Exception)
-                {
-                }
+                _logger.Info("Clearing start panel fields as requested by user.");
+                ClearStartPanelFields();
+                _logger.Info("Start panel fields cleared successfully.");
+                MessageBox.Show(
+                    "Start panel fields cleared.",
+                    "Clear Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
             }
-
-            return productionOrder;
+            catch (Exception ex)
+            {
+                _logger.Error("Error while clearing start panel fields", ex);
+                MessageBox.Show(
+                    "Error clearing fields: " + ex.Message,
+                    "Clear Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Dispose();
+            }
         }
+
         private void UpdateProductionOrder(TextBox txtDie, TextBox txtCurrJ, int pressNum, TextBox txtCpos, CheckBox chkBox) {
-            string dieText = txtDie.Text.Trim();
-            string sonum = txtCurrJ.Text.Trim();
-
-            if (!int.TryParse(dieText, out int die))
+            try
             {
-                chkBox.Checked = false;
-                txtCpos.Text = "";
-                return;
+                _logger.Info($"Updating production order for die {txtDie.Text} and job {txtCurrJ.Text} on press {pressNum}.");
+                string dieText = txtDie.Text.Trim();
+                string soNum = txtCurrJ.Text.Trim();
+
+                if (!int.TryParse(dieText, out int die))
+                {
+                    chkBox.Checked = false;
+                    txtCpos.Text = string.Empty;
+                    return;
+                }
+
+                string productionOrder = _stackPlanLookupService.GetProductionOrder(die.ToString(), soNum, pressNum);
+
+                if (!string.IsNullOrWhiteSpace(productionOrder))
+                {
+                    txtCpos.Text = productionOrder;
+                    chkBox.Checked = true;
+                }
+                else
+                {
+                    txtCpos.Text = string.Empty;
+                    chkBox.Checked = false;
+                }
+                _logger.Info($"Finished updating production order for die {txtDie.Text} and job {txtCurrJ.Text} on press {pressNum}. Production order: {productionOrder}");
             }
-
-            string productionOrder = GetProductionOrder(die.ToString(), sonum, pressNum);
-
-            if (!string.IsNullOrEmpty(productionOrder))
+            catch (Exception ex)
             {
-                txtCpos.Text = productionOrder;
-                chkBox.Checked = true;
+                _logger.Error("Error while updating production order for die " + txtDie.Text, ex);
+
+
             }
-            else
+            finally
             {
-                txtCpos.Text = "";
-                chkBox.Checked = false;
+                _logger.Dispose();
+
             }
         }
-        private ProductionQuantities GetProductionQuantities(int die, string sonum, int pressNum) {
 
-            ProductionQuantities result = new ProductionQuantities();
-
-            string sqlQuery = @"
-        SELECT top 1 quantityInBaskets, totalQuantity 
-        FROM [StackPlan].[dbo].[epicsProduction2]
-        WHERE DIE = @die AND sonum = @sonum AND pressNum = @pressNum;
-    ";
-            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
-            {
-                _ = cmd.Parameters.AddWithValue("@die", die);
-                _ = cmd.Parameters.AddWithValue("@sonum", sonum);
-                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
-
-                try
-                {
-                    conn.Open();
-                    using (SqlDataReader reader = cmd.ExecuteReader())
-                    {
-
-                        if (reader.Read())
-                        {
-                            /* MessageBox.Show(
-                                 $"Raw Values:\nquantityInBaskets = {reader["quantityInBaskets"]}\ntotalQuantity = {reader["totalQuantity"]}",
-                                 "Debug");
-                            */
-                            result.QuantityInBaskets = reader["quantityInBaskets"] != DBNull.Value
-                                ? Convert.ToInt32(reader["quantityInBaskets"])
-                                : 0;
-
-                            result.TotalQuantity = reader["totalQuantity"] != DBNull.Value
-                                ? Convert.ToInt32(reader["totalQuantity"])
-                                : 0;
-                        }
-                        else
-                        {
-                        }
-                    }
-                }
-                catch (Exception)
-                {
-                }
-            }
-
-            return result;
-        }
         private void UpdateQuantities(TextBox txtDie, TextBox txtSonum, int pressNum, TextBox txtIBC, TextBox txtTqty) {
-            string dieText = txtDie.Text.Trim();
-            string sonum = txtSonum.Text.Trim();
-
-            if (!int.TryParse(dieText, out int die))
+            try
             {
-                txtIBC.Text = "";
-                txtTqty.Text = "";
-                return;
-            }
-            sonum = sonum.Trim();
-            ProductionQuantities quantities = GetProductionQuantities(die, sonum, pressNum);
+                _logger.Info($"Updating quantities for die {txtDie.Text} and job {txtSonum.Text} on press {pressNum}.");
 
-            txtIBC.Text = quantities.QuantityInBaskets.ToString();
-            txtTqty.Text = quantities.TotalQuantity.ToString();
+                string dieText = txtDie.Text.Trim();
+                string soNum = txtSonum.Text.Trim();
+
+                if (!int.TryParse(dieText, out int die))
+                {
+                    txtIBC.Text = string.Empty;
+                    txtTqty.Text = string.Empty;
+                    return;
+                }
+
+                ProductionQuantities quantities = _stackPlanLookupService.GetProductionQuantities(die, soNum, pressNum);
+
+                txtIBC.Text = quantities.QuantityInBaskets.ToString();
+                txtTqty.Text = quantities.TotalQuantity.ToString();
+                _logger.Info($"Finished updating quantities for die {txtDie.Text} and job {txtSonum.Text} on press {pressNum}. Quantity in baskets: {quantities.QuantityInBaskets}, Total quantity: {quantities.TotalQuantity}");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while updating quantities for die " + txtDie.Text, ex);
+            }
+            finally
+            {
+                _logger.Dispose();
+            }
         }
         private void btnStartP1_Click(object sender, EventArgs e) {
-            UpdateProductionOrder(txtDie1, txtCurrJ1, 1, txtCpos1, chkboxCStackplan1);
-            UpdateProductionOrder(txtDie2, txtCurrJ2, 2, txtCpos2, chkboxCStackplan2);
-            UpdateProductionOrder(txtdieP1, txtPrevJ1, 1, txtPpos1, chkboxPStackplan1);
-            UpdateProductionOrder(txtdieP2, txtPrevJ2, 2, txtPpos2, chkboxPStackplan2);
+            try
+            {
+                _logger.Info("Updating production orders based on current and previous job information from start panel fields.");
+                UpdateProductionOrder(txtDie1, txtCurrJ1, 1, txtCpos1, chkboxCStackplan1);
+                UpdateProductionOrder(txtDie2, txtCurrJ2, 2, txtCpos2, chkboxCStackplan2);
+                UpdateProductionOrder(txtdieP1, txtPrevJ1, 1, txtPpos1, chkboxPStackplan1);
+                UpdateProductionOrder(txtdieP2, txtPrevJ2, 2, txtPpos2, chkboxPStackplan2);
+                _logger.Info("Finished updating production orders based on current and previous job information from start panel fields.");
+                MessageBox.Show(
+                    "Production orders updated based on current and previous job information.",
+                    "Update Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while updating production orders based on current and previous job information", ex);
+                _ = MessageBox.Show(
+                    "Error updating production orders: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to update production orders based on current and previous job information.");
+                _logger.Dispose();
+            }
         }
 
         private void button5_Click(object sender, EventArgs e) {
-            UpdateQuantities(txtDie1, txtCurrJ1, 1, txtIBC1, txtTqtyC1);
-            UpdateQuantities(txtDie2, txtCurrJ2, 2, txtIBC2, txtTqtyC2); // optional second press
-            UpdateQuantities(txtdieP1, txtPrevJ1, 1, txtIBP1, txtTqtyP1);
-            UpdateQuantities(txtdieP2, txtPrevJ2, 2, txtIBP2, txtTqtyP2);
+            try
+            {
+                _logger.Info("Updating quantities based on current and previous job information from start panel fields.");
+
+                UpdateQuantities(txtDie1, txtCurrJ1, 1, txtIBC1, txtTqtyC1);
+                UpdateQuantities(txtDie2, txtCurrJ2, 2, txtIBC2, txtTqtyC2);
+                UpdateQuantities(txtdieP1, txtPrevJ1, 1, txtIBP1, txtTqtyP1);
+                UpdateQuantities(txtdieP2, txtPrevJ2, 2, txtIBP2, txtTqtyP2);
+                _logger.Info("Finished updating quantities based on current and previous job information from start panel fields.");
+                MessageBox.Show(
+                    "Quantities updated based on current and previous job information.",
+                    "Update Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while updating quantities based on current and previous job information", ex);
+                _ = MessageBox.Show(
+                    "Error updating quantities: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to update quantities based on current and previous job information.");
+                _logger.Dispose();
+            }
+
         }
-
-
         private void AdjustProductionOrder(
     TextBox txtPrevPos,
     TextBox txtCurrPos,
@@ -1775,270 +1740,120 @@ namespace Stackplan_loadtest
             btnStartP2_Click(sender, e);
         }
         private void InsertBothJobsIfMissing(
-    CheckBox chkboxCurr,
-    CheckBox chkboxPrev,
-    TextBox txtCpos,
-    TextBox txtPpos,
-    TextBox txtCurrSonum,
-    TextBox txtPrevSonum,
-    TextBox txtCurrDie,
-    TextBox txtPrevDie,
-    TextBox txtCurrQty,
-    TextBox txtPrevQty,
-    int pressNum) {
+            CheckBox chkboxCurr,
+            CheckBox chkboxPrev,
+            TextBox txtCpos,
+            TextBox txtPpos,
+            TextBox txtCurrSonum,
+            TextBox txtPrevSonum,
+            TextBox txtCurrDie,
+            TextBox txtPrevDie,
+            TextBox txtCurrQty,
+            TextBox txtPrevQty,
+            int pressNum) {
             if (chkboxCurr.Checked || chkboxPrev.Checked)
             {
-                return; // Only run if both checkboxes are unchecked
+                return;
             }
 
             txtPpos.Text = "1";
             txtCpos.Text = "2";
 
-            string prevSonum = txtPrevSonum.Text.Trim();
-            string prevDie = txtPrevDie.Text.Trim();
-            string prevQtyStr = txtPrevQty.Text.Trim();
-
-            string currSonum = txtCurrSonum.Text.Trim();
-            string currDie = txtCurrDie.Text.Trim();
-            string currQtyStr = txtCurrQty.Text.Trim();
-
-            if (!int.TryParse(prevQtyStr, out int prevQty) || !int.TryParse(currQtyStr, out int currQty))
+            if (!int.TryParse(txtPrevQty.Text.Trim(), out int prevQty) ||
+                !int.TryParse(txtCurrQty.Text.Trim(), out int currQty))
             {
                 return;
             }
 
-            string checkSql = @"
-        SELECT COUNT(*) 
-        FROM [StackPlan].[dbo].[epicsProduction2]
-        WHERE sonum = @sonum AND DIE = @die AND pressNum = @pressNum;
-    ";
+            bool prevInserted = _stackPlanLookupService.InsertJobIfMissing(
+                new StackPlanJobInsertRequest
+                {
+                    SoNum = txtPrevSonum.Text.Trim(),
+                    Die = txtPrevDie.Text.Trim(),
+                    Quantity = prevQty,
+                    ProductionOrder = 1,
+                    PressNum = pressNum
+                });
 
-            string insertSql = @"
-        INSERT INTO [StackPlan].[dbo].[epicsProduction2]
-            (sonum, DIE, totalQuantity, quantityInBaskets, productionOrder, pressNum,status,onNextLayer,doubleLength)
-        VALUES
-            (@sonum, @die, @qty, 0, @order, @pressNum,0,1,0);
-    ";
+            bool currInserted = _stackPlanLookupService.InsertJobIfMissing(
+                new StackPlanJobInsertRequest
+                {
+                    SoNum = txtCurrSonum.Text.Trim(),
+                    Die = txtCurrDie.Text.Trim(),
+                    Quantity = currQty,
+                    ProductionOrder = 2,
+                    PressNum = pressNum
+                });
 
-            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
+            if (prevInserted)
             {
-                conn.Open();
+                chkboxPrev.Checked = true;
+            }
 
-                void TryInsert(string sonum, string die, int qty, int order, string label, CheckBox chkbox) {
-                    using (SqlCommand checkCmd = new SqlCommand(checkSql, conn))
-                    {
-                        _ = checkCmd.Parameters.AddWithValue("@sonum", sonum);
-                        _ = checkCmd.Parameters.AddWithValue("@die", die);
-                        _ = checkCmd.Parameters.AddWithValue("@pressNum", pressNum);
-
-                        int exists = (int)checkCmd.ExecuteScalar();
-                        if (exists > 0)
-                        {
-                            return;
-                        }
-                    }
-
-                    using (SqlCommand insertCmd = new SqlCommand(insertSql, conn))
-                    {
-                        _ = insertCmd.Parameters.AddWithValue("@sonum", sonum);
-                        _ = insertCmd.Parameters.AddWithValue("@die", die);
-                        _ = insertCmd.Parameters.AddWithValue("@qty", qty);
-                        _ = insertCmd.Parameters.AddWithValue("@order", order);
-                        _ = insertCmd.Parameters.AddWithValue("@pressNum", pressNum);
-
-                        int rows = insertCmd.ExecuteNonQuery();
-                        if (rows > 0)
-                        {
-                            chkbox.Checked = true;
-                        }
-                    }
-                }
-
-                TryInsert(prevSonum, prevDie, prevQty, 1, "Previous", chkboxPrev);
-                TryInsert(currSonum, currDie, currQty, 2, "Current", chkboxCurr);
+            if (currInserted)
+            {
+                chkboxCurr.Checked = true;
             }
         }
 
         private void button12_Click(object sender, EventArgs e) {
-            InsertBothJobsIfMissing(chkboxCStackplan1, chkboxPStackplan1, txtCpos1, txtPpos1, txtCurrJ1, txtPrevJ1, txtDie1, txtdieP1, txtCsawQTY1, txtPsawQTY1, 1);
+            InsertBothJobsIfMissing(
+                chkboxCStackplan1, chkboxPStackplan1,
+                txtCpos1, txtPpos1,
+                txtCurrJ1, txtPrevJ1,
+                txtDie1, txtdieP1,
+                txtCsawQTY1, txtPsawQTY1,
+                1);
 
-            InsertBothJobsIfMissing(chkboxCStackplan2, chkboxPStackplan2, txtCpos2, txtPpos2, txtCurrJ2, txtPrevJ2, txtDie2, txtdieP2, txtCsawQTY2, txtPsawQTY2, 2);
+            InsertBothJobsIfMissing(
+                chkboxCStackplan2, chkboxPStackplan2,
+                txtCpos2, txtPpos2,
+                txtCurrJ2, txtPrevJ2,
+                txtDie2, txtdieP2,
+                txtCsawQTY2, txtPsawQTY2,
+                2);
+
             btnStartP2_Click(sender, e);
         }
-        private void LoadLastBasketId(string sqlServerName, TextBox targetTextBox) {
-            string sqlQuery = $@"
-        SELECT TOP 1
-            l.[BASKET_ID]
-        FROM [{sqlServerName}].[APEX].[dbo].[LAYER] l
-        JOIN (
-            SELECT TOP (1) ID AS SAW_JOB_ID, SONUM, SOITEMNUM, LOT
-            FROM [{sqlServerName}].[APEX].[dbo].[SAW_JOB]
-            WHERE START_DT IS NOT NULL AND STOP_DT IS NULL
-            ORDER BY START_DT DESC
-        ) sj ON l.SAW_JOB_ID = sj.SAW_JOB_ID
-        ORDER BY l.ID DESC;
-    ";
 
-            /* Choose connection string based on server
-            string connectionString = (sqlServerName == "SAE01PRESS01")
-                ? connectionString_press1
-                : (sqlServerName == "SAE01PRESS02")
-                    ? connectionString_press2
-                    : null;
-
-            if (connectionString == null)
-            {
-                MessageBox.Show("Invalid SQL Server name.");
-                return;
-            }
-            */
-            using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
-            {
-                try
-                {
-                    conn.Open();
-                    object result = cmd.ExecuteScalar();
-                    targetTextBox.Text = result != null && result != DBNull.Value ? result.ToString() : "";
-                }
-                catch (Exception)
-                {
-                }
-            }
-        }
-        private void LoadLastBasketIdlayer(string sqlServerName, TextBox targetTextBox) {
-            string sqlQuery = $@"
-        SELECT TOP 1
-            l.SAW_JOB_ID
-        FROM [{sqlServerName}].[APEX].[dbo].[LAYER] l
-        JOIN (
-            SELECT TOP (1) ID AS SAW_JOB_ID, SONUM, SOITEMNUM, LOT
-            FROM [{sqlServerName}].[APEX].[dbo].[SAW_JOB]
-            WHERE START_DT IS NOT NULL AND STOP_DT IS NULL
-            ORDER BY START_DT DESC
-        ) sj ON l.SAW_JOB_ID = sj.SAW_JOB_ID
-        ORDER BY l.ID DESC;
-    ";
-
-            /* Choose connection string based on server
-            string connectionString = (sqlServerName == "SAE01PRESS01")
-                ? connectionString_press1
-                : (sqlServerName == "SAE01PRESS02")
-                    ? connectionString_press2
-                    : null;
-
-            if (connectionString == null)
-            {
-                MessageBox.Show("Invalid SQL Server name.");
-                return;
-            }
-            */
-            using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
-            {
-                try
-                {
-                    conn.Open();
-                    object result = cmd.ExecuteScalar();
-                    targetTextBox.Text = result != null && result != DBNull.Value ? result.ToString() : "";
-                }
-                catch (Exception)
-                {
-                }
-            }
-        }
-        private void LoadLastCompletedBasketId(string sqlServerName, TextBox targetTextBox) {
-            string sqlQuery = $@"
-        SELECT TOP 1
-            l.[BASKET_ID]
-        FROM [{sqlServerName}].[APEX].[dbo].[LAYER] l
-        JOIN (
-            SELECT TOP (1) [ID] AS SAW_JOB_ID, [SONUM], [SOITEMNUM], [LOT]
-            FROM [{sqlServerName}].[APEX].[dbo].[SAW_JOB]
-            WHERE START_DT IS NOT NULL AND STOP_DT IS NOT NULL
-            ORDER BY STOP_DT DESC
-        ) sj ON l.SAW_JOB_ID = sj.SAW_JOB_ID
-        ORDER BY l.ID DESC;
-    ";
-
-            /* Determine which connection string to use
-            string connectionString = (sqlServerName == "SAE01PRESS01")
-                ? connectionString_press1
-                : (sqlServerName == "SAE01PRESS02")
-                    ? connectionString_press2
-                    : null;
-
-            if (string.IsNullOrEmpty(connectionString))
-            {
-                MessageBox.Show("Invalid SQL Server name.");
-                return;
-            }
-            */
-            using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
-            {
-                try
-                {
-                    conn.Open();
-                    object result = cmd.ExecuteScalar();
-                    targetTextBox.Text = result != null && result != DBNull.Value ? result.ToString() : "";
-                }
-                catch (Exception)
-                {
-                }
-            }
-        }
-        private void LoadLastCompletedBasketIdLayer(string sqlServerName, TextBox targetTextBox) {
-            string sqlQuery = $@"
-        SELECT TOP 1
-              l.SAW_JOB_ID
-        FROM [{sqlServerName}].[APEX].[dbo].[LAYER] l
-        JOIN (
-            SELECT TOP (1) [ID] AS SAW_JOB_ID, [SONUM], [SOITEMNUM], [LOT]
-            FROM [{sqlServerName}].[APEX].[dbo].[SAW_JOB]
-            WHERE START_DT IS NOT NULL AND STOP_DT IS NOT NULL
-            ORDER BY STOP_DT DESC
-        ) sj ON l.SAW_JOB_ID = sj.SAW_JOB_ID
-        ORDER BY l.ID DESC;
-    ";
-
-            /* Determine which connection string to use
-            string connectionString = (sqlServerName == "SAE01PRESS01")
-                ? connectionString_press1
-                : (sqlServerName == "SAE01PRESS02")
-                    ? connectionString_press2
-                    : null;
-
-            if (string.IsNullOrEmpty(connectionString))
-            {
-                MessageBox.Show("Invalid SQL Server name.");
-                return;
-            }
-            */
-            using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(sqlQuery, conn))
-            {
-                try
-                {
-                    conn.Open();
-                    object result = cmd.ExecuteScalar();
-                    targetTextBox.Text = result != null && result != DBNull.Value ? result.ToString() : "";
-                }
-                catch (Exception)
-                {
-                }
-            }
-        }
         private void button13_Click(object sender, EventArgs e) {
-            LoadLastBasketId("SAE01PRESS01", txtLbasketC1);
-            LoadLastBasketId("SAE01PRESS02", txtLbasketC2);
-            LoadLastCompletedBasketId("SAE01PRESS01", txtLbasketP1);
-            LoadLastCompletedBasketId("SAE01PRESS02", txtLbasketP2);
-            LoadLastCompletedBasketIdLayer("SAE01PRESS01", txtLayerIDP1);
-            LoadLastCompletedBasketIdLayer("SAE01PRESS02", txtLayerIDP2);
-            LoadLastBasketIdlayer("SAE01PRESS01", txtLayerIDC1);
-            LoadLastBasketIdlayer("SAE01PRESS02", txtLayerIDC2);
+            try
+            {
+                _logger.Info("Loading last basket and layer information for both presses.");
+                Cursor.Current = Cursors.WaitCursor;
 
+                LoadBasketLookupToTextBox(_basketLookupService.GetLastBasketId, "SAE01PRESS01", txtLbasketC1);
+                LoadBasketLookupToTextBox(_basketLookupService.GetLastBasketId, "SAE01PRESS02", txtLbasketC2);
+
+                LoadBasketLookupToTextBox(_basketLookupService.GetLastCompletedBasketId, "SAE01PRESS01", txtLbasketP1);
+                LoadBasketLookupToTextBox(_basketLookupService.GetLastCompletedBasketId, "SAE01PRESS02", txtLbasketP2);
+
+                LoadBasketLookupToTextBox(_basketLookupService.GetLastCompletedLayerId, "SAE01PRESS01", txtLayerIDP1);
+                LoadBasketLookupToTextBox(_basketLookupService.GetLastCompletedLayerId, "SAE01PRESS02", txtLayerIDP2);
+
+                LoadBasketLookupToTextBox(_basketLookupService.GetLastLayerId, "SAE01PRESS01", txtLayerIDC1);
+                LoadBasketLookupToTextBox(_basketLookupService.GetLastLayerId, "SAE01PRESS02", txtLayerIDC2);
+                MessageBox.Show(
+                    "Last basket and layer information loaded successfully.",
+                    "Load Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error loading basket and layer information for both presses", ex);
+                MessageBox.Show(
+                    "Error loading basket and layer information: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to load last basket and layer information for both presses.");
+                _logger.Dispose();
+                Cursor.Current = Cursors.Default;
+            }
         }
         private void UpdateProductionFromBasket(
             string pressServerName,
@@ -2467,127 +2282,44 @@ namespace Stackplan_loadtest
         }
         private void LoadTemperFromEpicsProduction(TextBox txtDie, TextBox txtSonum, int pressNum, TextBox txtTemperOut) {
             string die = txtDie.Text.Trim();
-            string sonum = txtSonum.Text.Trim();
+            string soNum = txtSonum.Text.Trim();
 
-            if (string.IsNullOrWhiteSpace(die) || string.IsNullOrWhiteSpace(sonum))
+            if (string.IsNullOrWhiteSpace(die) || string.IsNullOrWhiteSpace(soNum))
             {
+                txtTemperOut.Text = string.Empty;
                 return;
             }
 
-            string sql = @"
-        SELECT TOP 1 temper
-        FROM [StackPlan].[dbo].[epicsProduction2]
-        WHERE pressNum = @pressNum AND sonum = @sonum AND DIE = @die;
-    ";
-
-            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(sql, conn))
-            {
-                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
-                _ = cmd.Parameters.AddWithValue("@sonum", sonum);
-                _ = cmd.Parameters.AddWithValue("@die", die);
-
-                try
-                {
-                    conn.Open();
-                    object result = cmd.ExecuteScalar();
-                    if (result != null && result != DBNull.Value)
-                    {
-                        txtTemperOut.Text = result.ToString();
-                    }
-                    else
-                    {
-                        txtTemperOut.Text = ""; // or some default value
-                    }
-                }
-                catch (Exception)
-                {
-                    txtTemperOut.Text = "";
-                }
-            }
+            txtTemperOut.Text = _stackPlanLookupService.GetTemper(die, soNum, pressNum) ?? string.Empty;
         }
 
         private void button20_Click(object sender, EventArgs e) {
             LoadTemperFromEpicsProduction(txtDie1, txtCurrJ1, 1, txtTemperC1);
             LoadTemperFromEpicsProduction(txtdieP1, txtPrevJ1, 1, txtTemperP1);
-
             LoadTemperFromEpicsProduction(txtDie2, txtCurrJ2, 2, txtTemperC2);
             LoadTemperFromEpicsProduction(txtdieP2, txtPrevJ2, 2, txtTemperP2);
         }
         private void UpdateTemperForCurrentJob(
-      string pressServerName,
-      int pressNum,
-      TextBox txtSonum,
-      TextBox txtDie,
-      TextBox txtTemperOutput) {
-            string[] parts = txtSonum.Text.Trim().Split('-');
-            if (parts.Length < 3)
+          string pressServerName,
+          int pressNum,
+          TextBox txtSonum,
+          TextBox txtDie,
+          TextBox txtTemperOutput) {
+            string soNum = txtSonum.Text.Trim();
+            string die = txtDie.Text.Trim();
+
+            if (string.IsNullOrWhiteSpace(soNum) || string.IsNullOrWhiteSpace(die))
             {
-                txtTemperOutput.Text = "";
+                txtTemperOutput.Text = string.Empty;
                 return;
             }
 
-            string woItem = $"{parts[0]}-{parts[1]}";
-            if (!int.TryParse(parts[2], out int woLot))
+            string temperName = _workOrderLookupService.GetTemperName(soNum, pressServerName) ?? string.Empty;
+            txtTemperOutput.Text = temperName;
+
+            if (!string.IsNullOrWhiteSpace(temperName))
             {
-                txtTemperOutput.Text = "";
-                return;
-            }
-
-            string query = $@"
-        SELECT TOP 1 t.name AS TemperName
-        FROM [{pressServerName}].[APEX].[dbo].[V_WORKORDER] w
-        JOIN [{pressServerName}].[APEX].[dbo].[TEMPER] t ON t.id = w.temper_id
-        WHERE w.WO_ITEM = @woItem AND w.WO_LOT = @woLot;
-    ";
-
-            string temperName = "";
-
-            using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(query, conn))
-            {
-                _ = cmd.Parameters.AddWithValue("@woItem", woItem);
-                _ = cmd.Parameters.AddWithValue("@woLot", woLot);
-
-                try
-                {
-                    conn.Open();
-                    object result = cmd.ExecuteScalar();
-                    temperName = result?.ToString() ?? "";
-                    txtTemperOutput.Text = temperName;
-                }
-                catch (Exception)
-                {
-                    txtTemperOutput.Text = "";
-                    return;
-                }
-            }
-
-            if (!string.IsNullOrEmpty(temperName))
-            {
-                string updateSql = @"
-            UPDATE [StackPlan].[dbo].[epicsProduction2]
-            SET temper = @temper
-            WHERE sonum = @sonum AND DIE = @die AND pressNum = @pressNum;
-        ";
-
-                using (SqlConnection conn2 = new SqlConnection(settings.StackPlan.RawConnectionString))
-                using (SqlCommand cmd2 = new SqlCommand(updateSql, conn2))
-                {
-                    _ = cmd2.Parameters.AddWithValue("@temper", temperName);
-                    _ = cmd2.Parameters.AddWithValue("@sonum", txtSonum.Text.Trim());
-                    _ = cmd2.Parameters.AddWithValue("@die", txtDie.Text.Trim());
-                    _ = cmd2.Parameters.AddWithValue("@pressNum", pressNum);
-
-                    try
-                    {
-                        conn2.Open();
-                        _ = cmd2.ExecuteNonQuery();
-                    }
-                    catch (Exception)
-                    {
-                    }
-                }
+                _stackPlanLookupService.UpdateTemper(temperName, soNum, die, pressNum);
             }
         }
 
@@ -2597,6 +2329,7 @@ namespace Stackplan_loadtest
             {
                 UpdateTemperForCurrentJob("SAE01PRESS02", 2, txtCurrJ2, txtDie2, txtTemperC2);
             }
+
             if (chkboxPStackplan2.Checked)
             {
                 UpdateTemperForCurrentJob("SAE01PRESS02", 2, txtPrevJ2, txtdieP2, txtTemperP2);
@@ -2606,6 +2339,7 @@ namespace Stackplan_loadtest
             {
                 UpdateTemperForCurrentJob("SAE01PRESS01", 1, txtCurrJ1, txtDie1, txtTemperC1);
             }
+
             if (chkboxPStackplan1.Checked)
             {
                 UpdateTemperForCurrentJob("SAE01PRESS01", 1, txtPrevJ1, txtdieP1, txtTemperP1);

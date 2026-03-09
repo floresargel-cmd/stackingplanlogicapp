@@ -41,14 +41,18 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Constants\BasketLookupSqlScripts.cs" />
     <Compile Include="Constants\CompletedJobSqlScripts.cs" />
     <Compile Include="Constants\EpicsProductionSqlScripts.cs" />
     <Compile Include="Constants\LinkedServerSqlScripts.cs" />
     <Compile Include="Constants\ProductionSqlScripts.cs" />
     <Compile Include="Constants\ProfileSqlScripts.cs" />
     <Compile Include="Constants\SawJobSqlScripts.cs" />
+    <Compile Include="Constants\SawJobStatusSqlScripts.cs" />
     <Compile Include="Constants\SqlScripts.cs" />
+    <Compile Include="Constants\StackPlanLookupSqlScripts.cs" />
     <Compile Include="Constants\SyncSqlScripts.cs" />
+    <Compile Include="Constants\WorkOrderLookupSqlScripts.cs" />
     <Compile Include="Constants\WorkOrderSqlScripts.cs" />
     <Compile Include="Entities\DatabaseConfig.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
