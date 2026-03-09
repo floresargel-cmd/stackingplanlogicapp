@@ -389,7 +389,7 @@ namespace Stackplan_loadtest
         private void Form1_Load(object sender, EventArgs e) {
             try
             {
-                _logger.Info("Form load started.");
+
                 StartPosition = FormStartPosition.CenterScreen;
                 Text = "Stack Plan backend data Processing";
                 autoRunTimer = new SysTimer.Timer
@@ -398,22 +398,19 @@ namespace Stackplan_loadtest
                 };
                 autoRunTimer.Tick += AutoRunTimer_Tick;
                 autoRunTimer.Start();
-                _logger.Info("Auto-run timer started with 3 minute interval.");
+
 
             }
             catch (Exception ex)
             {
-                _logger.Error("Error during form load", ex);
+
                 _ = MessageBox.Show(
                     "Error during form load: " + ex.Message,
                     "Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
-            finally
-            {
-                _logger.Info("Form load process completed.");
-            }
+
         }
 
         private async void RunLoadStepButton1() {
