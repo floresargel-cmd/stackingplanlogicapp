@@ -9,8 +9,7 @@ using System.Data.SqlClient;
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Provides services for managing production order operations including reordering and basket management.
-    /// This service executes database operations within transactions to ensure data consistency.
+    /// Service responsible for managing production order operations including reordering and basket management.
     /// </summary>
     public sealed class ProductionOrderService : IProductionOrderService
     {
@@ -20,12 +19,12 @@ namespace StackPlan.Application.Services
         private readonly string _stackPlanConnectionString;
 
         /// <summary>
-        /// The strategy for executing SQL commands with retry logic and transaction support.
+        /// Strategy for executing SQL commands with transaction support.
         /// </summary>
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
 
         /// <summary>
-        /// The logger for recording service operations and diagnostics.
+        /// Logger instance for recording service operations and events.
         /// </summary>
         private readonly ILogger _logger;
 
@@ -33,8 +32,8 @@ namespace StackPlan.Application.Services
         /// Initializes a new instance of the <see cref="ProductionOrderService"/> class.
         /// </summary>
         /// <param name="stackPlanConnectionString">The database connection string for StackPlan operations.</param>
-        /// <param name="sqlExecutionStrategy">The strategy for executing SQL commands with transaction support.</param>
-        /// <param name="logger">The logger instance for recording operational information.</param>
+        /// <param name="sqlExecutionStrategy">The SQL execution strategy for managing database transactions.</param>
+        /// <param name="logger">The logger instance for recording service activity.</param>
         /// <exception cref="ArgumentNullException">
         /// Thrown when <paramref name="stackPlanConnectionString"/>, <paramref name="sqlExecutionStrategy"/>, 
         /// or <paramref name="logger"/> is null.
@@ -49,18 +48,16 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Reorders production orders for both press 1 and press 2, then resets all basket assignments to null.
-        /// This operation is executed within a single database transaction using ReadCommitted isolation level
-        /// to ensure data consistency across all operations.
+        /// Reorders production orders for both presses and resets all basket assignments within a single transaction.
         /// </summary>
         /// <remarks>
-        /// The method performs the following operations in sequence:
+        /// This method executes the following operations in sequence within a READ COMMITTED transaction:
         /// <list type="number">
         /// <item><description>Reorders production orders for press 1</description></item>
         /// <item><description>Reorders production orders for press 2</description></item>
         /// <item><description>Resets all basket assignments to null</description></item>
         /// </list>
-        /// All operations are executed with a 120-second timeout. An informational log entry is recorded upon completion.
+        /// The operation is logged upon successful completion.
         /// </remarks>
         public void ReorderProductionOrdersAndResetBaskets() {
             _sqlExecutionStrategy.ExecuteInTransaction(
@@ -81,15 +78,11 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Reorders production orders for a specific press within an existing database transaction.
+        /// Reorders production orders for a specific press within an active database transaction.
         /// </summary>
-        /// <param name="connection">The active SQL database connection.</param>
+        /// <param name="connection">The active SQL connection to the database.</param>
         /// <param name="transaction">The SQL transaction context for the operation.</param>
-        /// <param name="pressNum">The press number (1 or 2) for which to reorder production orders.</param>
-        /// <remarks>
-        /// This method executes a SQL script with a 120-second timeout and passes the press number as a parameter.
-        /// The operation is part of a larger transaction managed by the calling method.
-        /// </remarks>
+        /// <param name="pressNum">The press number (1 or 2) for which production orders should be reordered.</param>
         private void ReorderProductionOrderByPress(SqlConnection connection, SqlTransaction transaction, int pressNum) {
             _ = _sqlExecutionStrategy.ExecuteNonQuery(
                 connection,

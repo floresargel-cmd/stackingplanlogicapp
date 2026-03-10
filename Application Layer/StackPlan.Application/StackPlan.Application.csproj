@@ -55,11 +55,13 @@
     <Compile Include="Abstraction\IGridUtilityService.cs" />
     <Compile Include="Abstraction\ILinkedServerLengthSyncService.cs" />
     <Compile Include="Abstraction\IPostLoadProcessor.cs" />
+    <Compile Include="Abstraction\IPressWorkorderSyncService.cs" />
     <Compile Include="Abstraction\IProductionOrderAdjustmentService.cs" />
     <Compile Include="Abstraction\IProductionOrderService.cs" />
     <Compile Include="Abstraction\IProductionQueryService.cs" />
     <Compile Include="Abstraction\IProductionSyncService.cs" />
     <Compile Include="Abstraction\IProfileCodeSyncService.cs" />
+    <Compile Include="Abstraction\ISawJobLookupService.cs" />
     <Compile Include="Abstraction\ISawJobQueryService.cs" />
     <Compile Include="Abstraction\ISawJobStatusService.cs" />
     <Compile Include="Abstraction\ISqlExecutionStrategy.cs" />
@@ -72,6 +74,7 @@
     <Compile Include="Helper\Helper.cs" />
     <Compile Include="Models\JobNumberResult.cs" />
     <Compile Include="Models\ProductionQuantities.cs" />
+    <Compile Include="Models\SawJobInfo.cs" />
     <Compile Include="Models\StackPlanJobInsertRequestcs.cs" />
     <Compile Include="Models\StartPanelSnapshot.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -85,11 +88,13 @@
     <Compile Include="Services\GridStyleService.cs" />
     <Compile Include="Services\GridUtilityService .cs" />
     <Compile Include="Services\LinkedServerLengthSyncService.cs" />
+    <Compile Include="Services\PressWorkorderSyncService.cs" />
     <Compile Include="Services\ProductionOrderAdjustmentService.cs" />
     <Compile Include="Services\ProductionOrderService.cs" />
     <Compile Include="Services\ProductionQueryService.cs" />
     <Compile Include="Services\ProductionSyncService.cs" />
     <Compile Include="Services\ProfileCodeSyncService.cs" />
+    <Compile Include="Services\SawJobLookupService.cs" />
     <Compile Include="Services\SawJobQueryService.cs" />
     <Compile Include="Services\SawJobStatusService.cs" />
     <Compile Include="Services\StackPlanLookupService.cs" />

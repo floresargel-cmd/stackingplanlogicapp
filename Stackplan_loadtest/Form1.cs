@@ -25,6 +25,7 @@ namespace Stackplan_loadtest
 {
     public partial class Form1 : Form
     {
+        #region variables
         private SysTimer.Timer autoRunTimer;
         private AppDbSettings settings;
         private FileLogger _logger;
@@ -48,6 +49,9 @@ namespace Stackplan_loadtest
         private IProductionOrderAdjustmentService _productionOrderAdjustmentService;
         private bool _isAutoRunInProgress;
         private CancellationTokenSource _autoRunCts;
+        private ISawJobLookupService _sawJobLookupService;
+        private IPressWorkorderSyncService _pressWorkorderSyncService;
+        #endregion
 
         private Task RunMasterLoadAsync() {
             _ = RunbtnLoadDataAsync();
@@ -315,7 +319,10 @@ namespace Stackplan_loadtest
                 _sawJobStatusService = new SawJobStatusService(
                     settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy);
-
+                _sawJobLookupService = new SawJobLookupService(
+                    settings.Edw.RawConnectionString,
+                    sqlExecutionStrategy,
+                    _logger);
                 _productionOrderAdjustmentService = new ProductionOrderAdjustmentService(
                     settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy,
@@ -369,6 +376,10 @@ namespace Stackplan_loadtest
                     tableMaintenanceService,
                     postLoadProcessor);
 
+                _pressWorkorderSyncService = new PressWorkorderSyncService(
+                    settings.StackPlan.RawConnectionString,
+                    sqlExecutionStrategy,
+                    _logger);
 
                 _productionSyncService = new ProductionSyncService(
                    settings.StackPlan.RawConnectionString,
@@ -409,6 +420,7 @@ namespace Stackplan_loadtest
                 _logger.Info("Startup process completed.");
             }
         }
+
 
         protected override void OnFormClosing(FormClosingEventArgs e) {
             try
@@ -1457,6 +1469,8 @@ namespace Stackplan_loadtest
 
             return Task.CompletedTask;
         }
+
+
         private void btnStartP1_Click(object sender, EventArgs e) {
             try
             {
@@ -1711,6 +1725,52 @@ namespace Stackplan_loadtest
                 {
                 }
             }
+        }
+
+        private void LoadSawPanelData() {
+            if (Helper.ShouldLoadSawJob(txtLayerIDC2, txtLbasketC2, txtDie2))
+            {
+                Helper.PopulateSawJobFields(
+                    _sawJobLookupService.GetCurrentSawJob("SAE01PRESS02"),
+                    txtDie2,
+                    txtCurrJ2,
+                    txtCsawQTY2,
+                    txtTemperC2);
+            }
+
+            if (Helper.ShouldLoadSawJob(txtLayerIDP2, txtLbasketP2, txtdieP2))
+            {
+                Helper.PopulateSawJobFields(
+                    _sawJobLookupService.GetPreviousSawJob("SAE01PRESS02"),
+                    txtdieP2,
+                    txtPrevJ2,
+                    txtPsawQTY2,
+                    txtTemperP2);
+            }
+
+            if (Helper.ShouldLoadSawJob(txtLayerIDC1, txtLbasketC1, txtDie1))
+            {
+                Helper.PopulateSawJobFields(
+                    _sawJobLookupService.GetCurrentSawJob("SAE01PRESS01"),
+                    txtDie1,
+                    txtCurrJ1,
+                    txtCsawQTY1,
+                    txtTemperC1);
+            }
+
+            if (Helper.ShouldLoadSawJob(txtLayerIDP1, txtLbasketP1, txtdieP1))
+            {
+                Helper.PopulateSawJobFields(
+                    _sawJobLookupService.GetPreviousSawJob("SAE01PRESS01"),
+                    txtdieP1,
+                    txtPrevJ1,
+                    txtPsawQTY1,
+                    txtTemperP1);
+            }
+
+            _ = btnStartP1Asyn();
+            _ = button5Async();
+            _ = button13Async();
         }
 
         private void button8_Click(object sender, EventArgs e) {
@@ -2453,121 +2513,18 @@ namespace Stackplan_loadtest
                 _logger.Info("Finished attempt to start load button 17 async process.");
             }
         }
-        public void LoadSawJobData(
-      string sqlServerName,
-    TextBox txtLayerIDC2,
-    TextBox txtLbasketC2,
-    TextBox txtDie2,
-    TextBox txtCurrJ2,
-    TextBox txtCsawQTY2,
-    TextBox txtTemperC1) {
-            if (!string.IsNullOrWhiteSpace(txtLayerIDC2.Text) &&
-                !string.IsNullOrWhiteSpace(txtLbasketC2.Text) &&
-                string.IsNullOrWhiteSpace(txtDie2.Text))
-            {
 
-                string query = $@"
-            SELECT TOP (1)
-                d.name AS DIE,t.name AS Temper,
-                wo.WO_ITEM + '-' + wo.WO_LOT AS SONUM,
-                wo.PCS_NUM
-            FROM [{sqlServerName}].[APEX].[dbo].[SAW_JOB] sj
-            JOIN [{sqlServerName}].[APEX].[dbo].[PRESS_JOB] pj ON pj.id = sj.PRESS_JOB_ID
-            JOIN [{sqlServerName}].[APEX].[dbo].[WORKORDER] wo ON wo.id = pj.WORKORDER_ID
-            JOIN [{sqlServerName}].[APEX].[dbo].[DIE] d ON d.id = wo.DIE_ID
-            JOIN [{sqlServerName}].[APEX].[dbo].[TEMPER] t ON t.id = wo.TEMPER_ID
-            WHERE sj.START_DT IS NOT NULL AND sj.STOP_DT IS NULL;
-        ";
-
-                try
-                {
-                    using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
-                    using (SqlCommand cmd = new SqlCommand(query, conn))
-                    {
-                        conn.Open();
-                        using (SqlDataReader reader = cmd.ExecuteReader())
-                        {
-                            if (reader.Read())
-                            {
-                                txtDie2.Text = reader["DIE"].ToString();
-                                txtCurrJ2.Text = reader["SONUM"].ToString();
-                                txtCsawQTY2.Text = reader["PCS_NUM"].ToString();
-                                txtTemperC1.Text = reader["Temper"].ToString();
-                            }
-                        }
-                    }
-                }
-                catch (Exception)
-                {
-                }
-            }
-        }
-        public void LoadSawJobDataP(
-      string sqlServerName,
-    TextBox txtLayerIDC2,
-    TextBox txtLbasketC2,
-    TextBox txtDie2,
-    TextBox txtCurrJ2,
-    TextBox txtCsawQTY2,
-            TextBox txtTemperP1) {
-            if (!string.IsNullOrWhiteSpace(txtLayerIDC2.Text) &&
-                !string.IsNullOrWhiteSpace(txtLbasketC2.Text) &&
-                string.IsNullOrWhiteSpace(txtDie2.Text))
-            {
-
-                string query = $@"
-            SELECT TOP (1)
-                d.name AS DIE, t,name
-                wo.WO_ITEM + '-' + wo.WO_LOT AS SONUM,
-                wo.PCS_NUM
-            FROM [{sqlServerName}].[APEX].[dbo].[SAW_JOB] sj
-            JOIN [{sqlServerName}].[APEX].[dbo].[PRESS_JOB] pj ON pj.id = sj.PRESS_JOB_ID
-            JOIN [{sqlServerName}].[APEX].[dbo].[WORKORDER] wo ON wo.id = pj.WORKORDER_ID
-            JOIN [{sqlServerName}].[APEX].[dbo].[DIE] d ON d.id = wo.DIE_ID
-            JOIN [{sqlServerName}].[APEX].[dbo].[TEMPER] t ON t.id = wo.TEMPER_ID
-
-            WHERE sj.START_DT IS NOT NULL AND sj.STOP_DT IS NOT NULL;
-        ";
-
-                try
-                {
-                    using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
-                    using (SqlCommand cmd = new SqlCommand(query, conn))
-                    {
-                        conn.Open();
-                        using (SqlDataReader reader = cmd.ExecuteReader())
-                        {
-                            if (reader.Read())
-                            {
-                                txtDie2.Text = reader["DIE"].ToString();
-                                txtCurrJ2.Text = reader["SONUM"].ToString();
-                                txtCsawQTY2.Text = reader["PCS_NUM"].ToString();
-                                txtTemperP1.Text = reader["Temper"].ToString();
-                            }
-                        }
-                    }
-                }
-                catch (Exception)
-                {
-                }
-            }
-        }
-        private void button18_Click(object sender, EventArgs e) {
+        private Task button18Async() {
             try
             {
                 _logger.Info("Loading SAW job data for both presses based on start panel fields.");
-                LoadSawJobData("SAE01PRESS02", txtLayerIDC2, txtLbasketC2, txtDie2, txtCurrJ2, txtCsawQTY2, txtTemperC2);
-                LoadSawJobDataP("SAE01PRESS02", txtLayerIDP2, txtLbasketP2, txtdieP2, txtPrevJ2, txtPsawQTY2, txtTemperP2);
-                LoadSawJobData("SAE01PRESS01", txtLayerIDC1, txtLbasketC1, txtDie1, txtCurrJ1, txtCsawQTY1, txtTemperC1);
-                LoadSawJobDataP("SAE01PRESS01", txtLayerIDP1, txtLbasketP1, txtdieP1, txtPrevJ1, txtPsawQTY1, txtTemperP1);
-                btnStartP1_Click(sender, e);
-                _ = button5Async();
-                _ = button13Async();
+                LoadSawPanelData();
                 _logger.Info("Finished loading SAW job data for both presses based on start panel fields.");
             }
             catch (Exception ex)
             {
                 _logger.Error("Error while loading SAW job data for both presses based on start panel fields", ex);
+
                 _ = MessageBox.Show(
                     "Error loading SAW job data: " + ex.Message,
                     "Load Error",
@@ -2577,7 +2534,36 @@ namespace Stackplan_loadtest
             finally
             {
                 _logger.Info("Finished attempt to load SAW job data for both presses based on start panel fields.");
+            }
 
+            return Task.CompletedTask;
+        }
+
+        private void button18_Click(object sender, EventArgs e) {
+            try
+            {
+                _logger.Info("Button 18 clicked to load SAW job data for both presses based on start panel fields.");
+                _ = button18Async();
+                _ = MessageBox.Show(
+                    "SAW job data load process started. Please wait a few moments and check the log for progress.",
+                    "Process Started",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                _logger.Info("Button 18 process to load SAW job data for both presses based on start panel fields initiated successfully.");
+
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while starting load button 18 async process", ex);
+                _ = MessageBox.Show(
+                    "Error starting load process: " + ex.Message,
+                    "Process Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start load button 18 async process.");
             }
         }
         private async void AutoRunTimer_Tick(object sender, EventArgs e) {
@@ -3804,61 +3790,59 @@ INNER JOIN ToUpdate tu ON ep.tid = tu.tid;
             {
             }
         }
-        public void SyncPressWorkorders(string pressServer) {
 
-            string sql = $@"
-INSERT INTO [StackPlan].[dbo].[epicsProduction2] (
-      sonum,
-      pressnum,
-      die,
-      productionOrder,
-      totalQuantity,
-      length,
-      temper
-)
-SELECT 
-      (wo.wo_item + '-' + CAST(wo.wo_lot AS VARCHAR))           AS sonum,
-      wo.press_id                                               AS pressnum,
-      die.name                                                  AS die,
-      (
-         SELECT COALESCE(MAX(ep.productionOrder), 0) + 1
-         FROM [StackPlan].[dbo].[epicsProduction2] ep
-         WHERE ep.pressnum = wo.press_id
-      )                                                         AS productionOrder,
-      wo.pcs_num,
-      wo.pcs_len,
-      temper.name
-    
-FROM [{pressServer}].[APEX].[dbo].[V_WORKORDER_INFO] info
-JOIN [{pressServer}].[APEX].[dbo].[WORKORDER] wo 
-      ON wo.id = info.id
-LEFT JOIN [{pressServer}].[APEX].[dbo].[DIE] die 
-      ON wo.die_id = die.id
-LEFT JOIN [{pressServer}].[APEX].[dbo].[TEMPER] temper 
-      ON wo.temper_id = temper.id
-WHERE wo.READY = '1'
-  AND wo.WORKORDER_STATUS_ID IN ('1', '40')
-  AND NOT EXISTS (
-        SELECT 1 
-        FROM [StackPlan].[dbo].[epicsProduction2] ep
-        WHERE ep.sonum    = (wo.wo_item + '-' + CAST(wo.wo_lot AS VARCHAR))
-          AND ep.pressnum = wo.press_id
-          AND ep.die      = die.name
-  )
-ORDER BY wo.READY_DT;
-";
 
-            using (SqlConnection con = new SqlConnection(settings.StackPlan.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(sql, con))
+        private void SyncPressWorkordersForAllConfiguredServers() {
+            _pressWorkorderSyncService.SyncAllConfiguredPressWorkorders();
+        }
+
+        private Task button40Async() {
+            try
             {
-                con.Open();
-                int rows = cmd.ExecuteNonQuery();
+                _logger.Info("Starting sync of press workorders for all configured press servers.");
+                SyncPressWorkordersForAllConfiguredServers();
+                _logger.Info("Finished sync of press workorders for all configured press servers.");
             }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while syncing press workorders.", ex);
+
+                _ = MessageBox.Show(
+                    "Error syncing press workorders: " + ex.Message,
+                    "Sync Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+
+            return Task.CompletedTask;
         }
 
         private void button40_Click(object sender, EventArgs e) {
-            SyncPressWorkorders("SAE01PRESS01");
-            SyncPressWorkorders("SAE01PRESS02");
+            try
+            {
+                _logger.Info("Starting async sync of press workorders for all configured press servers.");
+                _ = button40Async();
+                _ = MessageBox.Show(
+                    "Press workorder sync initiated. Please check logs for completion status.",
+                    "Sync Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                _logger.Info("Async sync of press workorders for all configured press servers initiated.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while initiating async sync of press workorders.", ex);
+                _ = MessageBox.Show(
+                    "Error initiating async sync of press workorders: " + ex.Message,
+                    "Sync Initiation Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to initiate async sync of press workorders for all configured press servers.");
+            }
         }
     }
 }
