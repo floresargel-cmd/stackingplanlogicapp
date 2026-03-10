@@ -8,34 +8,16 @@ using DataIsolationLevel = System.Data.IsolationLevel;
 
 namespace StackPlan.Application.Services
 {
-    /// <summary>
-    /// Provides lookup and data manipulation services for stack plan operations.
-    /// </summary>
     public sealed class StackPlanLookupService : IStackPlanLookupService
     {
         private readonly string _stackPlanConnectionString;
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="StackPlanLookupService"/> class.
-        /// </summary>
-        /// <param name="stackPlanConnectionString">The database connection string for stack plan operations.</param>
-        /// <param name="sqlExecutionStrategy">The SQL execution strategy for database operations.</param>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="stackPlanConnectionString"/> or <paramref name="sqlExecutionStrategy"/> is null.
-        /// </exception>
         public StackPlanLookupService(string stackPlanConnectionString, ISqlExecutionStrategy sqlExecutionStrategy) {
             _stackPlanConnectionString = stackPlanConnectionString ?? throw new ArgumentNullException(nameof(stackPlanConnectionString));
             _sqlExecutionStrategy = sqlExecutionStrategy ?? throw new ArgumentNullException(nameof(sqlExecutionStrategy));
         }
 
-        /// <summary>
-        /// Retrieves the production order for the specified die, sales order number, and press number.
-        /// </summary>
-        /// <param name="die">The die identifier.</param>
-        /// <param name="soNum">The sales order number.</param>
-        /// <param name="pressNum">The press number.</param>
-        /// <returns>The production order as a string, or null if no matching record is found.</returns>
         public string GetProductionOrder(string die, string soNum, int pressNum) {
             DataTable table = _sqlExecutionStrategy.FillDataTable(
                 _stackPlanConnectionString,
@@ -51,16 +33,6 @@ namespace StackPlan.Application.Services
             return table.Rows.Count > 0 ? Convert.ToString(table.Rows[0]["productionOrder"]) : null;
         }
 
-        /// <summary>
-        /// Retrieves the production quantities for the specified die, sales order number, and press number.
-        /// </summary>
-        /// <param name="die">The die identifier.</param>
-        /// <param name="soNum">The sales order number.</param>
-        /// <param name="pressNum">The press number.</param>
-        /// <returns>
-        /// A <see cref="ProductionQuantities"/> object containing quantity information, 
-        /// or an empty object if no matching record is found.
-        /// </returns>
         public ProductionQuantities GetProductionQuantities(int die, string soNum, int pressNum) {
             DataTable table = _sqlExecutionStrategy.FillDataTable(
                 _stackPlanConnectionString,
@@ -87,13 +59,6 @@ namespace StackPlan.Application.Services
             };
         }
 
-        /// <summary>
-        /// Retrieves the temper value for the specified die, sales order number, and press number.
-        /// </summary>
-        /// <param name="die">The die identifier.</param>
-        /// <param name="soNum">The sales order number.</param>
-        /// <param name="pressNum">The press number.</param>
-        /// <returns>The temper value as a string, or an empty string if no matching record is found.</returns>
         public string GetTemper(string die, string soNum, int pressNum) {
             DataTable table = _sqlExecutionStrategy.FillDataTable(
                 _stackPlanConnectionString,
@@ -109,16 +74,6 @@ namespace StackPlan.Application.Services
             return table.Rows.Count > 0 ? Convert.ToString(table.Rows[0]["temper"]) : string.Empty;
         }
 
-        /// <summary>
-        /// Updates the temper value for the specified sales order, die, and press number within a database transaction.
-        /// </summary>
-        /// <param name="temper">The new temper value to set.</param>
-        /// <param name="soNum">The sales order number.</param>
-        /// <param name="die">The die identifier.</param>
-        /// <param name="pressNum">The press number.</param>
-        /// <remarks>
-        /// This operation is executed within a transaction using <see cref="DataIsolationLevel.ReadCommitted"/> isolation level.
-        /// </remarks>
         public void UpdateTemper(string temper, string soNum, string die, int pressNum) {
             _sqlExecutionStrategy.ExecuteInTransaction(
                 _stackPlanConnectionString,
@@ -140,21 +95,6 @@ namespace StackPlan.Application.Services
                 DataIsolationLevel.ReadCommitted);
         }
 
-        /// <summary>
-        /// Inserts a new job into the database if it does not already exist, within a database transaction.
-        /// </summary>
-        /// <param name="request">The job insert request containing the job details.</param>
-        /// <returns>
-        /// <c>true</c> if the job was inserted successfully; <c>false</c> if the job already exists.
-        /// </returns>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="request"/> is null.
-        /// </exception>
-        /// <remarks>
-        /// This operation first checks if a job with the same sales order number, die, and press number exists.
-        /// If the job does not exist, it is inserted. The operation is executed within a transaction using 
-        /// <see cref="DataIsolationLevel.ReadCommitted"/> isolation level.
-        /// </remarks>
         public bool InsertJobIfMissing(StackPlanJobInsertRequest request) {
             return request == null
                 ? throw new ArgumentNullException(nameof(request))
@@ -197,5 +137,213 @@ namespace StackPlan.Application.Services
                 },
                 DataIsolationLevel.ReadCommitted);
         }
+
+        public void UpdateTotalQuantityIfSingle(
+            string currentTotalQuantityText,
+            string sawQuantityText,
+            string soNum,
+            string die,
+            int pressNum) {
+            if (!string.Equals(currentTotalQuantityText?.Trim(), "1", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (!int.TryParse(sawQuantityText?.Trim(), out int newTotalQty))
+            {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(soNum) || string.IsNullOrWhiteSpace(die))
+            {
+                return;
+            }
+
+            _sqlExecutionStrategy.ExecuteInTransaction(
+                _stackPlanConnectionString,
+                (connection, transaction) =>
+                {
+                    int rows = _sqlExecutionStrategy.ExecuteNonQuery(
+                        connection,
+                        transaction,
+                        StackPlanLookupSqlScripts.UpdateTotalQuantityIfCurrentIsSingle,
+                        120,
+                        parameters =>
+                        {
+                            SqlParameterMapper.Add(parameters, "@newQty", SqlDbType.Int, newTotalQty);
+                            SqlParameterMapper.Add(parameters, "@sonum", SqlDbType.VarChar, soNum.Trim(), 100);
+                            SqlParameterMapper.Add(parameters, "@die", SqlDbType.VarChar, die.Trim(), 50);
+                            SqlParameterMapper.Add(parameters, "@pressNum", SqlDbType.Int, pressNum);
+                        });
+
+                    if (rows == 0)
+                    {
+                        throw new InvalidOperationException("No matching production row was found to update total quantity.");
+                    }
+                },
+                DataIsolationLevel.ReadCommitted);
+        }
+
+        public bool InsertPreviousJobIfMissing(
+           bool currentJobExistsInStackPlan,
+           bool previousJobExistsInStackPlan,
+           string currentPositionText,
+           string previousSoNum,
+           string previousDie,
+           string previousSawQtyText,
+           int pressNum) {
+            if (!currentJobExistsInStackPlan)
+            {
+                return false;
+            }
+
+            if (!int.TryParse(currentPositionText?.Trim(), out int currentPosition) || currentPosition < 1)
+            {
+                return false;
+            }
+
+            if (previousJobExistsInStackPlan || currentPosition == 1)
+            {
+                return false;
+            }
+
+            if (!int.TryParse(previousSawQtyText?.Trim(), out int totalQty))
+            {
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(previousSoNum) || string.IsNullOrWhiteSpace(previousDie))
+            {
+                return false;
+            }
+
+            int newPreviousPosition = currentPosition - 1;
+
+            return _sqlExecutionStrategy.ExecuteInTransaction(
+                _stackPlanConnectionString,
+                (connection, transaction) =>
+                {
+                    int count = _sqlExecutionStrategy.ExecuteScalar<int>(
+                        connection,
+                        transaction,
+                        StackPlanLookupSqlScripts.CheckJobExists,
+                        120,
+                        parameters =>
+                        {
+                            SqlParameterMapper.Add(parameters, "@sonum", SqlDbType.VarChar, previousSoNum.Trim(), 100);
+                            SqlParameterMapper.Add(parameters, "@die", SqlDbType.VarChar, previousDie.Trim(), 50);
+                            SqlParameterMapper.Add(parameters, "@pressNum", SqlDbType.Int, pressNum);
+                        });
+
+                    if (count > 0)
+                    {
+                        return false;
+                    }
+
+                    int rows = _sqlExecutionStrategy.ExecuteNonQuery(
+                        connection,
+                        transaction,
+                        StackPlanLookupSqlScripts.InsertPreviousJobIfMissing,
+                        120,
+                        parameters =>
+                        {
+                            SqlParameterMapper.Add(parameters, "@sonum", SqlDbType.VarChar, previousSoNum.Trim(), 100);
+                            SqlParameterMapper.Add(parameters, "@die", SqlDbType.VarChar, previousDie.Trim(), 50);
+                            SqlParameterMapper.Add(parameters, "@totalQty", SqlDbType.Int, totalQty);
+                            SqlParameterMapper.Add(parameters, "@productionOrder", SqlDbType.Int, newPreviousPosition);
+                            SqlParameterMapper.Add(parameters, "@pressNum", SqlDbType.Int, pressNum);
+                        });
+
+                    return rows == 0 ? throw new InvalidOperationException("Unable to insert the previous job row.") : true;
+                },
+                DataIsolationLevel.ReadCommitted);
+        }
+
+        public InsertCurrentJobResult InsertMissingCurrentJobIfPreviousExists(
+             bool previousJobExistsInStackPlan,
+             bool currentJobExistsInStackPlan,
+             string previousPositionText,
+             string currentSoNum,
+             string currentDie,
+             string currentSawQtyText,
+             int pressNum) {
+            InsertCurrentJobResult result = new InsertCurrentJobResult
+            {
+                Inserted = false,
+                NewCurrentPosition = 0
+            };
+
+            if (!previousJobExistsInStackPlan || currentJobExistsInStackPlan)
+            {
+                return result;
+            }
+
+            if (!int.TryParse(previousPositionText?.Trim(), out int previousPosition))
+            {
+                return result;
+            }
+
+            if (!int.TryParse(currentSawQtyText?.Trim(), out int totalQty))
+            {
+                return result;
+            }
+
+            if (string.IsNullOrWhiteSpace(currentSoNum) || string.IsNullOrWhiteSpace(currentDie))
+            {
+                return result;
+            }
+
+            int newCurrentPosition = previousPosition + 1;
+
+            return _sqlExecutionStrategy.ExecuteInTransaction(
+                _stackPlanConnectionString,
+                (connection, transaction) =>
+                {
+                    int exists = _sqlExecutionStrategy.ExecuteScalar<int>(
+                        connection,
+                        transaction,
+                        StackPlanLookupSqlScripts.CheckJobExists,
+                        120,
+                        parameters =>
+                        {
+                            SqlParameterMapper.Add(parameters, "@sonum", SqlDbType.VarChar, currentSoNum.Trim(), 100);
+                            SqlParameterMapper.Add(parameters, "@die", SqlDbType.VarChar, currentDie.Trim(), 50);
+                            SqlParameterMapper.Add(parameters, "@pressNum", SqlDbType.Int, pressNum);
+                        });
+
+                    if (exists > 0)
+                    {
+                        return new InsertCurrentJobResult
+                        {
+                            Inserted = false,
+                            NewCurrentPosition = newCurrentPosition
+                        };
+                    }
+
+                    int rows = _sqlExecutionStrategy.ExecuteNonQuery(
+                        connection,
+                        transaction,
+                        StackPlanLookupSqlScripts.InsertMissingJob,
+                        120,
+                        parameters =>
+                        {
+                            SqlParameterMapper.Add(parameters, "@sonum", SqlDbType.VarChar, currentSoNum.Trim(), 100);
+                            SqlParameterMapper.Add(parameters, "@die", SqlDbType.VarChar, currentDie.Trim(), 50);
+                            SqlParameterMapper.Add(parameters, "@qty", SqlDbType.Int, totalQty);
+                            SqlParameterMapper.Add(parameters, "@order", SqlDbType.Int, newCurrentPosition);
+                            SqlParameterMapper.Add(parameters, "@pressNum", SqlDbType.Int, pressNum);
+                        });
+
+                    return rows == 0
+                        ? throw new InvalidOperationException("Unable to insert the current job row.")
+                        : new InsertCurrentJobResult
+                        {
+                            Inserted = true,
+                            NewCurrentPosition = newCurrentPosition
+                        };
+                },
+                DataIsolationLevel.ReadCommitted);
+        }
     }
 }
+

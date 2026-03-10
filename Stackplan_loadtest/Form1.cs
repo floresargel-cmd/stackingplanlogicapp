@@ -59,6 +59,7 @@ namespace Stackplan_loadtest
         }
 
         private async Task RunAutoWorkflowAsync(CancellationToken cancellationToken = default) {
+            _logger.Info("****************************** Starting auto-run workflow ******************************");
             if (_isAutoRunInProgress)
             {
                 _logger.Info("Auto-run skipped because a run is already in progress.");
@@ -88,14 +89,14 @@ namespace Stackplan_loadtest
         {
             () => ExecuteUiStepAsync(() => RunLoadButton17Async(), 1, cancellationToken),
             () => ExecuteUiStepAsync(() => btnStartP2Async(), 2, cancellationToken),
-            () => ExecuteUiStepAsync(() => button18Async(), 3, cancellationToken)//,
-            //() => ExecuteUiStepAsync(() => SyncPressWorkordersAsync(), 4, cancellationToken),
-            //() => ExecuteUiStepAsync(() => AdjustProductionOrdersAsync(), 5, cancellationToken),
-            //() => ExecuteUiStepAsync(() => AdjustPreviousJobsAsync(), 6, cancellationToken),
-            //() => ExecuteUiStepAsync(() => AdjustPreviousJobsNegativeAsync(), 7, cancellationToken),
-            //() => ExecuteUiStepAsync(() => UpdateSingleTotalQuantitiesAsync(), 8, cancellationToken),
-            //() => ExecuteUiStepAsync(() => InsertPreviousJobsIfMissingAsync(), 9, cancellationToken),
-            //() => ExecuteUiStepAsync(() => InsertMissingCurrentJobsAsync(), 10, cancellationToken),
+            () => ExecuteUiStepAsync(() => button18Async(), 3, cancellationToken),
+            () => ExecuteUiStepAsync(() => button40Async(), 4, cancellationToken),
+            () => ExecuteUiStepAsync(() => button6Async(), 5, cancellationToken),
+            () => ExecuteUiStepAsync(() => button7Async(), 6, cancellationToken),
+            () => ExecuteUiStepAsync(() => button8Async(), 7, cancellationToken),
+            () => ExecuteUiStepAsync(() => button9Async(), 8, cancellationToken),
+            () => ExecuteUiStepAsync(() => button10Async(), 9, cancellationToken),
+            () => ExecuteUiStepAsync(() => button11Async(), 10, cancellationToken)//,
             //() => ExecuteUiStepAsync(() => InsertBothJobsIfMissingAsync(), 11, cancellationToken),
             //() => ExecuteUiStepAsync(() => UpdateCurrentBasketShiftStatusesAsync(), 12, cancellationToken),
             //() => ExecuteUiStepAsync(() => MarkAdminForUpdateAsync(), 13, cancellationToken),
@@ -135,6 +136,7 @@ namespace Stackplan_loadtest
             {
                 _isAutoRunInProgress = false;
             }
+            _logger.Info("****************************** Auto-run workflow completed ******************************");
         }
 
         private async Task ExecuteUiStepAsync(Func<Task> action, int stepNumber, CancellationToken cancellationToken) {
@@ -1274,30 +1276,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Starting load of current and previous job information into start panel fields as requested by user.");
-                ClearStartPanelFields();
-
-                StartPanelSnapshot snapshot = _startPanelOrchestrator.BuildSnapshot();
-
-                txtCurrJ1.Text = snapshot.CurrentJob1;
-                txtPrevJ1.Text = snapshot.PreviousJob1;
-                txtCurrJ2.Text = snapshot.CurrentJob2;
-                txtPrevJ2.Text = snapshot.PreviousJob2;
-
-                txtDie1.Text = snapshot.CurrentDie1 ?? string.Empty;
-                txtdieP1.Text = snapshot.PreviousDie1 ?? string.Empty;
-                txtDie2.Text = snapshot.CurrentDie2 ?? string.Empty;
-                txtdieP2.Text = snapshot.PreviousDie2 ?? string.Empty;
-
-                txtCsawQTY1.Text = snapshot.CurrentQty1 ?? string.Empty;
-                txtPsawQTY1.Text = snapshot.PreviousQty1 ?? string.Empty;
-                txtCsawQTY2.Text = snapshot.CurrentQty2 ?? string.Empty;
-                txtPsawQTY2.Text = snapshot.PreviousQty2 ?? string.Empty;
-
-                _ = btnStartP1Asyn();
-                _ = button5Async();
-                _ = button20Async();
-                _ = button22Async();
-                _ = button13Async();
+                _ = RefreshStartPanelAsync();
                 _logger.Info("Finished loading current and previous job information into start panel fields successfully.");
 
             }
@@ -1587,7 +1566,8 @@ namespace Stackplan_loadtest
                 _logger.Info($"Adjust production order process ended for press {pressNum} based on previous position {txtPrevPos.Text} and current position {txtCurrPos.Text}.");
             }
         }
-        private void button6_Click(object sender, EventArgs e) {
+
+        private Task button6Async() {
             try
             {
                 _logger.Info("Adjusting production orders based on current and previous job positions from start panel fields.");
@@ -1608,6 +1588,34 @@ namespace Stackplan_loadtest
             finally
             {
                 _logger.Info("Finished attempt to adjust production orders based on current and previous job positions.");
+            }
+
+            return Task.CompletedTask;
+        }
+
+        private void button6_Click(object sender, EventArgs e) {
+            try
+            {
+                _logger.Info("Button 6 clicked to adjust production orders based on current and previous job positions from start panel fields.");
+                _ = button6Async();
+                _ = MessageBox.Show(
+                    "Production orders adjusted successfully if needed.",
+                    "Adjustment Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during button 6 process to adjust production orders based on current and previous job positions from start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error adjusting production orders: " + ex.Message,
+                    "Adjustment Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Button 6 process to adjust production orders based on current and previous job positions from start panel fields ended.");
             }
         }
 
@@ -1645,49 +1653,42 @@ namespace Stackplan_loadtest
         }
 
         private void AdjustPreviousJobIfNeededNeg(
-   TextBox txtCurrPos,
-   TextBox txtPrevPos,
-   TextBox txtPrevSonum,
-   TextBox txtPrevDie,
-   int pressNum) {
-            if (int.TryParse(txtCurrPos.Text.Trim(), out int currPos) &&
-                int.TryParse(txtPrevPos.Text.Trim(), out int prevPos) &&
-                prevPos != 0 && (prevPos - currPos) > 1)
+           TextBox txtCurrPos,
+           TextBox txtPrevPos,
+           TextBox txtPrevSonum,
+           TextBox txtPrevDie,
+           int pressNum) {
+            try
             {
-                string prevSonum = txtPrevSonum.Text.Trim();
-                string prevDie = txtPrevDie.Text.Trim();
-                int newProductionOrder = currPos - 1;
-
-                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-                using (SqlCommand cmd = new SqlCommand(@"
-            UPDATE [StackPlan].[dbo].[epicsProduction2]
-            SET productionOrder = @newProductionOrder
-            WHERE sonum = @prevSonum AND DIE = @prevDie AND pressNum = @pressNum;
-        ", conn))
+                _logger.Info($"Negatively adjusting previous job production order if needed based on current position {txtCurrPos.Text} and previous position {txtPrevPos.Text} for press {pressNum}.");
+                if (!int.TryParse(txtCurrPos.Text.Trim(), out int currentPosition) ||
+                    !int.TryParse(txtPrevPos.Text.Trim(), out int previousPosition))
                 {
-                    _ = cmd.Parameters.AddWithValue("@newProductionOrder", newProductionOrder);
-                    _ = cmd.Parameters.AddWithValue("@prevSonum", prevSonum);
-                    _ = cmd.Parameters.AddWithValue("@prevDie", prevDie);
-                    _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
-
-                    try
-                    {
-                        conn.Open();
-                        int rows = cmd.ExecuteNonQuery();
-                        if (rows > 0)
-                        {
-                        }
-                        else
-                        {
-                        }
-                    }
-                    catch (Exception)
-                    {
-                    }
+                    return;
                 }
+
+                _productionOrderAdjustmentService.AdjustPreviousJobIfNeededNegative(
+                    currentPosition,
+                    previousPosition,
+                    txtPrevSonum.Text.Trim(),
+                    txtPrevDie.Text.Trim(),
+                    pressNum);
+
+                _logger.Info($"Finished negatively adjusting previous job production order if needed based on current position {txtCurrPos.Text} and previous position {txtPrevPos.Text} for press {pressNum}.");
             }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while negatively adjusting previous job production order based on current and previous positions", ex);
+                _ = MessageBox.Show(
+                    "Error while negatively adjusting previous job: " + ex.Message,
+                    "Adjustment Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally { _logger.Info($"Negatively adjust previous job production order if needed process ended for press {pressNum} based on current position {txtCurrPos.Text} and previous position {txtPrevPos.Text}."); }
         }
-        private void button7_Click(object sender, EventArgs e) {
+
+        private Task button7Async() {
             try
             {
                 _logger.Info("Adjusting previous job production orders if needed based on current and previous job positions from start panel fields.");
@@ -1708,6 +1709,37 @@ namespace Stackplan_loadtest
             {
                 _logger.Info("Finished attempt to adjust previous job production orders based on current and previous job positions.");
             }
+
+            return Task.CompletedTask;
+        }
+
+        private void button7_Click(object sender, EventArgs e) {
+            try
+            {
+                _logger.Info("Button 7 clicked to adjust previous job production orders if needed based on current and previous job positions from start panel fields.");
+                _ = button7Async();
+                _ = MessageBox.Show(
+                    "Previous job production orders adjusted successfully if needed.",
+                    "Adjustment Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                _logger.Info("Button 7 process to adjust previous job production orders based on current and previous job positions from start panel fields completed successfully.");
+
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during button 7 process to adjust previous job production orders based on current and previous job positions from start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error adjusting previous job production orders: " + ex.Message,
+                    "Adjustment Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Button 7 process to adjust previous job production orders based on current and previous job positions from start panel fields ended.");
+            }
+
         }
         private void MarkUserForUpdate(string login) {
             string updateUserQuery = "UPDATE users SET needsupdate = 1 WHERE login = @login";
@@ -1772,76 +1804,83 @@ namespace Stackplan_loadtest
             _ = button5Async();
             _ = button13Async();
         }
+        private Task button8Async() {
+            try
+            {
+                _logger.Info("Adjusting previous job production orders (negative adjustment) if needed based on current and previous job positions from start panel fields.");
+
+                AdjustPreviousJobIfNeededNeg(txtCpos1, txtPpos1, txtPrevJ1, txtdieP1, 1);
+                AdjustPreviousJobIfNeededNeg(txtCpos2, txtPpos2, txtPrevJ2, txtdieP2, 2);
+
+                _logger.Info("Finished attempt to adjust previous job production orders (negative adjustment) if needed based on current and previous job positions.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while adjusting previous job production orders based on current and previous job positions (negative adjustment)", ex);
+
+                _ = MessageBox.Show(
+                    "Error adjusting previous job production orders: " + ex.Message,
+                    "Adjustment Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally { _logger.Info("Finished attempt to adjust previous job production orders (negative adjustment) based on current and previous job positions."); }
+            return Task.CompletedTask;
+        }
 
         private void button8_Click(object sender, EventArgs e) {
             try
             {
-                _logger.Info("Adjusting previous job production orders (negative adjustment) if needed based on current and previous job positions from start panel fields.");
-                AdjustPreviousJobIfNeededNeg(txtCpos1, txtPpos1, txtPrevJ1, txtdieP1, 1);
-                AdjustPreviousJobIfNeededNeg(txtCpos2, txtPpos2, txtPrevJ2, txtdieP2, 2);
-                _logger.Info("Finished attempt to adjust previous job production orders (negative adjustment) if needed based on current and previous job positions.");
-
-            }
-            catch (Exception)
-            {
-                _logger.Error("Error while adjusting previous job production orders based on current and previous job positions (negative adjustment)");
+                _logger.Info("Button 8 clicked to adjust previous job production orders (negative adjustment) if needed based on current and previous job positions from start panel fields.");
+                _ = button8Async();
+                _logger.Info("Button 8 process to adjust previous job production orders (negative adjustment) based on current and previous job positions from start panel fields completed successfully.");
                 _ = MessageBox.Show(
-                    "Error adjusting previous job production orders.",
+                    "Previous job production orders negatively adjusted successfully if needed.",
+                    "Adjustment Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during button 8 process to adjust previous job production orders (negative adjustment) based on current and previous job positions from start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error adjusting previous job production orders: " + ex.Message,
                     "Adjustment Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
             finally
             {
-                _logger.Dispose();
+                _logger.Info("Button 8 process to adjust previous job production orders (negative adjustment) based on current and previous job positions from start panel fields ended.");
             }
         }
+
         private void UpdateTotalQuantityIfSingleGeneric(
-    TextBox txtTqty,
-    TextBox txtSawQty,
-    TextBox txtSonum,
-    TextBox txtDie,
-    int pressNum) {
-            if (txtTqty.Text.Trim() != "1")
+            TextBox txtTqty,
+            TextBox txtSawQty,
+            TextBox txtSonum,
+            TextBox txtDie,
+            int pressNum) {
+            try
             {
-                return;
+                _stackPlanLookupService.UpdateTotalQuantityIfSingle(
+                    txtTqty.Text,
+                    txtSawQty.Text,
+                    txtSonum.Text,
+                    txtDie.Text,
+                    pressNum);
             }
-
-            if (!int.TryParse(txtSawQty.Text.Trim(), out int newTotalQty))
+            catch (Exception ex)
             {
-                return;
-            }
-
-            string sonum = txtSonum.Text.Trim();
-            string die = txtDie.Text.Trim();
-
-            string updateQuery = @"
-        UPDATE [StackPlan].[dbo].[epicsProduction2]
-        SET totalQuantity = @newQty
-        WHERE sonum = @sonum AND DIE = @die AND pressNum = @pressNum;
-    ";
-
-            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(updateQuery, conn))
-            {
-                _ = cmd.Parameters.AddWithValue("@newQty", newTotalQty);
-                _ = cmd.Parameters.AddWithValue("@sonum", sonum);
-                _ = cmd.Parameters.AddWithValue("@die", die);
-                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
-
-                try
-                {
-                    conn.Open();
-                    int rows = cmd.ExecuteNonQuery();
-
-                }
-                catch (Exception)
-                {
-                }
+                _ = MessageBox.Show(
+                    "Error updating total quantity: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
         }
 
-        private void button9_Click(object sender, EventArgs e) {
+        private Task button9Async() {
             try
             {
                 _logger.Info("Updating total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields.");
@@ -1850,12 +1889,13 @@ namespace Stackplan_loadtest
                 UpdateTotalQuantityIfSingleGeneric(txtTqtyC2, txtCsawQTY2, txtCurrJ2, txtDie2, 2);
                 UpdateTotalQuantityIfSingleGeneric(txtTqtyP1, txtPsawQTY1, txtPrevJ1, txtdieP1, 1);
                 UpdateTotalQuantityIfSingleGeneric(txtTqtyP2, txtPsawQTY2, txtPrevJ2, txtdieP2, 2);
-                _logger.Info("Finished updating total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields.");
 
+                _logger.Info("Finished updating total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields.");
             }
             catch (Exception ex)
             {
                 _logger.Error("Error while updating total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields", ex);
+
                 _ = MessageBox.Show(
                     "Error updating total quantities: " + ex.Message,
                     "Update Error",
@@ -1864,203 +1904,301 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Dispose();
+                _logger.Info("Finished attempt to update total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields.");
+            }
+
+            return Task.CompletedTask;
+        }
+
+        private void button9_Click(object sender, EventArgs e) {
+            try
+            {
+                _logger.Info("Button 9 clicked to update total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields.");
+                _ = button9Async();
+                _ = MessageBox.Show(
+                    "Total quantities updated successfully where applicable.",
+                    "Update Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                _logger.Info("Button 9 process to update total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields completed successfully.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during button 9 process to update total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error updating total quantities: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Button 9 process to update total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields ended.");
             }
         }
+
         private void InsertPreviousJobIfMissing(
-    CheckBox chkboxCurrent,
-    CheckBox chkboxPrevious,
-    TextBox txtCurrPos,
-    TextBox txtPrevSonum,
-    TextBox txtPrevDie,
-    TextBox txtPrevSawQty,
-    int pressNum) {
-            if (!chkboxCurrent.Checked)
+        CheckBox chkboxCurrent,
+        CheckBox chkboxPrevious,
+        TextBox txtCurrPos,
+        TextBox txtPrevSonum,
+        TextBox txtPrevDie,
+        TextBox txtPrevSawQty,
+        int pressNum) {
+            try
             {
-                return;
-            }
+                _logger.Info($"Inserting previous job if missing based on current job existence {chkboxCurrent.Checked} and previous job existence {chkboxPrevious.Checked} for press {pressNum}.");
+                bool inserted = _stackPlanLookupService.InsertPreviousJobIfMissing(
+                    chkboxCurrent.Checked,
+                    chkboxPrevious.Checked,
+                    txtCurrPos.Text,
+                    txtPrevSonum.Text,
+                    txtPrevDie.Text,
+                    txtPrevSawQty.Text,
+                    pressNum);
 
-            if (!int.TryParse(txtCurrPos.Text.Trim(), out int currPos) || currPos < 1)
-            {
-                return;
-            }
-
-            if (chkboxPrevious.Checked || currPos == 1)
-            {
-                return;
-            }
-
-            int newPrevPos = currPos - 1;
-
-            string sonum = txtPrevSonum.Text.Trim();
-            string die = txtPrevDie.Text.Trim();
-            string totalQtyStr = txtPrevSawQty.Text.Trim();
-
-            if (!int.TryParse(totalQtyStr, out int totalQty))
-            {
-                return;
-            }
-
-            string checkSql = @"
-        SELECT COUNT(*) 
-        FROM [StackPlan].[dbo].[epicsProduction2]
-        WHERE sonum = @sonum AND DIE = @die AND pressNum = @pressNum;
-    ";
-
-            string insertSql = @"
-        INSERT INTO [StackPlan].[dbo].[epicsProduction2]
-            (sonum, DIE, totalQuantity, quantityInBaskets, productionOrder, pressNum,status,onNextLayer,doubleLength)
-        VALUES
-            (@sonum, @die, @totalQty, 0, @productionOrder, @pressNum,0,1,0);
-    ";
-
-            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-            {
-                conn.Open();
-
-                using (SqlCommand checkCmd = new SqlCommand(checkSql, conn))
+                if (inserted)
                 {
-                    _ = checkCmd.Parameters.AddWithValue("@sonum", sonum);
-                    _ = checkCmd.Parameters.AddWithValue("@die", die);
-                    _ = checkCmd.Parameters.AddWithValue("@pressNum", pressNum);
-
-                    int count = (int)checkCmd.ExecuteScalar();
-                    if (count > 0)
-                    {
-                        return;
-                    }
+                    chkboxPrevious.Checked = true;
                 }
+                _logger.Info($"Finished inserting previous job if missing based on current job existence {chkboxCurrent.Checked} and previous job existence {chkboxPrevious.Checked} for press {pressNum}. Inserted: {inserted}");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while inserting previous job if missing based on current and previous job information", ex);
+                _ = MessageBox.Show(
+                    "Error inserting previous job: " + ex.Message,
+                    "Insert Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info($"Insert previous job if missing process ended for press {pressNum} based on current job existence {chkboxCurrent.Checked} and previous job existence {chkboxPrevious.Checked}.");
+            }
+        }
 
-                using (SqlCommand insertCmd = new SqlCommand(insertSql, conn))
+        private Task RefreshStartPanelAsync() {
+            _logger.Info("Loading current and previous job information into start panel fields.");
+
+            ClearStartPanelFields();
+
+            StartPanelSnapshot snapshot = _startPanelOrchestrator.BuildSnapshot();
+
+            txtCurrJ1.Text = snapshot.CurrentJob1;
+            txtPrevJ1.Text = snapshot.PreviousJob1;
+            txtCurrJ2.Text = snapshot.CurrentJob2;
+            txtPrevJ2.Text = snapshot.PreviousJob2;
+
+            txtDie1.Text = snapshot.CurrentDie1 ?? string.Empty;
+            txtdieP1.Text = snapshot.PreviousDie1 ?? string.Empty;
+            txtDie2.Text = snapshot.CurrentDie2 ?? string.Empty;
+            txtdieP2.Text = snapshot.PreviousDie2 ?? string.Empty;
+
+            txtCsawQTY1.Text = snapshot.CurrentQty1 ?? string.Empty;
+            txtPsawQTY1.Text = snapshot.PreviousQty1 ?? string.Empty;
+            txtCsawQTY2.Text = snapshot.CurrentQty2 ?? string.Empty;
+            txtPsawQTY2.Text = snapshot.PreviousQty2 ?? string.Empty;
+
+            _ = btnStartP1Asyn();
+            _ = button5Async();
+            _ = button20Async();
+            _ = button22Async();
+            _ = button13Async();
+
+            _logger.Info("Successfully loaded current and previous job information into start panel fields.");
+            return Task.CompletedTask;
+        }
+
+        private Task button10Async() {
+            try
+            {
+                try
                 {
-                    _ = insertCmd.Parameters.AddWithValue("@sonum", sonum);
-                    _ = insertCmd.Parameters.AddWithValue("@die", die);
-                    _ = insertCmd.Parameters.AddWithValue("@totalQty", totalQty);
-                    _ = insertCmd.Parameters.AddWithValue("@productionOrder", newPrevPos);
-                    _ = insertCmd.Parameters.AddWithValue("@pressNum", pressNum);
+                    _logger.Info("Inserting previous jobs if missing based on current start panel state.");
 
-                    try
-                    {
-                        int rows = insertCmd.ExecuteNonQuery();
-                        if (rows > 0)
-                        {
-                        }
-                        else
-                        {
-                        }
-                    }
-                    catch (Exception)
-                    {
-                    }
+                    InsertPreviousJobIfMissing(
+                        chkboxCStackplan1,
+                        chkboxPStackplan1,
+                        txtCpos1,
+                        txtPrevJ1,
+                        txtdieP1,
+                        txtPsawQTY1,
+                        1);
+
+                    InsertPreviousJobIfMissing(
+                        chkboxCStackplan2,
+                        chkboxPStackplan2,
+                        txtCpos2,
+                        txtPrevJ2,
+                        txtdieP2,
+                        txtPsawQTY2,
+                        2);
+
+                    _ = RefreshStartPanelAsync();
+
+                    _logger.Info("Finished inserting previous jobs if missing.");
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error("Error while inserting previous jobs if missing.", ex);
+
+                    _ = MessageBox.Show(
+                        "Error inserting previous jobs: " + ex.Message,
+                        "Insert Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
                 }
             }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while inserting previous jobs if missing based on current and previous job information", ex);
+                _ = MessageBox.Show(
+                    "Error inserting previous jobs: " + ex.Message,
+                    "Insert Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to insert previous jobs if missing based on current and previous job information.");
+            }
+            return Task.CompletedTask;
         }
 
         private void button10_Click(object sender, EventArgs e) {
-            InsertPreviousJobIfMissing(chkboxCStackplan1, chkboxPStackplan1, txtCpos1, txtPrevJ1, txtdieP1, txtPsawQTY1, 1);
-
-            InsertPreviousJobIfMissing(chkboxCStackplan2, chkboxPStackplan2, txtCpos2, txtPrevJ2, txtdieP2, txtPsawQTY2, 2);
-            btnStartP2_Click(sender, e);
+            try
+            {
+                _logger.Info("Button 10 clicked to insert previous jobs if missing based on current start panel state.");
+                _ = button10Async();
+                _logger.Info("Button 10 process to insert previous jobs if missing based on current start panel state completed successfully.");
+                _ = MessageBox.Show(
+                    "Previous jobs inserted successfully if they were missing.",
+                    "Insert Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during button 10 process to insert previous jobs if missing based on current start panel state", ex);
+                _ = MessageBox.Show(
+                    "Error inserting previous jobs: " + ex.Message,
+                    "Insert Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Button 10 process to insert previous jobs if missing based on current start panel state ended.");
+            }
         }
+
         private void InsertMissingCurrentJobIfPreviousExists(
-    CheckBox chkboxPrev,
-    CheckBox chkboxCurr,
-    TextBox txtPpos,
-    TextBox txtCpos,
-    TextBox txtCurrSonum,
-    TextBox txtCurrDie,
-    TextBox txtCurrSawQty,
-    int pressNum) {
-            if (!chkboxPrev.Checked || chkboxCurr.Checked)
+          CheckBox chkboxPrev,
+          CheckBox chkboxCurr,
+          TextBox txtPpos,
+          TextBox txtCpos,
+          TextBox txtCurrSonum,
+          TextBox txtCurrDie,
+          TextBox txtCurrSawQty,
+          int pressNum) {
+            try
             {
-                return; // Only run if previous exists and current is missing
-            }
+                InsertCurrentJobResult result = _stackPlanLookupService.InsertMissingCurrentJobIfPreviousExists(
+                    chkboxPrev.Checked,
+                    chkboxCurr.Checked,
+                    txtPpos.Text,
+                    txtCurrSonum.Text,
+                    txtCurrDie.Text,
+                    txtCurrSawQty.Text,
+                    pressNum);
 
-            if (!int.TryParse(txtPpos.Text.Trim(), out int prevPos))
-            {
-                return;
-            }
-
-            int newCpos = prevPos + 1;
-            txtCpos.Text = newCpos.ToString(); // update UI
-
-            string sonum = txtCurrSonum.Text.Trim();
-            string die = txtCurrDie.Text.Trim();
-            string totalQtyStr = txtCurrSawQty.Text.Trim();
-
-            if (!int.TryParse(totalQtyStr, out int totalQty))
-            {
-                return;
-            }
-
-            string checkSql = @"
-        SELECT COUNT(*) 
-        FROM [StackPlan].[dbo].[epicsProduction2]
-        WHERE sonum = @sonum AND DIE = @die AND pressNum = @pressNum;
-    ";
-
-            string insertSql = @"
-        INSERT INTO [StackPlan].[dbo].[epicsProduction2]
-            (sonum, DIE, totalQuantity, quantityInBaskets, productionOrder, pressNum,status,onNextLayer,doubleLength)
-        VALUES
-            (@sonum, @die, @totalQty, 0, @productionOrder, @pressNum,0,1,0);
-    ";
-
-            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-            {
-                conn.Open();
-
-                using (SqlCommand checkCmd = new SqlCommand(checkSql, conn))
+                if (result.Inserted)
                 {
-                    _ = checkCmd.Parameters.AddWithValue("@sonum", sonum);
-                    _ = checkCmd.Parameters.AddWithValue("@die", die);
-                    _ = checkCmd.Parameters.AddWithValue("@pressNum", pressNum);
-
-                    int exists = (int)checkCmd.ExecuteScalar();
-                    if (exists > 0)
-                    {
-                        return;
-                    }
+                    txtCpos.Text = result.NewCurrentPosition.ToString();
+                    chkboxCurr.Checked = true;
                 }
-
-                using (SqlCommand insertCmd = new SqlCommand(insertSql, conn))
-                {
-                    _ = insertCmd.Parameters.AddWithValue("@sonum", sonum);
-                    _ = insertCmd.Parameters.AddWithValue("@die", die);
-                    _ = insertCmd.Parameters.AddWithValue("@totalQty", totalQty);
-                    _ = insertCmd.Parameters.AddWithValue("@productionOrder", newCpos);
-                    _ = insertCmd.Parameters.AddWithValue("@pressNum", pressNum);
-
-                    try
-                    {
-                        int rows = insertCmd.ExecuteNonQuery();
-                    }
-                    catch (Exception)
-                    {
-
-                    }
-                }
+            }
+            catch (Exception ex)
+            {
+                _ = MessageBox.Show(
+                    "Error inserting missing current job: " + ex.Message,
+                    "Insert Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
         }
 
-        private void button11_Click(object sender, EventArgs e) {
+        private Task button11Async() {
             try
             {
                 _logger.Info("Inserting missing current jobs if previous jobs exist based on start panel fields.");
 
-                InsertMissingCurrentJobIfPreviousExists(chkboxPStackplan1, chkboxCStackplan1, txtPpos1, txtCpos1, txtCurrJ1, txtDie1, txtCsawQTY1, 1);
-                InsertMissingCurrentJobIfPreviousExists(chkboxPStackplan2, chkboxCStackplan2, txtPpos2, txtCpos2, txtCurrJ2, txtDie2, txtCsawQTY2, 2);
-                btnStartP2_Click(sender, e);
+                InsertMissingCurrentJobIfPreviousExists(
+                    chkboxPStackplan1,
+                    chkboxCStackplan1,
+                    txtPpos1,
+                    txtCpos1,
+                    txtCurrJ1,
+                    txtDie1,
+                    txtCsawQTY1,
+                    1);
+
+                InsertMissingCurrentJobIfPreviousExists(
+                    chkboxPStackplan2,
+                    chkboxCStackplan2,
+                    txtPpos2,
+                    txtCpos2,
+                    txtCurrJ2,
+                    txtDie2,
+                    txtCsawQTY2,
+                    2);
+
+                _ = RefreshStartPanelAsync();
             }
             catch (Exception ex)
             {
                 _logger.Error("Error while inserting missing current jobs if previous jobs exist based on start panel fields", ex);
 
-
+                _ = MessageBox.Show(
+                    "Error inserting missing current jobs: " + ex.Message,
+                    "Insert Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
             finally
             {
                 _logger.Info("Finished attempt to insert missing current jobs if previous jobs exist based on start panel fields.");
+            }
+
+            return Task.CompletedTask;
+        }
+
+
+        private void button11_Click(object sender, EventArgs e) {
+            try
+            {
+                _logger.Info("Button 11 clicked to insert missing current jobs if previous jobs exist based on start panel fields.");
+                _ = button11Async();
+                _logger.Info("Button 11 process to insert missing current jobs if previous jobs exist based on start panel fields completed successfully.");
+                _ = MessageBox.Show(
+                    "Missing current jobs inserted successfully if previous jobs existed.",
+                    "Insert Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during button 11 process to insert missing current jobs if previous jobs exist based on start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error inserting missing current jobs: " + ex.Message,
+                    "Insert Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Button 11 process to insert missing current jobs if previous jobs exist based on start panel fields ended.");
             }
         }
 

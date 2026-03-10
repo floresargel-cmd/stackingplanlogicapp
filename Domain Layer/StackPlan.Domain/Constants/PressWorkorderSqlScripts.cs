@@ -1,90 +1,119 @@
 ﻿namespace StackPlan.Domain.Constants
 {
     /// <summary>
-    /// Contains SQL script templates for managing press work orders synchronization operations.
+    /// Contains SQL script templates for press work order operations.
     /// </summary>
     public static class PressWorkorderSqlScripts
     {
         /// <summary>
-        /// SQL template for synchronizing press work orders from APEX database to StackPlan database.
-        /// Inserts new work orders into the epicsProduction2 table while avoiding duplicates.
+        /// SQL script template for synchronizing press work orders from the APEX system to the StackPlan database.
         /// </summary>
         /// <remarks>
         /// <para>
         /// This script performs the following operations:
         /// </para>
-        /// <list type="bullet">
+        /// <list type="number">
         /// <item>
-        /// <description>Retrieves ready work orders from APEX database with status IDs 1 or 40</description>
+        /// <description>
+        /// Retrieves ready work orders from the APEX database that are not already present in the epicsProduction2 table.
+        /// Only work orders with READY status '1' and WORKORDER_STATUS_ID '1' or '40' are included.
+        /// </description>
         /// </item>
         /// <item>
-        /// <description>Generates unique production order numbers per press using sequential numbering</description>
+        /// <description>
+        /// Assigns row numbers to work orders within each press, ordered by ready date and work order ID.
+        /// </description>
         /// </item>
         /// <item>
-        /// <description>Joins with DIE and TEMPER tables to get related information</description>
+        /// <description>
+        /// Calculates the current maximum production order for each press to maintain sequential ordering.
+        /// </description>
         /// </item>
         /// <item>
-        /// <description>Prevents duplicate entries by checking existing sonum, pressnum, and die combinations</description>
-        /// </item>
-        /// <item>
-        /// <description>Orders results by ready date (READY_DT) for chronological insertion</description>
+        /// <description>
+        /// Inserts the new work orders into the epicsProduction2 table with calculated production order values
+        /// that continue from the existing maximum order for each press.
+        /// </description>
         /// </item>
         /// </list>
         /// <para>
         /// <strong>Template Parameters:</strong>
         /// </para>
-        /// <list type="table">
+        /// <list type="bullet">
         /// <item>
-        /// <term>{0}</term>
-        /// <description>The APEX database name/server identifier to be formatted into the query</description>
+        /// <description>{0} - The source database name for the APEX system.</description>
         /// </item>
         /// </list>
         /// <para>
-        /// <strong>Target Columns:</strong> sonum (work order identifier), pressnum (press ID),
-        /// die (die name), productionOrder (sequential order number), totalQuantity (piece count),
-        /// length (piece length), temper (temper type)
+        /// <strong>Source Tables:</strong> APEX.dbo.V_WORKORDER_INFO, APEX.dbo.WORKORDER, APEX.dbo.DIE, APEX.dbo.TEMPER
+        /// </para>
+        /// <para>
+        /// <strong>Target Table:</strong> StackPlan.dbo.epicsProduction2
         /// </para>
         /// </remarks>
         public const string SyncPressWorkordersTemplate = @"
-        INSERT INTO [StackPlan].[dbo].[epicsProduction2]
-        (
-            sonum,
-            pressnum,
-            die,
-            productionOrder,
-            totalQuantity,
-            length,
-            temper
-        )
-        SELECT
-            (wo.wo_item + '-' + CAST(wo.wo_lot AS VARCHAR(50))) AS sonum,
-            wo.press_id AS pressnum,
-            die.name AS die,
+            WITH SourceRows AS
             (
-                SELECT COALESCE(MAX(ep.productionOrder), 0) + 1
-                FROM [StackPlan].[dbo].[epicsProduction2] ep
-                WHERE ep.pressnum = wo.press_id
-            ) AS productionOrder,
-            wo.pcs_num,
-            wo.pcs_len,
-            temper.name
-        FROM [{0}].[APEX].[dbo].[V_WORKORDER_INFO] info
-        INNER JOIN [{0}].[APEX].[dbo].[WORKORDER] wo
-            ON wo.id = info.id
-        LEFT JOIN [{0}].[APEX].[dbo].[DIE] die
-            ON wo.die_id = die.id
-        LEFT JOIN [{0}].[APEX].[dbo].[TEMPER] temper
-            ON wo.temper_id = temper.id
-        WHERE wo.READY = '1'
-          AND wo.WORKORDER_STATUS_ID IN ('1', '40')
-          AND NOT EXISTS
-          (
-              SELECT 1
-              FROM [StackPlan].[dbo].[epicsProduction2] ep
-              WHERE ep.sonum = (wo.wo_item + '-' + CAST(wo.wo_lot AS VARCHAR(50)))
-                AND ep.pressnum = wo.press_id
-                AND ep.die = die.name
-          )
-        ORDER BY wo.READY_DT;";
+                SELECT
+                    (wo.wo_item + '-' + CAST(wo.wo_lot AS VARCHAR(50))) AS sonum,
+                    wo.press_id AS pressnum,
+                    die.name AS die,
+                    wo.pcs_num AS totalQuantity,
+                    wo.pcs_len AS length,
+                    temper.name AS temper,
+                    wo.READY_DT,
+                    ROW_NUMBER() OVER
+                    (
+                        PARTITION BY wo.press_id
+                        ORDER BY wo.READY_DT, wo.id
+                    ) AS rn
+                FROM [{0}].[APEX].[dbo].[V_WORKORDER_INFO] info
+                INNER JOIN [{0}].[APEX].[dbo].[WORKORDER] wo
+                    ON wo.id = info.id
+                LEFT JOIN [{0}].[APEX].[dbo].[DIE] die
+                    ON wo.die_id = die.id
+                LEFT JOIN [{0}].[APEX].[dbo].[TEMPER] temper
+                    ON wo.temper_id = temper.id
+                WHERE wo.READY = '1'
+                  AND wo.WORKORDER_STATUS_ID IN ('1', '40')
+                  AND NOT EXISTS
+                  (
+                      SELECT 1
+                      FROM [StackPlan].[dbo].[epicsProduction2] ep
+                      WHERE ep.sonum = (wo.wo_item + '-' + CAST(wo.wo_lot AS VARCHAR(50)))
+                        AND ep.pressnum = wo.press_id
+                        AND ep.die = die.name
+                  )
+            ),
+            CurrentMaxOrder AS
+            (
+                SELECT
+                    pressnum,
+                    COALESCE(MAX(productionOrder), 0) AS MaxProductionOrder
+                FROM [StackPlan].[dbo].[epicsProduction2]
+                GROUP BY pressnum
+            )
+            INSERT INTO [StackPlan].[dbo].[epicsProduction2]
+            (
+                sonum,
+                pressnum,
+                die,
+                productionOrder,
+                totalQuantity,
+                length,
+                temper
+            )
+            SELECT
+                s.sonum,
+                s.pressnum,
+                s.die,
+                COALESCE(m.MaxProductionOrder, 0) + s.rn AS productionOrder,
+                s.totalQuantity,
+                s.length,
+                s.temper
+            FROM SourceRows s
+            LEFT JOIN CurrentMaxOrder m
+                ON s.pressnum = m.pressnum
+            ORDER BY s.READY_DT;";
     }
 }
