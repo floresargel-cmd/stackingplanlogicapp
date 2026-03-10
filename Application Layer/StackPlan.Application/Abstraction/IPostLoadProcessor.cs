@@ -1,7 +1,10 @@
-﻿namespace StackPlan.Application.Abstraction
+﻿using System.Threading.Tasks;
+
+namespace StackPlan.Application.Abstraction
 {
     public interface IPostLoadProcessor
     {
-        void Run();
+
+        Task RunAsync();
     }
 }

@@ -24,8 +24,7 @@ namespace StackPlan.Application.Services
             ISyncConfigRepository syncConfigRepository,
             IStoredProcedureExecutor storedProcedureExecutor,
             ITableMaintenanceService tableMaintenanceService,
-            IPostLoadProcessor postLoadProcessor)
-        {
+            IPostLoadProcessor postLoadProcessor) {
             _stackPlanConnectionString = stackPlanConnectionString ?? throw new ArgumentNullException(nameof(stackPlanConnectionString));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -36,8 +35,7 @@ namespace StackPlan.Application.Services
             _postLoadProcessor = postLoadProcessor ?? throw new ArgumentNullException(nameof(postLoadProcessor));
         }
 
-        public void RunIfNotExecutedToday(string syncKey, string storedProcedureName, string sourceConnectionString)
-        {
+        public void RunIfNotExecutedToday(string syncKey, string storedProcedureName, string sourceConnectionString) {
             if (string.IsNullOrWhiteSpace(syncKey))
             {
                 throw new ArgumentException("Sync key is required.", nameof(syncKey));
@@ -138,7 +136,7 @@ namespace StackPlan.Application.Services
                 }
 
                 // Step 4: Post-load application logic after DB transaction is committed
-                _postLoadProcessor.Run();
+                _ = _postLoadProcessor.RunAsync();
 
                 _logger.Info($"Sync '{syncKey}' completed successfully.");
             });

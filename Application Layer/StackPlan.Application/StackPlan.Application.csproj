@@ -69,6 +69,7 @@
     <Compile Include="Abstraction\ISyncConfigRepository.cs" />
     <Compile Include="Abstraction\ITableMaintenanceService.cs" />
     <Compile Include="Abstraction\IWorkOrderLookupService.cs" />
+    <Compile Include="Helper\Helper.cs" />
     <Compile Include="Models\JobNumberResult.cs" />
     <Compile Include="Models\ProductionQuantities.cs" />
     <Compile Include="Models\StackPlanJobInsertRequestcs.cs" />

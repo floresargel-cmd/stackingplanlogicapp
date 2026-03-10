@@ -1,4 +1,6 @@
 ﻿using StackPlan.Application.Abstraction;
+using StackPlan.Application.Abstractions;
+using StackPlan.Application.Helper;
 using StackPlan.Application.Interfaces;
 using StackPlan.Application.Models;
 using StackPlan.Application.Services;
@@ -44,37 +46,100 @@ namespace Stackplan_loadtest
         private IStartPanelOrchestrator _startPanelOrchestrator;
         private IBasketLookupService _basketLookupService;
         private IProductionOrderAdjustmentService _productionOrderAdjustmentService;
+        private bool _isAutoRunInProgress;
+        private CancellationTokenSource _autoRunCts;
 
+        private Task RunMasterLoadAsync() {
+            _ = RunbtnLoadDataAsync();
+            return Task.CompletedTask;
+        }
 
-        private void LoadBasketLookupToTextBox(
-            Func<string, string> lookup,
-            string pressServerName,
-            TextBox targetTextBox) {
+        private async Task RunAutoWorkflowAsync(CancellationToken cancellationToken = default) {
+            if (_isAutoRunInProgress)
+            {
+                _logger.Info("Auto-run skipped because a run is already in progress.");
+                return;
+            }
+
             try
             {
-                if (lookup == null)
+                _isAutoRunInProgress = true;
+
+                if (!await AreAllDatabasesAvailableAsync())
                 {
-                    throw new ArgumentNullException(nameof(lookup));
+                    label50.Text = "Database unavailable. Waiting for retry...";
+                    progressBar1.Value = 0;
+                    return;
                 }
 
-                if (targetTextBox == null)
+                label50.Text = "Database available.";
+                progressBar1.Minimum = 0;
+                progressBar1.Maximum = 34;
+                progressBar1.Value = 0;
+                progressBar1.ForeColor = Color.Pink;
+
+                await ExecuteUiStepAsync(() => RunMasterLoadAsync(), 0, cancellationToken);
+
+                List<Func<Task>> steps = new List<Func<Task>>
+        {
+            () => ExecuteUiStepAsync(() => RunLoadButton17Async(), 1, cancellationToken),
+            () => ExecuteUiStepAsync(() => btnStartP2Async(), 2, cancellationToken),
+            () => ExecuteUiStepAsync(() => button18Async(), 3, cancellationToken)//,
+            //() => ExecuteUiStepAsync(() => SyncPressWorkordersAsync(), 4, cancellationToken),
+            //() => ExecuteUiStepAsync(() => AdjustProductionOrdersAsync(), 5, cancellationToken),
+            //() => ExecuteUiStepAsync(() => AdjustPreviousJobsAsync(), 6, cancellationToken),
+            //() => ExecuteUiStepAsync(() => AdjustPreviousJobsNegativeAsync(), 7, cancellationToken),
+            //() => ExecuteUiStepAsync(() => UpdateSingleTotalQuantitiesAsync(), 8, cancellationToken),
+            //() => ExecuteUiStepAsync(() => InsertPreviousJobsIfMissingAsync(), 9, cancellationToken),
+            //() => ExecuteUiStepAsync(() => InsertMissingCurrentJobsAsync(), 10, cancellationToken),
+            //() => ExecuteUiStepAsync(() => InsertBothJobsIfMissingAsync(), 11, cancellationToken),
+            //() => ExecuteUiStepAsync(() => UpdateCurrentBasketShiftStatusesAsync(), 12, cancellationToken),
+            //() => ExecuteUiStepAsync(() => MarkAdminForUpdateAsync(), 13, cancellationToken),
+            //() => ExecuteUiStepAsync(() => LoadSawPanelAsync(), 14, cancellationToken),
+            //() => ExecuteUiStepAsync(() => UpdateOnNextBasketByTemperAsync(), 15, cancellationToken),
+            //() => ExecuteUiStepAsync(() => LoadExtrusionPanelAsync(), 16, cancellationToken),
+            //() => ExecuteUiStepAsync(() => UpsertExtrusionJobsAsync(), 17, cancellationToken),
+            //() => ExecuteUiStepAsync(() => UpdateTotalsIfLessThanSawAsync(), 18, cancellationToken),
+            //() => ExecuteUiStepAsync(() => ApplyDieUpdatesAsync(), 19, cancellationToken),
+            //() => ExecuteUiStepAsync(() => UpdateExtrusionProductionOrdersAsync(), 20, cancellationToken),
+            //() => ExecuteUiStepAsync(() => UpdateCurrentLengthsAsync(), 21, cancellationToken),
+            //() => ExecuteUiStepAsync(() => UpdateLinearDensityAsync(), 22, cancellationToken),
+            //() => ExecuteUiStepAsync(() => MarkAdminForUpdateAsync(), 23, cancellationToken),
+            //() => ExecuteUiStepAsync(() => RunLoadStep17Async(), 24, cancellationToken),
+            //() => ExecuteUiStepAsync(() => UpdateStatusesAsync(), 25, cancellationToken),
+            //() => ExecuteUiStepAsync(() => RefreshPressListsAsync(), 26, cancellationToken),
+            //() => ExecuteUiStepAsync(() => SyncPressDataAsync(), 27, cancellationToken),
+            //() => ExecuteUiStepAsync(() => RunLoadStep32AsyncWrapper(), 28, cancellationToken),
+            //() => ExecuteUiStepAsync(() => UpdateLayerTotalsAsync(), 29, cancellationToken),
+            //() => ExecuteUiStepAsync(() => UpdateProfileCodeSpacersAsync(), 30, cancellationToken),
+            //() => ExecuteUiStepAsync(() => MarkLongLengthNextBasketAsync(), 31, cancellationToken),
+            //() => ExecuteUiStepAsync(() => UpdateProductionFromBasketAsync(), 32, cancellationToken),
+            //() => ExecuteUiStepAsync(() => ResetCurrentStatusesIfNeededAsync(), 33, cancellationToken),
+            //() => ExecuteUiStepAsync(() => MarkAdminForUpdateAsync(), 34, cancellationToken)
+        };
+
+                foreach (Func<Task> step in steps)
                 {
-                    throw new ArgumentNullException(nameof(targetTextBox));
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await step();
+                    await Task.Delay(100, cancellationToken);
                 }
 
-                targetTextBox.Text = lookup(pressServerName) ?? string.Empty;
-                _logger.Info($"Basket lookup for {pressServerName} completed successfully. Result: {targetTextBox.Text}");
-            }
-            catch (Exception ex)
-            {
-                _logger.Error("Error during basket lookup for " + pressServerName, ex);
-
+                progressBar1.Value = 0;
             }
             finally
             {
-
-                _logger.Info($"Basket lookup for {pressServerName} process ended.");
+                _isAutoRunInProgress = false;
             }
+        }
+
+        private async Task ExecuteUiStepAsync(Func<Task> action, int stepNumber, CancellationToken cancellationToken) {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            await action();
+
+            label43.Text = stepNumber.ToString();
+            progressBar1.Value = Math.Min(stepNumber, progressBar1.Maximum);
         }
 
         public Form1() {
@@ -258,7 +323,7 @@ namespace Stackplan_loadtest
 
                 _basketLookupService = new BasketLookupService(
                     settings.StackPlan.RawConnectionString,
-                    sqlExecutionStrategy);
+                    sqlExecutionStrategy, _logger);
 
                 _workOrderLookupService = new WorkOrderLookupService(
                     settings.StackPlan.RawConnectionString,
@@ -286,7 +351,7 @@ namespace Stackplan_loadtest
 
                 IPostLoadProcessor postLoadProcessor = new PostLoadProcessor(
                     RunLoadStepButton2,
-                    RunLoadStepButton17,
+                    RunLoadButton17Async,
                     RunLoadStepButton27,
                     RunLoadStepButton32);
 
@@ -387,30 +452,32 @@ namespace Stackplan_loadtest
         }
 
         private void Form1_Load(object sender, EventArgs e) {
+
             try
             {
+                StartPosition = AppDbSettings.MainFormStartPosition;
+                Text = AppDbSettings.GetString("MainFormTitle");
 
-                StartPosition = FormStartPosition.CenterScreen;
-                Text = "Stack Plan backend data Processing";
-                autoRunTimer = new SysTimer.Timer
+                if (AppDbSettings.GetBool("EnableAutoRunTimer"))
                 {
-                    Interval = 3 * 60 * 1000 // 5 minutes in milliseconds changed to 3 minutes
-                };
-                autoRunTimer.Tick += AutoRunTimer_Tick;
-                autoRunTimer.Start();
+                    autoRunTimer = new SysTimer.Timer
+                    {
+                        Interval = AppDbSettings.GetInt("AutoRunIntervalMinutes") * 60 * 1000
 
+                    };
 
+                    autoRunTimer.Tick += AutoRunTimer_Tick;
+                    autoRunTimer.Start();
+                }
             }
             catch (Exception ex)
             {
-
                 _ = MessageBox.Show(
                     "Error during form load: " + ex.Message,
                     "Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
-
         }
 
         private async void RunLoadStepButton1() {
@@ -484,7 +551,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void RunLoadStepButton17() {
+        private Task RunLoadButton17Async() {
             try
             {
                 _logger.Info("Starting reorder of production orders and reset of baskets.");
@@ -495,13 +562,20 @@ namespace Stackplan_loadtest
             catch (Exception ex)
             {
                 _logger.Error("Error during reorder of production orders", ex);
+                _ = MessageBox.Show(
+                    "Error during reorder of production orders: " + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
 
             }
             finally
             {
                 _logger.Info("RunLoadStepButton17 process ended.");
                 Cursor.Current = Cursors.Default;
+
             }
+            return Task.CompletedTask;
         }
 
         private void RunLoadStepButton27() {
@@ -534,6 +608,11 @@ namespace Stackplan_loadtest
             catch (Exception ex)
             {
                 _logger.Error("Error during linked server length update", ex);
+                _ = MessageBox.Show(
+                    "Error during linked server length update: " + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
 
             }
             finally
@@ -544,17 +623,40 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void btnLoadData_Click(object sender, EventArgs e) {
-
+        private Task RunbtnLoadDataAsync() {
             try
             {
-                _logger.Info("Manual load initiated by user.");
+                _logger.Info("Starting manual load of stack load plan from work order.");
                 Cursor.Current = Cursors.WaitCursor;
 
                 _dataLoadOrchestrator.RunIfNotExecutedToday(
                     "Daily_morning_load",
                     "usp_GetStackLoadPlanFromWorkOrder4B",
                     settings.Edw.RawConnectionString);
+                _logger.Info("Completed manual load of stack load plan from work order.");
+
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during manual load", ex);
+
+            }
+            finally
+            {
+
+                _logger.Info("Manual load process ended.");
+                Cursor.Current = Cursors.Default;
+            }
+            return Task.CompletedTask;
+
+        }
+
+        private void btnLoadData_Click(object sender, EventArgs e) {
+
+            try
+            {
+                _logger.Info("Manual load initiated by user.");
+                _ = RunbtnLoadDataAsync();
                 _logger.Info("Manual load completed successfully.");
 
             }
@@ -583,11 +685,7 @@ namespace Stackplan_loadtest
 
                 RunLoadStepButton1();
                 _logger.Info("Button 1 load step process completed successfully.");
-                _ = MessageBox.Show(
-                    "Load step 1 completed successfully.",
-                    "Load Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (Exception ex)
             {
@@ -612,11 +710,7 @@ namespace Stackplan_loadtest
                 _logger.Info("Button 2 clicked - starting load step 2.");
                 RunLoadStepButton2();
                 _logger.Info("Button 2 load step process completed successfully.");
-                _ = MessageBox.Show(
-                    "Load step 2 completed successfully.",
-                    "Load Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (Exception ex)
             {
@@ -641,11 +735,7 @@ namespace Stackplan_loadtest
                 _logger.Info("Button 3 clicked - starting load step 3.");
                 RunLoadStepButton3();
                 _logger.Info("Button 3 load step process completed successfully.");
-                _ = MessageBox.Show(
-                    "Load step 3 completed successfully.",
-                    "Load Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (Exception ex)
             {
@@ -682,11 +772,7 @@ namespace Stackplan_loadtest
                     dataGridView9,
                     dataGridView10);
                 _logger.Info("All data grids cleared successfully.");
-                _ = MessageBox.Show(
-                    "All grids cleared.",
-                    "Clear Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (Exception ex)
             {
@@ -714,11 +800,7 @@ namespace Stackplan_loadtest
 
                 _completedJobSyncService.SyncCompletedJobs();
                 _logger.Info("Completed job sync completed successfully.");
-                _ = MessageBox.Show(
-                    "Completed job sync completed successfully.",
-                    "Sync Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (Exception ex)
             {
@@ -753,11 +835,7 @@ namespace Stackplan_loadtest
                     btnLoadSAW1,
                     cancellationToken);
                 _logger.Info("Finished loading SAW Job and Stack Plan data from Press01 linked server into grids.");
-                _ = MessageBox.Show(
-                    "Finished loading SAW Job and Stack Plan data from Press01 linked server.",
-                    "Load Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch
             {
@@ -881,11 +959,7 @@ namespace Stackplan_loadtest
                     dataGridView8,
                     btnLoadSAW2,
                     cancellationToken);
-                _ = MessageBox.Show(
-                    "Finished loading SAW Job and Stack Plan data from Press02 linked server.",
-                    "Load Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (Exception ex)
             {
@@ -998,11 +1072,7 @@ namespace Stackplan_loadtest
                     woItem,
                     woLot,
                     cancellationToken);
-                _ = MessageBox.Show(
-                    "Finished loading related work order data for selected SAW job.",
-                    "Load Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (OperationCanceledException)
             {
@@ -1062,11 +1132,7 @@ namespace Stackplan_loadtest
                     woItem,
                     woLot,
                     cancellationToken);
-                _ = MessageBox.Show(
-                    "Finished loading related work order data for selected SAW job.",
-                    "Load Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (OperationCanceledException)
             {
@@ -1092,11 +1158,7 @@ namespace Stackplan_loadtest
             {
                 _logger.Info("epicsProduction grid cell clicked, attempting to upsert production data based on selected row.");
                 HandleEpicsProductionGridCellClick(dataGridView7, e.RowIndex, 1);
-                _ = MessageBox.Show(
-                    "Finished processing cell click for epicsProduction grid (Press01).",
-                    "Process Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (Exception ex)
             {
@@ -1179,11 +1241,7 @@ namespace Stackplan_loadtest
             {
                 _logger.Info("epicsProduction grid (Press02) cell clicked, attempting to upsert production data based on selected row.");
                 HandleEpicsProductionGridCellClick(dataGridView8, e.RowIndex, 2);
-                _ = MessageBox.Show(
-                    "Finished processing cell click for epicsProduction grid (Press02).",
-                    "Process Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (Exception ex)
             {
@@ -1200,12 +1258,10 @@ namespace Stackplan_loadtest
             }
         }
 
-
-
-        private void btnStartP2_Click(object sender, EventArgs e) {
+        private Task btnStartP2Async() {
             try
             {
-                _logger.Info("Loading current and previous job information into start panel fields.");
+                _logger.Info("Starting load of current and previous job information into start panel fields as requested by user.");
                 ClearStartPanelFields();
 
                 StartPanelSnapshot snapshot = _startPanelOrchestrator.BuildSnapshot();
@@ -1225,17 +1281,13 @@ namespace Stackplan_loadtest
                 txtCsawQTY2.Text = snapshot.CurrentQty2 ?? string.Empty;
                 txtPsawQTY2.Text = snapshot.PreviousQty2 ?? string.Empty;
 
-                btnStartP1_Click(sender, e);
-                button5_Click(sender, e);
-                button20_Click(sender, e);
-                button22_Click(sender, e);
-                button13_Click(sender, e);
-                _logger.Info("Successfully loaded current and previous job information into start panel fields.");
-                _ = MessageBox.Show(
-                    "Current and previous job information loaded successfully.",
-                    "Load Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+                _ = btnStartP1Asyn();
+                _ = button5Async();
+                _ = button20Async();
+                _ = button22Async();
+                _ = button13Async();
+                _logger.Info("Finished loading current and previous job information into start panel fields successfully.");
+
             }
             catch (Exception ex)
             {
@@ -1250,6 +1302,36 @@ namespace Stackplan_loadtest
             {
                 _logger.Info("Load current and previous job information into start panel fields process ended.");
             }
+
+            return Task.CompletedTask;
+        }
+        private void btnStartP2_Click(object sender, EventArgs e) {
+            try
+            {
+                _logger.Info("Start button clicked to load current and previous job information into start panel fields.");
+                _ = btnStartP2Async();
+                _logger.Info("Start button process completed successfully.");
+                _ = MessageBox.Show(
+                    "Start panel fields loaded successfully.",
+                    "Load Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                _logger.Info("User notified of successful load of start panel fields.");
+
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during start button process to load current and previous job information into start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error loading start panel fields: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Start button process to load current and previous job information into start panel fields ended.");
+            }
         }
 
         private void button4_Click(object sender, EventArgs e) {
@@ -1258,11 +1340,7 @@ namespace Stackplan_loadtest
                 _logger.Info("Clearing start panel fields as requested by user.");
                 ClearStartPanelFields();
                 _logger.Info("Start panel fields cleared successfully.");
-                _ = MessageBox.Show(
-                    "Start panel fields cleared.",
-                    "Clear Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (Exception ex)
             {
@@ -1350,7 +1428,8 @@ namespace Stackplan_loadtest
                 _logger.Info($"Update quantities process ended for die {txtDie.Text} and job {txtSonum.Text} on press {pressNum}.");
             }
         }
-        private void btnStartP1_Click(object sender, EventArgs e) {
+
+        private Task btnStartP1Asyn() {
             try
             {
                 _logger.Info("Updating production orders based on current and previous job information from start panel fields.");
@@ -1359,11 +1438,7 @@ namespace Stackplan_loadtest
                 UpdateProductionOrder(txtdieP1, txtPrevJ1, 1, txtPpos1, chkboxPStackplan1);
                 UpdateProductionOrder(txtdieP2, txtPrevJ2, 2, txtPpos2, chkboxPStackplan2);
                 _logger.Info("Finished updating production orders based on current and previous job information from start panel fields.");
-                _ = MessageBox.Show(
-                    "Production orders updated based on current and previous job information.",
-                    "Update Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (Exception ex)
             {
@@ -1379,9 +1454,32 @@ namespace Stackplan_loadtest
                 _logger.Info("Finished attempt to update production orders based on current and previous job information.");
 
             }
+
+            return Task.CompletedTask;
+        }
+        private void btnStartP1_Click(object sender, EventArgs e) {
+            try
+            {
+                _logger.Info("Start button 1 clicked to update production orders based on current and previous job information from start panel fields.");
+                _ = btnStartP1Asyn();
+                _logger.Info("Start button 1 process to update production orders completed successfully.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during start button 1 process to update production orders based on current and previous job information from start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error updating production orders: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Start button 1 process to update production orders based on current and previous job information from start panel fields ended.");
+            }
         }
 
-        private void button5_Click(object sender, EventArgs e) {
+        private Task button5Async() {
             try
             {
                 _logger.Info("Updating quantities based on current and previous job information from start panel fields.");
@@ -1391,11 +1489,7 @@ namespace Stackplan_loadtest
                 UpdateQuantities(txtdieP1, txtPrevJ1, 1, txtIBP1, txtTqtyP1);
                 UpdateQuantities(txtdieP2, txtPrevJ2, 2, txtIBP2, txtTqtyP2);
                 _logger.Info("Finished updating quantities based on current and previous job information from start panel fields.");
-                _ = MessageBox.Show(
-                    "Quantities updated based on current and previous job information.",
-                    "Update Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (Exception ex)
             {
@@ -1410,6 +1504,36 @@ namespace Stackplan_loadtest
             {
 
                 _logger.Info("Finished attempt to update quantities based on current and previous job information.");
+            }
+
+            return Task.CompletedTask;
+        }
+
+        private void button5_Click(object sender, EventArgs e) {
+            try
+            {
+                _logger.Info("Button 5 clicked to update quantities based on current and previous job information from start panel fields.");
+                _ = button5Async();
+                _ = MessageBox.Show(
+                    "Quantities updated successfully.",
+                    "Update Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                _logger.Info("Button 5 process to update quantities completed successfully.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during button 5 process to update quantities based on current and previous job information from start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error updating quantities: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Button 5 process to update quantities based on current and previous job information from start panel fields ended.");
+
             }
 
         }
@@ -1456,11 +1580,7 @@ namespace Stackplan_loadtest
                 AdjustProductionOrder(txtPpos1, txtCpos1, txtPrevJ1, txtdieP1, txtCurrJ1, txtDie1, 1);
                 AdjustProductionOrder(txtPpos2, txtCpos2, txtPrevJ2, txtdieP2, txtCurrJ2, txtDie2, 2);
                 _logger.Info("Finished attempt to adjust production orders based on current and previous job positions.");
-                _ = MessageBox.Show(
-                    "Production orders adjusted based on current and previous job positions.",
-                    "Adjustment Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (Exception ex)
             {
@@ -1600,11 +1720,7 @@ namespace Stackplan_loadtest
                 AdjustPreviousJobIfNeededNeg(txtCpos1, txtPpos1, txtPrevJ1, txtdieP1, 1);
                 AdjustPreviousJobIfNeededNeg(txtCpos2, txtPpos2, txtPrevJ2, txtdieP2, 2);
                 _logger.Info("Finished attempt to adjust previous job production orders (negative adjustment) if needed based on current and previous job positions.");
-                _ = MessageBox.Show(
-                    "Previous job production orders adjusted (negative adjustment) based on current and previous job positions.",
-                    "Adjustment Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (Exception)
             {
@@ -1675,11 +1791,7 @@ namespace Stackplan_loadtest
                 UpdateTotalQuantityIfSingleGeneric(txtTqtyP1, txtPsawQTY1, txtPrevJ1, txtdieP1, 1);
                 UpdateTotalQuantityIfSingleGeneric(txtTqtyP2, txtPsawQTY2, txtPrevJ2, txtdieP2, 2);
                 _logger.Info("Finished updating total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields.");
-                _ = MessageBox.Show(
-                    "Total quantities updated to match SAW quantities for any job where total quantity was 1.",
-                    "Update Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+
             }
             catch (Exception ex)
             {
@@ -1872,10 +1984,26 @@ namespace Stackplan_loadtest
         }
 
         private void button11_Click(object sender, EventArgs e) {
-            InsertMissingCurrentJobIfPreviousExists(chkboxPStackplan1, chkboxCStackplan1, txtPpos1, txtCpos1, txtCurrJ1, txtDie1, txtCsawQTY1, 1);
-            InsertMissingCurrentJobIfPreviousExists(chkboxPStackplan2, chkboxCStackplan2, txtPpos2, txtCpos2, txtCurrJ2, txtDie2, txtCsawQTY2, 2);
-            btnStartP2_Click(sender, e);
+            try
+            {
+                _logger.Info("Inserting missing current jobs if previous jobs exist based on start panel fields.");
+
+                InsertMissingCurrentJobIfPreviousExists(chkboxPStackplan1, chkboxCStackplan1, txtPpos1, txtCpos1, txtCurrJ1, txtDie1, txtCsawQTY1, 1);
+                InsertMissingCurrentJobIfPreviousExists(chkboxPStackplan2, chkboxCStackplan2, txtPpos2, txtCpos2, txtCurrJ2, txtDie2, txtCsawQTY2, 2);
+                btnStartP2_Click(sender, e);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while inserting missing current jobs if previous jobs exist based on start panel fields", ex);
+
+
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to insert missing current jobs if previous jobs exist based on start panel fields.");
+            }
         }
+
         private void InsertBothJobsIfMissing(
             CheckBox chkboxCurr,
             CheckBox chkboxPrev,
@@ -1934,62 +2062,105 @@ namespace Stackplan_loadtest
         }
 
         private void button12_Click(object sender, EventArgs e) {
-            InsertBothJobsIfMissing(
-                chkboxCStackplan1, chkboxPStackplan1,
-                txtCpos1, txtPpos1,
-                txtCurrJ1, txtPrevJ1,
-                txtDie1, txtdieP1,
-                txtCsawQTY1, txtPsawQTY1,
-                1);
-
-            InsertBothJobsIfMissing(
-                chkboxCStackplan2, chkboxPStackplan2,
-                txtCpos2, txtPpos2,
-                txtCurrJ2, txtPrevJ2,
-                txtDie2, txtdieP2,
-                txtCsawQTY2, txtPsawQTY2,
-                2);
-
-            btnStartP2_Click(sender, e);
-        }
-
-        private void button13_Click(object sender, EventArgs e) {
             try
             {
-                _logger.Info("Loading last basket and layer information for both presses.");
-                Cursor.Current = Cursors.WaitCursor;
+                _logger.Info("Inserting both current and previous jobs if both are missing based on start panel fields.");
+                InsertBothJobsIfMissing(
+                    chkboxCStackplan1, chkboxPStackplan1,
+                    txtCpos1, txtPpos1,
+                    txtCurrJ1, txtPrevJ1,
+                    txtDie1, txtdieP1,
+                    txtCsawQTY1, txtPsawQTY1,
+                    1);
 
-                LoadBasketLookupToTextBox(_basketLookupService.GetLastBasketId, "SAE01PRESS01", txtLbasketC1);
-                LoadBasketLookupToTextBox(_basketLookupService.GetLastBasketId, "SAE01PRESS02", txtLbasketC2);
+                InsertBothJobsIfMissing(
+                    chkboxCStackplan2, chkboxPStackplan2,
+                    txtCpos2, txtPpos2,
+                    txtCurrJ2, txtPrevJ2,
+                    txtDie2, txtdieP2,
+                    txtCsawQTY2, txtPsawQTY2,
+                    2);
 
-                LoadBasketLookupToTextBox(_basketLookupService.GetLastCompletedBasketId, "SAE01PRESS01", txtLbasketP1);
-                LoadBasketLookupToTextBox(_basketLookupService.GetLastCompletedBasketId, "SAE01PRESS02", txtLbasketP2);
-
-                LoadBasketLookupToTextBox(_basketLookupService.GetLastCompletedLayerId, "SAE01PRESS01", txtLayerIDP1);
-                LoadBasketLookupToTextBox(_basketLookupService.GetLastCompletedLayerId, "SAE01PRESS02", txtLayerIDP2);
-
-                LoadBasketLookupToTextBox(_basketLookupService.GetLastLayerId, "SAE01PRESS01", txtLayerIDC1);
-                LoadBasketLookupToTextBox(_basketLookupService.GetLastLayerId, "SAE01PRESS02", txtLayerIDC2);
-                _ = MessageBox.Show(
-                    "Last basket and layer information loaded successfully.",
-                    "Load Complete",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+                btnStartP2_Click(sender, e);
+                _logger.Info("Finished inserting both current and previous jobs if both are missing based on start panel fields.");
             }
             catch (Exception ex)
             {
-                _logger.Error("Error loading basket and layer information for both presses", ex);
+                _logger.Error("Error while inserting both current and previous jobs if both are missing based on start panel fields", ex);
                 _ = MessageBox.Show(
-                    "Error loading basket and layer information: " + ex.Message,
+                    "Error inserting missing jobs: " + ex.Message,
+                    "Insert Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to insert both current and previous jobs if both are missing based on start panel fields.");
+            }
+        }
+
+        private Task button13Async() {
+            try
+            {
+                Cursor.Current = Cursors.WaitCursor;
+                _logger.Info("Loading basket and layer identifiers for both presses.");
+
+                Helper.LoadBasketValueToTextBox(_basketLookupService.GetLastBasketId, "SAE01PRESS01", txtLbasketC1);
+                Helper.LoadBasketValueToTextBox(_basketLookupService.GetLastBasketId, "SAE01PRESS02", txtLbasketC2);
+
+                Helper.LoadBasketValueToTextBox(_basketLookupService.GetLastCompletedBasketId, "SAE01PRESS01", txtLbasketP1);
+                Helper.LoadBasketValueToTextBox(_basketLookupService.GetLastCompletedBasketId, "SAE01PRESS02", txtLbasketP2);
+
+                Helper.LoadBasketValueToTextBox(_basketLookupService.GetLastCompletedBasketLayerId, "SAE01PRESS01", txtLayerIDP1);
+                Helper.LoadBasketValueToTextBox(_basketLookupService.GetLastCompletedBasketLayerId, "SAE01PRESS02", txtLayerIDP2);
+
+                Helper.LoadBasketValueToTextBox(_basketLookupService.GetLastBasketLayerId, "SAE01PRESS01", txtLayerIDC1);
+                Helper.LoadBasketValueToTextBox(_basketLookupService.GetLastBasketLayerId, "SAE01PRESS02", txtLayerIDC2);
+
+
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while loading basket and layer identifiers.", ex);
+
+                _ = MessageBox.Show(
+                    "Error loading basket/layer information: " + ex.Message,
                     "Load Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
             finally
             {
-                _logger.Info("Finished attempt to load last basket and layer information for both presses.");
-                _logger.Dispose();
+                _logger.Info("Finished loading basket and layer identifiers for both presses.");
                 Cursor.Current = Cursors.Default;
+            }
+            return Task.CompletedTask;
+        }
+
+        private void button13_Click(object sender, EventArgs e) {
+            try
+            {
+                _logger.Info("Button 13 clicked to load basket and layer identifiers for both presses.");
+                _ = button13Async();
+                _ = MessageBox.Show(
+                    "Basket and layer information loaded successfully.",
+                    "Load Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                _logger.Info("Button 13 process to load basket and layer identifiers for both presses completed successfully.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during button 13 process to load basket and layer identifiers for both presses", ex);
+                _ = MessageBox.Show(
+                    "Error loading basket/layer information: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Button 13 process to load basket and layer identifiers for both presses ended.");
             }
         }
         private void UpdateProductionFromBasket(
@@ -2210,18 +2381,77 @@ namespace Stackplan_loadtest
         }
 
         private void button15_Click(object sender, EventArgs e) {
-            UpdateCurrentBasketShiftStatus("SAE01PRESS01", settings.Edw.RawConnectionString, settings.StackPlan.RawConnectionString, txtLbasketC1, txtLbasketP1, txtCurrJ1, txtDie1, txtCpos1, 1, txtLayerIDC1);
-            UpdateCurrentBasketShiftStatus("SAE01PRESS02", settings.Edw.RawConnectionString, settings.StackPlan.RawConnectionString, txtLbasketC2, txtLbasketP2, txtCurrJ2, txtDie2, txtCpos2, 2, txtLayerIDC2);
-            btnStartP2_Click(sender, e);
+            try
+            {
+                _logger.Info("Updating current job statuses based on current basket information from start panel fields.");
+                Cursor.Current = Cursors.WaitCursor;
+
+                UpdateCurrentBasketShiftStatus("SAE01PRESS01", settings.Edw.RawConnectionString, settings.StackPlan.RawConnectionString, txtLbasketC1, txtLbasketP1, txtCurrJ1, txtDie1, txtCpos1, 1, txtLayerIDC1);
+                UpdateCurrentBasketShiftStatus("SAE01PRESS02", settings.Edw.RawConnectionString, settings.StackPlan.RawConnectionString, txtLbasketC2, txtLbasketP2, txtCurrJ2, txtDie2, txtCpos2, 2, txtLayerIDC2);
+                btnStartP2_Click(sender, e);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while updating current job statuses based on current basket information from start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error updating current job statuses: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to update current job statuses based on current basket information from start panel fields.");
+                _logger.Dispose();
+                Cursor.Current = Cursors.Default;
+            }
         }
 
         private void button16_Click(object sender, EventArgs e) {
-            MarkUserForUpdate("admin");
+            try
+            {
+                MarkUserForUpdate("admin");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while marking user for update", ex);
+                _ = MessageBox.Show(
+                    "Error marking user for update: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to mark user for update.");
+            }
         }
 
         private void button17_Click(object sender, EventArgs e) {
-            RunLoadStepButton17();
-
+            try
+            {
+                _logger.Info("Running load button 17 async process.");
+                _ = RunLoadButton17Async();
+                _logger.Info("Finished starting load button 17 async process.");
+                _ = MessageBox.Show(
+                    "Load process started. Please wait a few moments and check the log for progress.",
+                    "Process Started",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while starting load button 17 async process", ex);
+                _ = MessageBox.Show(
+                    "Error starting load process: " + ex.Message,
+                    "Process Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start load button 17 async process.");
+            }
         }
         public void LoadSawJobData(
       string sqlServerName,
@@ -2323,16 +2553,73 @@ namespace Stackplan_loadtest
             }
         }
         private void button18_Click(object sender, EventArgs e) {
-            LoadSawJobData("SAE01PRESS02", txtLayerIDC2, txtLbasketC2, txtDie2, txtCurrJ2, txtCsawQTY2, txtTemperC2);
-            LoadSawJobDataP("SAE01PRESS02", txtLayerIDP2, txtLbasketP2, txtdieP2, txtPrevJ2, txtPsawQTY2, txtTemperP2);
-            LoadSawJobData("SAE01PRESS01", txtLayerIDC1, txtLbasketC1, txtDie1, txtCurrJ1, txtCsawQTY1, txtTemperC1);
-            LoadSawJobDataP("SAE01PRESS01", txtLayerIDP1, txtLbasketP1, txtdieP1, txtPrevJ1, txtPsawQTY1, txtTemperP1);
-            btnStartP1_Click(sender, e);
-            button5_Click(sender, e);
-            button13_Click(sender, e);
+            try
+            {
+                _logger.Info("Loading SAW job data for both presses based on start panel fields.");
+                LoadSawJobData("SAE01PRESS02", txtLayerIDC2, txtLbasketC2, txtDie2, txtCurrJ2, txtCsawQTY2, txtTemperC2);
+                LoadSawJobDataP("SAE01PRESS02", txtLayerIDP2, txtLbasketP2, txtdieP2, txtPrevJ2, txtPsawQTY2, txtTemperP2);
+                LoadSawJobData("SAE01PRESS01", txtLayerIDC1, txtLbasketC1, txtDie1, txtCurrJ1, txtCsawQTY1, txtTemperC1);
+                LoadSawJobDataP("SAE01PRESS01", txtLayerIDP1, txtLbasketP1, txtdieP1, txtPrevJ1, txtPsawQTY1, txtTemperP1);
+                btnStartP1_Click(sender, e);
+                _ = button5Async();
+                _ = button13Async();
+                _logger.Info("Finished loading SAW job data for both presses based on start panel fields.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while loading SAW job data for both presses based on start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error loading SAW job data: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to load SAW job data for both presses based on start panel fields.");
+
+            }
         }
         private async void AutoRunTimer_Tick(object sender, EventArgs e) {
-            _ = await Task.Run(() => Invoke(new EventHandler(button19_Click), this, EventArgs.Empty));
+
+            if (_isAutoRunInProgress)
+            {
+                return;
+            }
+
+            _autoRunCts?.Cancel();
+            _autoRunCts?.Dispose();
+            _autoRunCts = new CancellationTokenSource();
+
+            try
+            {
+                _logger.Info("Starting auto-run workflow from timer.");
+                await RunAutoWorkflowAsync(_autoRunCts.Token);
+                _logger.Info("Finished auto-run workflow from timer.");
+            }
+            catch (OperationCanceledException)
+            {
+                _logger.Info("Auto-run was cancelled.");
+                _ = MessageBox.Show(
+                    "Auto-run was cancelled.",
+                    "Auto-run Cancelled",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Auto-run failed.", ex);
+                _ = MessageBox.Show(
+                    "Auto-run failed: " + ex.Message,
+                    "Auto-run Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _autoRunCts?.Cancel();
+                _logger.Info("Finished attempt to run auto-run workflow from timer.");
+            }
         }
 
         private static async Task<bool> IsDatabaseAvailableAsync(string connectionString) {
@@ -2354,68 +2641,65 @@ namespace Stackplan_loadtest
             return await IsDatabaseAvailableAsync(settings.Edw.RawConnectionString) && await IsDatabaseAvailableAsync(settings.StackPlan.RawConnectionString) && await IsDatabaseAvailableAsync(settings.StackPlan.RawConnectionString);
         }
 
+        private async void Button19Async() {
+            _autoRunCts?.Cancel();
+            _autoRunCts?.Dispose();
+            _autoRunCts = new CancellationTokenSource();
+
+            try
+            {
+                _logger.Info("Checking database availability before starting manual auto-run.");
+                await RunAutoWorkflowAsync(_autoRunCts.Token);
+                _logger.Info("Finished manual auto-run workflow.");
+            }
+            catch (OperationCanceledException)
+            {
+                _logger.Info("Manual auto-run was cancelled.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Manual auto-run failed.", ex);
+                _ = MessageBox.Show(
+                    "Run failed: " + ex.Message,
+                    "Run Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _autoRunCts?.Cancel();
+                _logger.Info("Finished attempt to run manual auto-run workflow.");
+            }
+
+        }
+
         private async void button19_Click(object sender, EventArgs e) {
-
-            if (!await AreAllDatabasesAvailableAsync())
+            try
             {
-                label50.Text = "Database unavailable. Waiting for retry...";
-                progressBar1.Value = 0;
-                return; // graceful exit — timer will call again
-            }
-            label50.Text = "Database available.";
-            progressBar1.Minimum = 0;
-            progressBar1.Maximum = 34;
-            progressBar1.Value = 0;
-            progressBar1.ForeColor = Color.Pink;
-            btnLoadData_Click(sender, e);
-            List<Action> steps = new List<Action>
-    {
-        () => button17_Click(null, EventArgs.Empty), //0
-        () => btnStartP2_Click(null, EventArgs.Empty),//1
-        () => button18_Click(null, EventArgs.Empty),//2
-        () => button40_Click(null, EventArgs.Empty),//3
-        () => button6_Click(null, EventArgs.Empty),//4
-        () => button7_Click(null, EventArgs.Empty),//5
-        () => button8_Click(null, EventArgs.Empty),//6
-        () => button9_Click(null, EventArgs.Empty),//7
-        () => button10_Click(null, EventArgs.Empty),//8
-        () => button11_Click(null, EventArgs.Empty),//9
-        () => button12_Click(null, EventArgs.Empty),//10
-        () => button15_Click(null, EventArgs.Empty),//11
-        () => button16_Click(null, EventArgs.Empty),//12
-        () => button18_Click(null, EventArgs.Empty),// repeated, if intended13
-     
-        () => button21_Click(null, EventArgs.Empty),//14
-        () => button24_Click(null, EventArgs.Empty),//15
-        () => button25_Click(null, EventArgs.Empty),//16
-        () => button26_Click(null, EventArgs.Empty),//17
-        () => button28_Click(null, EventArgs.Empty),//18
-         () => button31_Click(null, EventArgs.Empty),//19
-         () => button33_Click(null, EventArgs.Empty),//20
-         () => button36_Click(null, EventArgs.Empty),//21
-         () => button16_Click(null, EventArgs.Empty),//22
-         () => button17_Click(null, EventArgs.Empty),//23
-         () => button29_Click(null, EventArgs.Empty),//24
-         () => button34_Click(null, EventArgs.Empty),//25
-         () => button35_Click(null, EventArgs.Empty),//26
-         () => button32_Click(null, EventArgs.Empty),//27
-         () => button37_Click(null, EventArgs.Empty),//28
-         () => button38_Click(null, EventArgs.Empty),//29
-         () => button39_Click(null, EventArgs.Empty),//30
-         () => button14_Click(null, EventArgs.Empty),//31
-           () => button23_Click(null, EventArgs.Empty),//32
-         () => button16_Click(null, EventArgs.Empty)//33
-    };
+                _logger.Info("Starting manual auto-run.");
+                Button19Async();
+                _logger.Info("Finished starting manual auto-run.");
+                _ = MessageBox.Show(
+                    "Manual auto-run has been started. Please wait for it to complete.",
+                    "Auto-run Started",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
 
-            for (int i = 0; i < steps.Count; i++)
+            }
+            catch (Exception ex)
             {
-                steps[i].Invoke();
-
-                await Task.Delay(100); //change back to 100
-                label43.Text = i.ToString();
-                progressBar1.Value = i + 1;
+                _logger.Error("Error while starting manual auto-run", ex);
+                _ = MessageBox.Show(
+                    "Error starting auto-run: " + ex.Message,
+                    "Auto-run Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
-            progressBar1.Value = 0;
+            finally
+            {
+                _logger.Info("Finished attempt to start manual auto-run.");
+            }
+
         }
         private void LoadTemperFromEpicsProduction(TextBox txtDie, TextBox txtSonum, int pressNum, TextBox txtTemperOut) {
             string die = txtDie.Text.Trim();
@@ -2430,11 +2714,55 @@ namespace Stackplan_loadtest
             txtTemperOut.Text = _stackPlanLookupService.GetTemper(die, soNum, pressNum) ?? string.Empty;
         }
 
+        private Task button20Async() {
+            try
+            {
+                LoadTemperFromEpicsProduction(txtDie1, txtCurrJ1, 1, txtTemperC1);
+                LoadTemperFromEpicsProduction(txtdieP1, txtPrevJ1, 1, txtTemperP1);
+                LoadTemperFromEpicsProduction(txtDie2, txtCurrJ2, 2, txtTemperC2);
+                LoadTemperFromEpicsProduction(txtdieP2, txtPrevJ2, 2, txtTemperP2);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while loading temper information from epicsProduction", ex);
+                _ = MessageBox.Show(
+                    "Error loading temper information: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to load temper information from epicsProduction.");
+            }
+            return Task.CompletedTask;
+        }
+
         private void button20_Click(object sender, EventArgs e) {
-            LoadTemperFromEpicsProduction(txtDie1, txtCurrJ1, 1, txtTemperC1);
-            LoadTemperFromEpicsProduction(txtdieP1, txtPrevJ1, 1, txtTemperP1);
-            LoadTemperFromEpicsProduction(txtDie2, txtCurrJ2, 2, txtTemperC2);
-            LoadTemperFromEpicsProduction(txtdieP2, txtPrevJ2, 2, txtTemperP2);
+            try
+            {
+                _logger.Info("Starting to load temper information from epicsProduction for current jobs of both presses.");
+                _ = button20Async();
+                _ = MessageBox.Show(
+                    "Temper information load initiated. Please check the log for progress and results.",
+                    "Load Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                _logger.Info("Finished starting temper information load from epicsProduction for current jobs of both presses.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while starting to load temper information from epicsProduction for current jobs of both presses", ex);
+                _ = MessageBox.Show(
+                    "Error starting temper information load: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start loading temper information from epicsProduction for current jobs of both presses.");
+            }
         }
         private void UpdateTemperForCurrentJob(
           string pressServerName,
@@ -2460,26 +2788,76 @@ namespace Stackplan_loadtest
             }
         }
 
+        private Task button22Async() {
+            try
+            {
+                _logger.Info("Updating temper information for current jobs of both presses based on start panel fields.");
+                if (chkboxCStackplan2.Checked)
+                {
+                    UpdateTemperForCurrentJob("SAE01PRESS02", 2, txtCurrJ2, txtDie2, txtTemperC2);
+                }
+
+                if (chkboxPStackplan2.Checked)
+                {
+                    UpdateTemperForCurrentJob("SAE01PRESS02", 2, txtPrevJ2, txtdieP2, txtTemperP2);
+                }
+
+                if (chkboxCStackplan1.Checked)
+                {
+                    UpdateTemperForCurrentJob("SAE01PRESS01", 1, txtCurrJ1, txtDie1, txtTemperC1);
+                }
+
+                if (chkboxPStackplan1.Checked)
+                {
+                    UpdateTemperForCurrentJob("SAE01PRESS01", 1, txtPrevJ1, txtdieP1, txtTemperP1);
+                }
+
+                _logger.Info("Finished updating temper information for current jobs of both presses based on start panel fields.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while updating temper information for current jobs of both presses based on start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error updating temper information: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to update temper information for current jobs of both presses based on start panel fields.");
+
+            }
+
+            return Task.CompletedTask;
+        }
+
 
         private void button22_Click(object sender, EventArgs e) {
-            if (chkboxCStackplan2.Checked)
+            try
             {
-                UpdateTemperForCurrentJob("SAE01PRESS02", 2, txtCurrJ2, txtDie2, txtTemperC2);
-            }
+                _logger.Info("Starting to update temper information for current jobs of both presses based on start panel fields.");
+                _ = button20Async();
+                _ = MessageBox.Show(
+                    "Temper information update initiated. Please check the log for progress and results.",
+                    "Update Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                _logger.Info("Finished starting temper information update for current jobs of both presses based on start panel fields.");
 
-            if (chkboxPStackplan2.Checked)
-            {
-                UpdateTemperForCurrentJob("SAE01PRESS02", 2, txtPrevJ2, txtdieP2, txtTemperP2);
             }
-
-            if (chkboxCStackplan1.Checked)
+            catch (Exception ex)
             {
-                UpdateTemperForCurrentJob("SAE01PRESS01", 1, txtCurrJ1, txtDie1, txtTemperC1);
+                _logger.Error("Error while starting to update temper information for current jobs of both presses based on start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error starting temper information update: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
-
-            if (chkboxPStackplan1.Checked)
+            finally
             {
-                UpdateTemperForCurrentJob("SAE01PRESS01", 1, txtPrevJ1, txtdieP1, txtTemperP1);
+                _logger.Info("Finished attempt to start updating temper information for current jobs of both presses based on start panel fields.");
             }
         }
 
@@ -2533,27 +2911,43 @@ namespace Stackplan_loadtest
         }
 
         private void button21_Click(object sender, EventArgs e) {
-            if (chkboxCStackplan2.Checked)
+            try
             {
-                string currTemper = txtTemperC2.Text.Trim();
-                string prevTemper = txtTemperP2.Text.Trim();
-                string currSonum = txtCurrJ2.Text.Trim();
-                string prevSonum = txtPrevJ2.Text.Trim();  // optional for tracking
-                string die = txtDie2.Text.Trim();
+                _logger.Info("Updating onNextBasket values based on temper groups for current jobs of both presses.");
+                if (chkboxCStackplan2.Checked)
+                {
+                    string currTemper = txtTemperC2.Text.Trim();
+                    string prevTemper = txtTemperP2.Text.Trim();
+                    string currSonum = txtCurrJ2.Text.Trim();
+                    string prevSonum = txtPrevJ2.Text.Trim();  // optional for tracking
+                    string die = txtDie2.Text.Trim();
 
-                UpdateOnNextBasketBasedOnTemperGroup(currSonum, prevSonum, die, 2, currTemper, prevTemper);
+                    UpdateOnNextBasketBasedOnTemperGroup(currSonum, prevSonum, die, 2, currTemper, prevTemper);
+                }
+                if (chkboxCStackplan1.Checked)
+                {
+                    string currTemper = txtTemperC1.Text.Trim();
+                    string prevTemper = txtTemperP1.Text.Trim();
+                    string currSonum = txtCurrJ1.Text.Trim();
+                    string prevSonum = txtPrevJ1.Text.Trim();  // optional for tracking
+                    string die = txtDie1.Text.Trim();
+
+                    UpdateOnNextBasketBasedOnTemperGroup(currSonum, prevSonum, die, 2, currTemper, prevTemper);
+                }
             }
-            if (chkboxCStackplan1.Checked)
+            catch (Exception ex)
             {
-                string currTemper = txtTemperC1.Text.Trim();
-                string prevTemper = txtTemperP1.Text.Trim();
-                string currSonum = txtCurrJ1.Text.Trim();
-                string prevSonum = txtPrevJ1.Text.Trim();  // optional for tracking
-                string die = txtDie1.Text.Trim();
-
-                UpdateOnNextBasketBasedOnTemperGroup(currSonum, prevSonum, die, 2, currTemper, prevTemper);
+                _logger.Error("Error while updating onNextBasket based on temper groups", ex);
+                _ = MessageBox.Show(
+                    "Error updating onNextBasket: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
-
+            finally
+            {
+                _logger.Info("Finished attempt to update onNextBasket based on temper groups.");
+            }
         }
         private void ResetStatusIfNeeded(CheckBox chkbox, TextBox txtCurrJ, TextBox txtDie, int pressNum) {
             if (!chkbox.Checked)
@@ -2664,17 +3058,34 @@ namespace Stackplan_loadtest
         }
 
         private void button24_Click(object sender, EventArgs e) {
-            string serverName = "SAE01PRESS02";  // Or get dynamically if needed
-            LoadExtrusionData(serverName, txtExtJ2, txtdieE2, txtTqtyE2, txtTemperE2);
-            serverName = "SAE01PRESS01";
-            LoadExtrusionData(serverName, txtExtJ1, txtdieE1, txtTqtyE1, txtTemperE1);
+            try
+            {
+                _logger.Info("Loading extrusion data for both presses and updating production orders and EPOS values based on start panel fields.");
+                string serverName = "SAE01PRESS02";  // Or get dynamically if needed
+                LoadExtrusionData(serverName, txtExtJ2, txtdieE2, txtTqtyE2, txtTemperE2);
+                serverName = "SAE01PRESS01";
+                LoadExtrusionData(serverName, txtExtJ1, txtdieE1, txtTqtyE1, txtTemperE1);
 
-            UpdateProductionOrder(txtdieE1, txtExtJ1, 1, txtEpos1, chkboxEStackplan1);
-            UpdateProductionOrder(txtdieE2, txtExtJ2, 2, txtEpos2, chkboxEStackplan2);
+                UpdateProductionOrder(txtdieE1, txtExtJ1, 1, txtEpos1, chkboxEStackplan1);
+                UpdateProductionOrder(txtdieE2, txtExtJ2, 2, txtEpos2, chkboxEStackplan2);
 
-            UpdateEpos(txtCurrJ2, txtExtJ2, txtDie2, txtdieE2, txtEpos2, txtCpos2);
-            UpdateEpos(txtCurrJ1, txtExtJ1, txtDie1, txtdieE1, txtEpos1, txtCpos1);
+                UpdateEpos(txtCurrJ2, txtExtJ2, txtDie2, txtdieE2, txtEpos2, txtCpos2);
+                UpdateEpos(txtCurrJ1, txtExtJ1, txtDie1, txtdieE1, txtEpos1, txtCpos1);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while loading extrusion data and updating production orders", ex);
+                _ = MessageBox.Show(
+                    "Error loading extrusion data or updating production orders: " + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
 
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to load extrusion data and update production orders.");
+            }
         }
         private void UpdateOrInsertEpicsProduction2(
     string sonum, string die, int totalQty, int productionOrder, int pressNum, string temper) {
@@ -2742,31 +3153,47 @@ namespace Stackplan_loadtest
 
         private void button25_Click(object sender, EventArgs e) {
 
-            string sonum2 = txtExtJ2.Text.Trim();
-            string die2 = txtdieE2.Text.Trim();
-            int totalQty2 = int.TryParse(txtTqtyE2.Text.Trim(), out int tq) ? tq : 0;
-            int productionOrder2 = int.TryParse(txtEpos2.Text.Trim(), out int po) ? po : 0;
-            int pressNum2 = 2;
-            string temper2 = txtTemperE2.Text.Trim();
-            if (!string.IsNullOrEmpty(sonum2))
+            try
             {
-                UpdateOrInsertEpicsProduction2(sonum2, die2, totalQty2, productionOrder2, pressNum2, temper2);
+                _logger.Info("Updating or inserting records into epicsProduction2 for both presses based on extrusion data from start panel fields.");
+                string sonum2 = txtExtJ2.Text.Trim();
+                string die2 = txtdieE2.Text.Trim();
+                int totalQty2 = int.TryParse(txtTqtyE2.Text.Trim(), out int tq) ? tq : 0;
+                int productionOrder2 = int.TryParse(txtEpos2.Text.Trim(), out int po) ? po : 0;
+                int pressNum2 = 2;
+                string temper2 = txtTemperE2.Text.Trim();
+                if (!string.IsNullOrEmpty(sonum2))
+                {
+                    UpdateOrInsertEpicsProduction2(sonum2, die2, totalQty2, productionOrder2, pressNum2, temper2);
+
+                }
+
+                string sonum1 = txtExtJ1.Text.Trim();
+                string die1 = txtdieE1.Text.Trim();
+                int totalQty1 = int.TryParse(txtTqtyE1.Text.Trim(), out tq) ? tq : 0;
+                int productionOrder1 = int.TryParse(txtEpos1.Text.Trim(), out po) ? po : 0;
+                int pressNum1 = 1;
+                string temper1 = txtTemperE1.Text.Trim();
+                if (string.IsNullOrEmpty(sonum1))
+                {
+                    return; // Exit the method early if sonum2 is empty or null
+                }
+                UpdateOrInsertEpicsProduction2(sonum1, die1, totalQty1, productionOrder1, pressNum1, temper1);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while updating or inserting into epicsProduction2", ex);
+                _ = MessageBox.Show(
+                    "Error updating/inserting production data: " + ex.Message,
+                    "Database Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
 
             }
-
-            string sonum1 = txtExtJ1.Text.Trim();
-            string die1 = txtdieE1.Text.Trim();
-            int totalQty1 = int.TryParse(txtTqtyE1.Text.Trim(), out tq) ? tq : 0;
-            int productionOrder1 = int.TryParse(txtEpos1.Text.Trim(), out po) ? po : 0;
-            int pressNum1 = 1;
-            string temper1 = txtTemperE1.Text.Trim();
-            if (string.IsNullOrEmpty(sonum1))
+            finally
             {
-                return; // Exit the method early if sonum2 is empty or null
+                _logger.Info("Finished attempt to update or insert into epicsProduction2.");
             }
-            UpdateOrInsertEpicsProduction2(sonum1, die1, totalQty1, productionOrder1, pressNum1, temper1);
-
-
         }
         private void UpdateTotalQuantityIfLess(
     TextBox txtTqtyC,
@@ -2817,11 +3244,28 @@ namespace Stackplan_loadtest
         }
 
         private void button26_Click(object sender, EventArgs e) {
-            UpdateTotalQuantityIfLess(txtTqtyC1, txtCsawQTY1, txtCurrJ1, txtDie1, 1);
+            try
+            {
+                _logger.Info("Updating total quantity in epicsProduction2 if less than SAW quantity for current jobs of both presses based on start panel fields.");
 
-            UpdateTotalQuantityIfLess(txtTqtyC2, txtCsawQTY2, txtCurrJ2, txtDie2, 2);
+                UpdateTotalQuantityIfLess(txtTqtyC1, txtCsawQTY1, txtCurrJ1, txtDie1, 1);
+
+                UpdateTotalQuantityIfLess(txtTqtyC2, txtCsawQTY2, txtCurrJ2, txtDie2, 2);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while updating total quantity in epicsProduction2", ex);
+                _ = MessageBox.Show(
+                    "Error updating total quantity: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to update total quantity in epicsProduction2.");
+            }
         }
-
 
         private void button27_Click(object sender, EventArgs e) {
             RunLoadStepButton27();

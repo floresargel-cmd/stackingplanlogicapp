@@ -1,7 +1,9 @@
 ﻿using StackPlan.Application.Interfaces;
 using StackPlan.Domain.Entities;
+using System;
 using System.Configuration;
 using System.Data.SqlClient;
+using System.Windows.Forms;
 
 namespace StackPlan.Infrasctructure.Configuration
 {
@@ -18,15 +20,13 @@ namespace StackPlan.Infrasctructure.Configuration
         public DatabaseConfig StackPlan { get; }
         public DatabaseConfig StackPlanTest { get; }
 
-        public AppDbSettings()
-        {
+        public AppDbSettings() {
             Edw = LoadConnection("Edw");
             StackPlan = LoadConnection("StackPlanLive");
 
         }
 
-        private static DatabaseConfig LoadConnection(string name)
-        {
+        private static DatabaseConfig LoadConnection(string name) {
             ConnectionStringSettings connection = ConfigurationManager.ConnectionStrings[name];
 
             if (connection == null)
@@ -56,16 +56,34 @@ namespace StackPlan.Infrasctructure.Configuration
             };
         }
 
-        public static bool GetBool(string key, bool defaultValue = false)
-        {
+        public static bool GetBool(string key, bool defaultValue = false) {
             string raw = ConfigurationManager.AppSettings[key];
             return bool.TryParse(raw, out bool v) ? v : defaultValue;
         }
 
-        public static string GetString(string key, string defaultValue = "")
-        {
+        public static string GetString(string key, string defaultValue = "") {
             string v = ConfigurationManager.AppSettings[key];
             return string.IsNullOrWhiteSpace(v) ? defaultValue : v.Trim();
         }
+
+        public static FormStartPosition MainFormStartPosition
+        {
+            get
+            {
+                string value = ConfigurationManager.AppSettings["MainFormStartPosition"];
+
+                return Enum.TryParse(value, true, out FormStartPosition result)
+                    ? result
+                    : FormStartPosition.CenterScreen;
+            }
+        }
+
+
+        public static int GetInt(string key, int defaultValue = 0) {
+            string raw = ConfigurationManager.AppSettings[key];
+            return int.TryParse(raw, out int v) ? v : defaultValue;
+        }
+
+
     }
 }

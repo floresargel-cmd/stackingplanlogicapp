@@ -1,124 +1,76 @@
 ﻿using StackPlan.Application.Abstraction;
+using StackPlan.Application.Abstractions;
 using StackPlan.Domain.Constants;
+using StackPlan.Infrasctructure.Logging;
 using System;
 using System.Data;
 
 namespace StackPlan.Application.Services
 {
-    /// <summary>
-    /// Provides basket and layer lookup operations for press servers in the StackPlan system.
-    /// </summary>
     public sealed class BasketLookupService : IBasketLookupService
     {
-        private readonly string _stackPlanConnectionString;
+        private readonly string _connectionString;
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
+        private readonly ILogger _logger;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="BasketLookupService"/> class.
-        /// </summary>
-        /// <param name="stackPlanConnectionString">The database connection string for StackPlan.</param>
-        /// <param name="sqlExecutionStrategy">The SQL execution strategy for database operations.</param>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="stackPlanConnectionString"/> or <paramref name="sqlExecutionStrategy"/> is null.
-        /// </exception>
         public BasketLookupService(
-            string stackPlanConnectionString,
-            ISqlExecutionStrategy sqlExecutionStrategy) {
-            _stackPlanConnectionString = stackPlanConnectionString ?? throw new ArgumentNullException(nameof(stackPlanConnectionString));
+            string connectionString,
+            ISqlExecutionStrategy sqlExecutionStrategy,
+            ILogger logger) {
+            _connectionString = connectionString ?? throw new ArgumentNullException(nameof(connectionString));
             _sqlExecutionStrategy = sqlExecutionStrategy ?? throw new ArgumentNullException(nameof(sqlExecutionStrategy));
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        /// <summary>
-        /// Retrieves the last basket ID for the specified press server.
-        /// </summary>
-        /// <param name="pressServerName">The name of the press server to query.</param>
-        /// <returns>The last basket ID, or an empty string if not found.</returns>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="pressServerName"/> is null, empty, or whitespace.</exception>
-        public string GetLastBasketId(string pressServerName) {
-            string sql = string.Format(
-                BasketLookupSqlScripts.SelectLastBasketIdTemplate,
-                SanitizeServerName(pressServerName));
-
-            return ExecuteSingleValueLookup(sql);
+        public string GetLastBasketId(string sqlServerName) {
+            string sql = string.Format(BasketLookupSqlScripts.SelectLastBasketIdTemplate, SanitizeServerName(sqlServerName));
+            return ExecuteSingleValue(sql, $"GetLastBasketId({sqlServerName})");
         }
 
-        /// <summary>
-        /// Retrieves the last completed basket ID for the specified press server.
-        /// </summary>
-        /// <param name="pressServerName">The name of the press server to query.</param>
-        /// <returns>The last completed basket ID, or an empty string if not found.</returns>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="pressServerName"/> is null, empty, or whitespace.</exception>
-        public string GetLastCompletedBasketId(string pressServerName) {
-            string sql = string.Format(
-                BasketLookupSqlScripts.SelectLastCompletedBasketIdTemplate,
-                SanitizeServerName(pressServerName));
-
-            return ExecuteSingleValueLookup(sql);
+        public string GetLastBasketLayerId(string sqlServerName) {
+            string sql = string.Format(BasketLookupSqlScripts.SelectLastBasketLayerIdTemplate, SanitizeServerName(sqlServerName));
+            return ExecuteSingleValue(sql, $"GetLastBasketLayerId({sqlServerName})");
         }
 
-        /// <summary>
-        /// Retrieves the last completed layer ID for the specified press server.
-        /// </summary>
-        /// <param name="pressServerName">The name of the press server to query.</param>
-        /// <returns>The last completed layer ID, or an empty string if not found.</returns>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="pressServerName"/> is null, empty, or whitespace.</exception>
-        public string GetLastCompletedLayerId(string pressServerName) {
-            string sql = string.Format(
-                BasketLookupSqlScripts.SelectLastCompletedLayerIdTemplate,
-                SanitizeServerName(pressServerName));
-
-            return ExecuteSingleValueLookup(sql);
+        public string GetLastCompletedBasketId(string sqlServerName) {
+            string sql = string.Format(BasketLookupSqlScripts.SelectLastCompletedBasketIdTemplate, SanitizeServerName(sqlServerName));
+            return ExecuteSingleValue(sql, $"GetLastCompletedBasketId({sqlServerName})");
         }
 
-        /// <summary>
-        /// Retrieves the last layer ID for the specified press server.
-        /// </summary>
-        /// <param name="pressServerName">The name of the press server to query.</param>
-        /// <returns>The last layer ID, or an empty string if not found.</returns>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="pressServerName"/> is null, empty, or whitespace.</exception>
-        public string GetLastLayerId(string pressServerName) {
-            string sql = string.Format(
-                BasketLookupSqlScripts.SelectLastLayerIdTemplate,
-                SanitizeServerName(pressServerName));
-
-            return ExecuteSingleValueLookup(sql);
+        public string GetLastCompletedBasketLayerId(string sqlServerName) {
+            string sql = string.Format(BasketLookupSqlScripts.SelectLastCompletedBasketLayerIdTemplate, SanitizeServerName(sqlServerName));
+            return ExecuteSingleValue(sql, $"GetLastCompletedBasketLayerId({sqlServerName})");
         }
 
-        /// <summary>
-        /// Executes a SQL query and returns the first column value of the first row as a string.
-        /// </summary>
-        /// <param name="sql">The SQL query to execute.</param>
-        /// <returns>
-        /// The string representation of the first column value in the first row, 
-        /// or an empty string if no data is returned or the value is null.
-        /// </returns>
-        private string ExecuteSingleValueLookup(string sql) {
+        private string ExecuteSingleValue(string sql, string operationName) {
             DataTable table = _sqlExecutionStrategy.FillDataTable(
-                _stackPlanConnectionString,
+                _connectionString,
                 sql,
                 120);
 
             if (table.Rows.Count == 0 || table.Columns.Count == 0)
             {
+                _logger.Info($"{operationName}: no rows returned.");
                 return string.Empty;
             }
 
-            object value = table.Rows[0][0];
-            return value == null || value == DBNull.Value
-                ? string.Empty
-                : Convert.ToString(value);
+            object result = table.Rows[0][0];
+
+            if (result == null || result == DBNull.Value)
+            {
+                _logger.Info($"{operationName}: value is null.");
+                return string.Empty;
+            }
+
+            string value = Convert.ToString(result);
+            _logger.Info($"{operationName}: value loaded successfully.");
+            return value ?? string.Empty;
         }
 
-        /// <summary>
-        /// Sanitizes the server name for safe SQL injection in dynamic SQL queries by escaping square brackets.
-        /// </summary>
-        /// <param name="serverName">The server name to sanitize.</param>
-        /// <returns>The sanitized server name with escaped square brackets.</returns>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="serverName"/> is null, empty, or whitespace.</exception>
-        private static string SanitizeServerName(string serverName) {
-            return string.IsNullOrWhiteSpace(serverName)
-                ? throw new ArgumentException("Press server name is required.", nameof(serverName))
-                : serverName.Replace("]", "]]");
+        private static string SanitizeServerName(string sqlServerName) {
+            return string.IsNullOrWhiteSpace(sqlServerName)
+                ? throw new ArgumentException("SQL Server name is required.", nameof(sqlServerName))
+                : sqlServerName.Replace("]", "]]");
         }
     }
 }
