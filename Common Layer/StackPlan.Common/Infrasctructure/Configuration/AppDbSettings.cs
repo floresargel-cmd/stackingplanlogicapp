@@ -23,10 +23,6 @@ namespace StackPlan.Infrasctructure.Configuration
         /// </summary>
         public DatabaseConfig StackPlan { get; }
 
-        /// <summary>
-        /// Gets the database configuration for the StackPlan Test connection.
-        /// </summary>
-        public DatabaseConfig StackPlanTest { get; }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="AppDbSettings"/> class.

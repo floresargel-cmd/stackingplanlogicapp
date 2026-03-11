@@ -48,8 +48,10 @@
     <Compile Include="Constants\ExtrusionLookupSqlScripts.cs" />
     <Compile Include="Constants\LinkedServerSqlScripts.cs" />
     <Compile Include="Constants\PressWorkorderSqlScripts.cs" />
+    <Compile Include="Constants\ProductionMaintenanceSqlScripts.cs" />
     <Compile Include="Constants\ProductionOrderSqlScripts.cs" />
     <Compile Include="Constants\ProductionSqlScripts.cs" />
+    <Compile Include="Constants\ProfileCodeSqlScripts.cs" />
     <Compile Include="Constants\ProfileSqlScripts.cs" />
     <Compile Include="Constants\SawJobLookupSqlScripts.cs" />
     <Compile Include="Constants\SawJobSqlScripts.cs" />

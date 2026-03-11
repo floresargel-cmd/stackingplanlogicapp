@@ -91,8 +91,6 @@ namespace StackPlan.Application.Services
 
             _deadlockRetry.Execute(() =>
             {
-                bool shouldRun;
-
                 using (SqlConnection conn = new SqlConnection(_stackPlanConnectionString))
                 {
                     conn.Open();
@@ -101,6 +99,7 @@ namespace StackPlan.Application.Services
                     {
                         try
                         {
+                            bool shouldRun;
                             string resourceKey = $"sync:{syncKey}";
 
                             _syncConfigRepository.AcquireExclusiveAppLock(conn, tx, resourceKey, 10000);

@@ -26,8 +26,8 @@ namespace Stackplan_loadtest
     public partial class Form1 : Form
     {
         #region variables
-        private SysTimer.Timer autoRunTimer;
-        private AppDbSettings settings;
+        private SysTimer.Timer _autoRunTimer;
+        private AppDbSettings _settings;
         private FileLogger _logger;
         private DatabaseValidationService _validationService;
         private IDataLoadOrchestrator _dataLoadOrchestrator;
@@ -54,6 +54,8 @@ namespace Stackplan_loadtest
         private IBasketStatusService _basketStatusService;
         private IUserUpdateService _userUpdateService;
         private IExtrusionLookupService _extrusionLookupService;
+        private IProfileCodeUpdateService _profileCodeUpdateService;
+        private IProductionMaintenanceService _productionMaintenanceService;
         #endregion
 
         private Task RunOnUiThreadAsync(Action action) {
@@ -141,7 +143,7 @@ namespace Stackplan_loadtest
                 List<Func<Task>> steps = new List<Func<Task>>
         {
             () => ExecuteUiStepAsync(() => RunLoadButton17Async(), 1, cancellationToken),
-            () => ExecuteUiStepAsync(() => btnStartP2Async(), 2, cancellationToken),
+            () => ExecuteUiStepAsync(() => BtnStartP2Async(), 2, cancellationToken),
             () => ExecuteUiStepAsync(() => button18Async(), 3, cancellationToken),
             () => ExecuteUiStepAsync(() => button40Async(), 4, cancellationToken),
             () => ExecuteUiStepAsync(() => button6Async(), 5, cancellationToken),
@@ -157,12 +159,12 @@ namespace Stackplan_loadtest
             () => ExecuteUiStepAsync(() => button24Async(), 15, cancellationToken),
             () => ExecuteUiStepAsync(() => button25Async(), 16, cancellationToken),
             () => ExecuteUiStepAsync(() => button26Async(), 17, cancellationToken),
-            () => ExecuteUiStepAsync(() => button28Async(), 18, cancellationToken)//,
-            //() => ExecuteUiStepAsync(() => ApplyDieUpdatesAsync(), 19, cancellationToken),
-            //() => ExecuteUiStepAsync(() => UpdateExtrusionProductionOrdersAsync(), 20, cancellationToken),
-            //() => ExecuteUiStepAsync(() => UpdateCurrentLengthsAsync(), 21, cancellationToken),
-            //() => ExecuteUiStepAsync(() => UpdateLinearDensityAsync(), 22, cancellationToken),
-            //() => ExecuteUiStepAsync(() => MarkAdminForUpdateAsync(), 23, cancellationToken),
+            () => ExecuteUiStepAsync(() => button28Async(), 18, cancellationToken),
+            () => ExecuteUiStepAsync(() => button31Async(), 19, cancellationToken),
+            () => ExecuteUiStepAsync(() => RunLoadStepButton32(), 20, cancellationToken),
+            () => ExecuteUiStepAsync(() => button36Async(), 21, cancellationToken)//,
+            //() => ExecuteUiStepAsync(() => button29Async(), 22, cancellationToken),
+            //() => ExecuteUiStepAsync(() => button34Async(), 23, cancellationToken)//,
             //() => ExecuteUiStepAsync(() => RunLoadStep17Async(), 24, cancellationToken),
             //() => ExecuteUiStepAsync(() => UpdateStatusesAsync(), 25, cancellationToken),
             //() => ExecuteUiStepAsync(() => RefreshPressListsAsync(), 26, cancellationToken),
@@ -381,9 +383,9 @@ namespace Stackplan_loadtest
             {
                 _logger = (FileLogger)LoggerFactory.Create();
                 _logger.Info("Application started.");
-                settings = new AppDbSettings();
+                _settings = new AppDbSettings();
                 _validationService = new DatabaseValidationService(_logger);
-                _validationService.Validate(settings.Edw, settings.StackPlan);
+                _validationService.Validate(_settings.Edw, _settings.StackPlan);
                 _logger.Info("Database validation completed.");
 
                 IClock clock = new SystemClock();
@@ -396,34 +398,34 @@ namespace Stackplan_loadtest
                 _gridStyleService = new GridStyleService();
 
                 _basketStatusService = new BasketStatusService(
-                settings.Edw.RawConnectionString,
-                settings.StackPlan.RawConnectionString,
+                _settings.Edw.RawConnectionString,
+                _settings.StackPlan.RawConnectionString,
                 sqlExecutionStrategy,
                 _logger);
 
                 _sawJobStatusService = new SawJobStatusService(
-                    settings.StackPlan.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy);
                 _sawJobLookupService = new SawJobLookupService(
-                    settings.Edw.RawConnectionString,
+                    _settings.Edw.RawConnectionString,
                     sqlExecutionStrategy,
                     _logger);
                 _productionOrderAdjustmentService = new ProductionOrderAdjustmentService(
-                    settings.StackPlan.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy,
                     _logger);
 
                 _basketLookupService = new BasketLookupService(
-                    settings.StackPlan.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy, _logger);
 
                 _workOrderLookupService = new WorkOrderLookupService(
-                    settings.StackPlan.RawConnectionString,
-                    settings.Edw.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
+                    _settings.Edw.RawConnectionString,
                     sqlExecutionStrategy);
 
                 _stackPlanLookupService = new StackPlanLookupService(
-                    settings.StackPlan.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy);
 
                 _startPanelOrchestrator = new StartPanelOrchestrator(
@@ -431,13 +433,13 @@ namespace Stackplan_loadtest
                     _workOrderLookupService);
 
                 _epicsProductionUpsertService = new EpicsProductionUpsertService(
-                    settings.StackPlan.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy,
                     _logger);
 
                 _completedJobSyncService = new CompletedJobSyncService(
-                   settings.Edw.RawConnectionString,
-                   settings.StackPlan.RawConnectionString,
+                   _settings.Edw.RawConnectionString,
+                   _settings.StackPlan.RawConnectionString,
                    sqlExecutionStrategy,
                    _logger);
 
@@ -452,7 +454,7 @@ namespace Stackplan_loadtest
                      _logger);
 
                 _dataLoadOrchestrator = new DataLoadOrchestrator(
-                    settings.StackPlan.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
                     clock,
                     _logger,
                     deadlockRetry,
@@ -462,52 +464,62 @@ namespace Stackplan_loadtest
                     postLoadProcessor);
 
                 _pressWorkorderSyncService = new PressWorkorderSyncService(
-                    settings.StackPlan.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy,
                     _logger);
 
                 _productionSyncService = new ProductionSyncService(
-                   settings.StackPlan.RawConnectionString,
+                   _settings.StackPlan.RawConnectionString,
                    sqlExecutionStrategy,
                    _logger);
 
                 _productionOrderService = new ProductionOrderService(
-                    settings.StackPlan.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy,
                     _logger);
 
                 _profileCodeSyncService = new ProfileCodeSyncService(
-                    settings.Edw.RawConnectionString,
+                    _settings.Edw.RawConnectionString,
                     sqlExecutionStrategy,
                     _logger);
 
                 _linkedServerLengthSyncService = new LinkedServerLengthSyncService(
-                    settings.StackPlan.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy,
                     _logger);
 
                 _userUpdateService = new UserUpdateService(
-                    settings.StackPlan.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy,
                     _logger);
 
                 _extrusionLookupService = new ExtrusionLookupService(
-                    settings.StackPlan.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy,
                     _logger);
 
                 if (AppDbSettings.GetBool("EnableAutoRunTimer"))
                 {
-                    autoRunTimer = new SysTimer.Timer
+                    _autoRunTimer = new SysTimer.Timer
                     {
                         Interval = AppDbSettings.GetInt("AutoRunIntervalMinutes") * 60 * 1000
 
                     };
 
-                    autoRunTimer.Tick += AutoRunTimer_Tick;
+                    _autoRunTimer.Tick += AutoRunTimer_Tick;
                     await RunProcessAsync();
-                    autoRunTimer.Start();
+                    _autoRunTimer.Start();
                 }
+
+                _profileCodeUpdateService = new ProfileCodeUpdateService(
+                    _settings.Edw.RawConnectionString,
+                    sqlExecutionStrategy,
+                    _logger);
+
+                _productionMaintenanceService = new ProductionMaintenanceService(
+                    _settings.StackPlan.RawConnectionString,
+                    sqlExecutionStrategy,
+                    _logger);
             }
             catch (Exception ex)
             {
@@ -602,7 +614,7 @@ namespace Stackplan_loadtest
 
                 await LoadGridAsync(
                     dataGridView1,
-                    settings.StackPlan.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
                     ProductionSqlScripts.SelectEpicsProductionTest,
                     button1,
                     120,
@@ -647,7 +659,7 @@ namespace Stackplan_loadtest
 
                 await LoadGridAsync(
                     dataGridView4,
-                    settings.StackPlan.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
                     ProductionSqlScripts.SelectEpicsProduction2Ordered,
                     button3,
                     120,
@@ -711,7 +723,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void RunLoadStepButton32() {
+        private Task RunLoadStepButton32() {
             try
             {
                 _logger.Info("Starting linked server length update.");
@@ -735,6 +747,7 @@ namespace Stackplan_loadtest
                 _logger.Info("RunLoadStepButton32 process ended.");
                 Cursor.Current = Cursors.Default;
             }
+            return Task.CompletedTask;
         }
 
         private Task RunbtnLoadDataAsync() {
@@ -746,7 +759,7 @@ namespace Stackplan_loadtest
                 _dataLoadOrchestrator.RunIfNotExecutedToday(
                     "Daily_morning_load",
                     "usp_GetStackLoadPlanFromWorkOrder4B",
-                    settings.Edw.RawConnectionString);
+                    _settings.Edw.RawConnectionString);
                 _logger.Info("Completed manual load of stack load plan from work order.");
 
             }
@@ -1013,7 +1026,7 @@ namespace Stackplan_loadtest
                 Cursor.Current = Cursors.WaitCursor;
 
                 DataTable sawJobTable = await _gridDataLoaderService.LoadFromLinkedServerAsync(
-                    settings.Edw.RawConnectionString,
+                    _settings.Edw.RawConnectionString,
                     linkedServerName,
                     sawJobSql,
                     120,
@@ -1023,7 +1036,7 @@ namespace Stackplan_loadtest
                 _gridStyleService.ApplyDefaultStyle(sawJobGrid);
 
                 DataTable stackPlanTable = await _gridDataLoaderService.LoadFromLinkedServerAsync(
-                    settings.Edw.RawConnectionString,
+                    _settings.Edw.RawConnectionString,
                     linkedServerName,
                     stackPlanSql,
                     120,
@@ -1121,7 +1134,7 @@ namespace Stackplan_loadtest
                 }
 
                 DataTable table = await _gridDataLoaderService.LoadFromLinkedServerAsync(
-                    settings.Edw.RawConnectionString,
+                    _settings.Edw.RawConnectionString,
                     linkedServerName,
                     sql,
                     parameters =>
@@ -1372,7 +1385,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private Task btnStartP2Async() {
+        private Task BtnStartP2Async() {
             try
             {
                 _logger.Info("Starting load of current and previous job information into start panel fields as requested by user.");
@@ -1400,7 +1413,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Start button clicked to load current and previous job information into start panel fields.");
-                _ = btnStartP2Async();
+                _ = BtnStartP2Async();
                 _logger.Info("Start button process completed successfully.");
                 _ = MessageBox.Show(
                     "Start panel fields loaded successfully.",
@@ -2390,7 +2403,7 @@ namespace Stackplan_loadtest
                         2);
                 });
 
-                await btnStartP2Async();
+                await BtnStartP2Async();
 
                 _logger.Info("Finished inserting both current and previous jobs if both are missing based on start panel fields.");
 
@@ -2541,7 +2554,7 @@ namespace Stackplan_loadtest
         WHERE BASKET_ID = @basketId and SAW_JOB_ID = @layerID;
     ";
 
-            using (SqlConnection connEDW = new SqlConnection(settings.Edw.RawConnectionString))
+            using (SqlConnection connEDW = new SqlConnection(_settings.Edw.RawConnectionString))
             using (SqlCommand cmdSum = new SqlCommand(sumPcsQuery, connEDW))
             {
                 _ = cmdSum.Parameters.AddWithValue("@basketId", basketPrev);
@@ -2613,8 +2626,8 @@ namespace Stackplan_loadtest
         }
 
         private void button14_Click(object sender, EventArgs e) {
-            UpdateProductionFromBasket("SAE01PRESS01", settings.Edw.RawConnectionString, settings.StackPlan.RawConnectionString, txtLbasketC1, txtLbasketP1, txtPrevJ1, txtdieP1, txtPpos1, 1, txtLayerIDP1);
-            UpdateProductionFromBasket("SAE01PRESS02", settings.Edw.RawConnectionString, settings.StackPlan.RawConnectionString, txtLbasketC2, txtLbasketP2, txtPrevJ2, txtdieP2, txtPpos2, 2, txtLayerIDP2);
+            UpdateProductionFromBasket("SAE01PRESS01", _settings.Edw.RawConnectionString, _settings.StackPlan.RawConnectionString, txtLbasketC1, txtLbasketP1, txtPrevJ1, txtdieP1, txtPpos1, 1, txtLayerIDP1);
+            UpdateProductionFromBasket("SAE01PRESS02", _settings.Edw.RawConnectionString, _settings.StackPlan.RawConnectionString, txtLbasketC2, txtLbasketP2, txtPrevJ2, txtdieP2, txtPpos2, 2, txtLayerIDP2);
         }
         private void UpdateCurrentBasketShiftStatus(
              TextBox txtLbasketC,
@@ -2894,7 +2907,7 @@ namespace Stackplan_loadtest
             }
         }
         private async Task<bool> AreAllDatabasesAvailableAsync() {
-            return await IsDatabaseAvailableAsync(settings.Edw.RawConnectionString) && await IsDatabaseAvailableAsync(settings.StackPlan.RawConnectionString) && await IsDatabaseAvailableAsync(settings.StackPlan.RawConnectionString);
+            return await IsDatabaseAvailableAsync(_settings.Edw.RawConnectionString) && await IsDatabaseAvailableAsync(_settings.StackPlan.RawConnectionString) && await IsDatabaseAvailableAsync(_settings.StackPlan.RawConnectionString);
         }
 
         private async void Button19Async() {
@@ -3241,7 +3254,7 @@ namespace Stackplan_loadtest
         WHERE pressNum = @pressNum AND sonum = @sonum AND DIE = @die ;
     ";
 
-            using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
+            using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
             using (SqlCommand cmd = new SqlCommand(updateQuery, conn))
             {
                 _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
@@ -3548,50 +3561,66 @@ namespace Stackplan_loadtest
         private void button27_Click(object sender, EventArgs e) {
             RunLoadStepButton27();
         }
-        private void ApplyDieUpdates(string die1, string die2) {
 
-            string sql = @"
-        UPDATE pc
-        SET
-            pc.inComb = CASE WHEN d.UserAlpha14 = 'H' THEN 1 ELSE 0 END,
-            pc.angle = ISNULL(d.UserNumeric7, 0),
-            pc.interProfileSpace = ISNULL(d.UserNumeric9, 0),
-            pc.multiplicity = ISNULL(d.UserNumeric10,1)
-
-        FROM [StackPlan].[dbo].[profileCode] pc
-        JOIN [epics].[foy].[die] d 
-          ON pc.die = TRY_CAST(d.DieNum AS INT)
-        WHERE TRY_CAST(d.DieNum AS VARCHAR) IN (@die1, @die2);
-    ";
-
+        private Task button28Async() {
             try
             {
-                using (SqlConnection conn = new SqlConnection(settings.Edw.RawConnectionString))
+                _logger.Info("Applying die updates to profileCode.");
+
+                string die1 = txtDie1.Text.Trim();
+                string die2 = txtDie2.Text.Trim();
+
+                if (string.IsNullOrEmpty(die1) && string.IsNullOrEmpty(die2))
                 {
-                    conn.Open();
-                    using (SqlCommand cmd = new SqlCommand(sql, conn))
-                    {
-                        _ = cmd.Parameters.AddWithValue("@die1", string.IsNullOrEmpty(die1) ? "-999999" : die1);
-                        _ = cmd.Parameters.AddWithValue("@die2", string.IsNullOrEmpty(die2) ? "-999999" : die2);
-                        _ = cmd.ExecuteNonQuery();
-                    }
+                    return Task.CompletedTask;
                 }
+
+                _profileCodeUpdateService.ApplyDieUpdates(die1, die2);
+
+                _logger.Info("Finished applying die updates to profileCode.");
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                _logger.Error("Error while applying die updates to profileCode", ex);
+
+                _ = MessageBox.Show(
+                    "Error applying die updates: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
+            return Task.CompletedTask;
         }
+
         private void button28_Click(object sender, EventArgs e) {
-            string die1 = txtDie1.Text.Trim();
-            string die2 = txtDie2.Text.Trim();
-
-            if (string.IsNullOrEmpty(die1) && string.IsNullOrEmpty(die2))
+            try
             {
-                return; // nothing to update
+                _logger.Info("Starting to apply die updates to profileCode based on start panel fields.");
+                _ = button28Async();
+                _logger.Info("Finished starting process to apply die updates to profileCode based on start panel fields.");
+                _ = MessageBox.Show(
+                    "Process to apply die updates has been initiated. Please check the log for progress and results.",
+                    "Process Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
             }
-
-            ApplyDieUpdates(die1, die2);
+            catch (Exception ex)
+            {
+                _logger.Error("Error while starting to apply die updates to profileCode", ex);
+                _ = MessageBox.Show(
+                    "Error starting process to apply die updates: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start applying die updates to profileCode.");
+            }
         }
+
+
+
         private void UpdateStatusIfNeeded(int presNum, string txtPposValue) {
             if (int.TryParse(txtPposValue, out int ppos))
             {
@@ -3599,7 +3628,7 @@ namespace Stackplan_loadtest
                 {
                     string sql = "UPDATE epicsproduction2 SET status = 5 WHERE productionOrder < @ppos AND pressnum = @pressnum";
 
-                    using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
+                    using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
                     using (SqlCommand cmd = new SqlCommand(sql, conn))
                     {
                         _ = cmd.Parameters.AddWithValue("@ppos", ppos);
@@ -3615,7 +3644,7 @@ namespace Stackplan_loadtest
             {
                 string sql = "UPDATE epicsproduction2 SET status = 5 WHERE sonum = @sonum AND die = @die AND pressnum = @pressnum";
 
-                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
+                using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
                     _ = cmd.Parameters.AddWithValue("@sonum", sonum.Trim());
@@ -3634,7 +3663,7 @@ namespace Stackplan_loadtest
                 {
                     string sql = "UPDATE epicsproduction2 SET status = 0 WHERE productionOrder > @ppos AND pressnum = @pressnum";  // Adjusted comparison
 
-                    using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
+                    using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
                     using (SqlCommand cmd = new SqlCommand(sql, conn))
                     {
                         _ = cmd.Parameters.AddWithValue("@ppos", ppos);
@@ -3654,53 +3683,110 @@ namespace Stackplan_loadtest
             UpdateStatusIfLbEmpty(1, txtPrevJ1.Text, txtdieP1.Text, txtLbasketP1.Text);
             UpdateStatusIfLbEmpty(2, txtPrevJ2.Text, txtdieP2.Text, txtLbasketP2.Text);
         }
-        private void UpdateProductionOrders(int pressnum, string productionOrder, string sonum, string die) {
-
-            string query = @"
-        UPDATE epicsproduction2
-        SET productionOrder = productionOrder + 1
-        WHERE pressnum = @Pressnum
-          AND productionOrder = @ProductionOrder
-          AND NOT (pressnum = @Pressnum AND sonum = @Sonum AND die = @Die)
-    ";
-
+        private void UpdateProductionOrders(int pressNum, string productionOrder, string soNum, string die) {
             try
             {
-                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-                {
-                    conn.Open();
-                    using (SqlCommand cmd = new SqlCommand(query, conn))
-                    {
-                        _ = cmd.Parameters.AddWithValue("@Pressnum", pressnum);
-                        _ = cmd.Parameters.AddWithValue("@ProductionOrder", productionOrder);
-                        _ = cmd.Parameters.AddWithValue("@Sonum", sonum);
-                        _ = cmd.Parameters.AddWithValue("@Die", die);
-
-                        _ = cmd.ExecuteNonQuery(); // Silent execution
-                    }
-                }
+                _productionOrderAdjustmentService.ShiftMatchingProductionOrdersUp(
+                    pressNum,
+                    productionOrder,
+                    soNum,
+                    die);
             }
-            catch
+            catch (Exception ex)
             {
+                _ = MessageBox.Show(
+                    "Error updating production orders: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
+        }
+
+        private Task button31Async() {
+            try
+            {
+                _logger.Info("Updating production orders for extrusion rows.");
+
+                UpdateProductionOrders(
+                    2,
+                    txtEpos2.Text,
+                    txtExtJ2.Text,
+                    txtdieE2.Text);
+
+                UpdateProductionOrders(
+                    1,
+                    txtEpos1.Text,
+                    txtExtJ1.Text,
+                    txtdieE1.Text);
+
+                _logger.Info("Finished updating production orders for extrusion rows.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while updating production orders for extrusion rows.", ex);
+
+                _ = MessageBox.Show(
+                    "Error updating production orders: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+
+            return Task.CompletedTask;
         }
 
         private void button31_Click(object sender, EventArgs e) {
-            int pressnum = 2; // or 1 — depending on your need
-            string epos = txtEpos2.Text;
-            string sonum = txtExtJ2.Text;
-            string die = txtdieE2.Text;
-
-            UpdateProductionOrders(pressnum, epos, sonum, die);
-            pressnum = 1; // or 1 — depending on your need
-            epos = txtEpos1.Text;
-            sonum = txtExtJ1.Text;
-            die = txtdieE1.Text;
-            UpdateProductionOrders(pressnum, epos, sonum, die);
+            try
+            {
+                _logger.Info("Starting to update production orders for extrusion rows based on start panel fields.");
+                _ = button31Async();
+                _logger.Info("Finished starting process to update production orders for extrusion rows based on start panel fields.");
+                _ = MessageBox.Show(
+                    "Process to update production orders for extrusion rows has been initiated. Please check the log for progress and results.",
+                    "Process Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while starting to update production orders for extrusion rows.", ex);
+                _ = MessageBox.Show(
+                    "Error starting process to update production orders: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start updating production orders for extrusion rows.");
+            }
         }
 
         private void button32_Click(object sender, EventArgs e) {
-            RunLoadStepButton32();
+            try
+            {
+                _logger.Info("Starting to run load step for current jobs based on start panel fields.");
+                _ = RunLoadStepButton32();
+                _logger.Info("Finished starting load step for current jobs based on start panel fields.");
+                _ = MessageBox.Show(
+                    "Load step for current jobs has been initiated. Please check the log for progress and results.",
+                    "Process Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while starting load step for current jobs based on start panel fields.", ex);
+                _ = MessageBox.Show(
+                    "Error starting load step: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start load step for current jobs based on start panel fields.");
+            }
         }
         private void UpdateLengthForSoNum(string linkedServerName, TextBox txtCurrJ) {
             string soNum = txtCurrJ.Text.Trim();
@@ -3730,7 +3816,7 @@ namespace Stackplan_loadtest
 
             try
             {
-                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
+                using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
                     _ = cmd.Parameters.AddWithValue("@SoNum", soNum);
@@ -3790,7 +3876,7 @@ namespace Stackplan_loadtest
 
             List<(int Layer, int SumPCS)> pcsByLayer = new List<(int Layer, int SumPCS)>();
 
-            using (SqlConnection connEDW = new SqlConnection(settings.Edw.RawConnectionString))
+            using (SqlConnection connEDW = new SqlConnection(_settings.Edw.RawConnectionString))
             using (SqlCommand cmdPCS = new SqlCommand(pcsSumQuery, connEDW))
             {
                 _ = cmdPCS.Parameters.AddWithValue("@basketId", basketCurrent);
@@ -3944,7 +4030,7 @@ END";
                     int dienumber1 = int.Parse(txtDie1.Text.Trim());
                     int csawjob1 = int.Parse(txtLayerIDC1.Text.Trim());
 
-                    SyncPressData(settings, 1, sonum1, dienumber1, csawjob1);
+                    SyncPressData(_settings, 1, sonum1, dienumber1, csawjob1);
                 }
 
                 if (!string.IsNullOrWhiteSpace(txtLayerIDC2.Text))
@@ -3953,7 +4039,7 @@ END";
                     int dienumber2 = int.Parse(txtDie2.Text.Trim());
                     int csawjob2 = int.Parse(txtLayerIDC2.Text.Trim());
 
-                    SyncPressData(settings, 2, sonum2, dienumber2, csawjob2);
+                    SyncPressData(_settings, 2, sonum2, dienumber2, csawjob2);
                 }
             }
             catch
@@ -3961,34 +4047,51 @@ END";
             }
         }
 
-        private void button36_Click(object sender, EventArgs e) {
-
-            string sql = @"
-    UPDATE ep
-    SET linearDencity = CAST(
-        CASE 
-            WHEN die_data.ActWt > die_data.PrintWt THEN die_data.ActWt
-            ELSE die_data.PrintWt
-        END AS FLOAT
-    )
-    FROM epicsProduction2 ep
-    INNER JOIN [Epics].[foy].[Die] die_data
-        ON CAST(ep.die AS VARCHAR) = die_data.dienum
-";
-
+        private Task button36Async() {
             try
             {
-                using (SqlConnection connection = new SqlConnection(settings.StackPlan.RawConnectionString))
-                {
-                    connection.Open();
-                    using (SqlCommand command = new SqlCommand(sql, connection))
-                    {
-                        int rowsAffected = command.ExecuteNonQuery();
-                    }
-                }
+                _logger.Info("Updating linear density from die weights.");
+                _productionMaintenanceService.UpdateLinearDensityFromDieWeights();
+                _logger.Info("Finished updating linear density from die weights.");
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.Error("Error while updating linear density from die weights.", ex);
+
+                _ = MessageBox.Show(
+                    "Error updating linear density: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            return Task.CompletedTask;
+        }
+
+        private void button36_Click(object sender, EventArgs e) {
+            try
+            {
+                _logger.Info("Starting to update linear density from die weights.");
+                _ = button36Async();
+                _logger.Info("Finished starting process to update linear density from die weights.");
+                _ = MessageBox.Show(
+                    "Process to update linear density has been initiated. Please check the log for progress and results.",
+                    "Process Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while starting to update linear density from die weights.", ex);
+                _ = MessageBox.Show(
+                    "Error starting process to update linear density: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start updating linear density from die weights.");
+
             }
         }
 
@@ -4014,7 +4117,7 @@ END";
 
             try
             {
-                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
+                using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
                     conn.Open();
@@ -4028,7 +4131,7 @@ END";
 
         private void button38_Click(object sender, EventArgs e) {
             {
-                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
+                using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
                 {
                     using (SqlCommand cmd = new SqlCommand("dbo.UpdateProfileCodeSpacers", conn))
                     {
@@ -4070,7 +4173,7 @@ INNER JOIN ToUpdate tu ON ep.tid = tu.tid;
     ";
             try
             {
-                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
+                using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
                     conn.Open();
