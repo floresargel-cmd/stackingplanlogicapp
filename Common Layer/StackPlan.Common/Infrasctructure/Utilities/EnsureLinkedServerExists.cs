@@ -7,22 +7,22 @@ using System.Data.SqlClient;
 namespace StackPlan.Infrasctructure.Utilities
 {
     /// <summary>
-    /// Provides validation methods for SQL Server linked servers.
+    /// Provides validation utilities for SQL Server linked server operations.
     /// </summary>
     public static class LinkedServerValidator
     {
         /// <summary>
         /// Validates that a specified linked server exists in the SQL Server instance.
         /// </summary>
-        /// <param name="connection">The SQL connection to use for the validation query.</param>
+        /// <param name="connection">The SQL connection to use for validation.</param>
         /// <param name="transaction">The SQL transaction context for the validation query.</param>
         /// <param name="linkedServerName">The name of the linked server to validate.</param>
         /// <exception cref="InvalidOperationException">
         /// Thrown when the specified linked server does not exist.
         /// </exception>
         /// <remarks>
-        /// This method executes a query to check the existence of the linked server with a 60-second timeout.
-        /// If the linked server is not found, an <see cref="InvalidOperationException"/> is thrown with details about the missing server.
+        /// This method executes a scalar query to check for the existence of the linked server.
+        /// The validation is performed within the provided transaction context with a 60-second timeout.
         /// </remarks>
         public static void EnsureLinkedServerExists(
             SqlConnection connection,
@@ -35,7 +35,7 @@ namespace StackPlan.Infrasctructure.Utilities
                 60,
                 parameters =>
                 {
-                    SqlParameterMapper.Add(parameters, "@serverName", SqlDbType.VarChar, linkedServerName, 128);
+                    SqlParameterMapper.Add(parameters, "@linkedServerName", SqlDbType.VarChar, linkedServerName, 128);
                 });
 
             if (exists <= 0)
