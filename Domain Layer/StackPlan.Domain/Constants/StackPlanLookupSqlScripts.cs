@@ -139,5 +139,13 @@
                 @temper
             );";
 
+        public const string UpdateTotalQuantityIfLessThanSaw = @"
+            UPDATE [StackPlan].[dbo].[epicsProduction2]
+            SET totalQuantity = @totalQty
+            WHERE sonum = @sonum
+              AND DIE = @die
+              AND pressNum = @pressNum;";
+
+
     }
 }

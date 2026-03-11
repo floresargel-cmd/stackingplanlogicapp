@@ -7,8 +7,7 @@ namespace StackPlan.Infrasctructure.Data
 {
     public sealed class StoredProcedureExecutor : IStoredProcedureExecutor
     {
-        public void Execute(string connectionString, string storedProcedureName, int commandTimeoutSeconds = 300)
-        {
+        public void Execute(string connectionString, string storedProcedureName, int commandTimeoutSeconds = 300) {
             if (string.IsNullOrWhiteSpace(connectionString))
             {
                 throw new ArgumentException("Connection string is required.", nameof(connectionString));

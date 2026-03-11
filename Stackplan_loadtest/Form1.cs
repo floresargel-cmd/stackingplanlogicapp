@@ -155,9 +155,9 @@ namespace Stackplan_loadtest
             () => ExecuteUiStepAsync(() => button16Async(), 13, cancellationToken),
             () => ExecuteUiStepAsync(() => button21Async(), 14, cancellationToken),
             () => ExecuteUiStepAsync(() => button24Async(), 15, cancellationToken),
-            () => ExecuteUiStepAsync(() => button25Async(), 16, cancellationToken)//,
-            //() => ExecuteUiStepAsync(() => UpsertExtrusionJobsAsync(), 17, cancellationToken),
-            //() => ExecuteUiStepAsync(() => UpdateTotalsIfLessThanSawAsync(), 18, cancellationToken),
+            () => ExecuteUiStepAsync(() => button25Async(), 16, cancellationToken),
+            () => ExecuteUiStepAsync(() => button26Async(), 17, cancellationToken),
+            () => ExecuteUiStepAsync(() => button28Async(), 18, cancellationToken)//,
             //() => ExecuteUiStepAsync(() => ApplyDieUpdatesAsync(), 19, cancellationToken),
             //() => ExecuteUiStepAsync(() => UpdateExtrusionProductionOrdersAsync(), 20, cancellationToken),
             //() => ExecuteUiStepAsync(() => UpdateCurrentLengthsAsync(), 21, cancellationToken),
@@ -3385,34 +3385,37 @@ namespace Stackplan_loadtest
             }
         }
 
+        private void UpsertExtrusionJobsFromPanel() {
+            string soNum2 = txtExtJ2.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(soNum2))
+            {
+                UpdateOrInsertEpicsProduction2(
+                    soNum2,
+                    txtdieE2.Text.Trim(),
+                    int.TryParse(txtTqtyE2.Text.Trim(), out int totalQty2) ? totalQty2 : 0,
+                    int.TryParse(txtEpos2.Text.Trim(), out int productionOrder2) ? productionOrder2 : 0,
+                    2,
+                    txtTemperE2.Text.Trim());
+            }
+
+            string soNum1 = txtExtJ1.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(soNum1))
+            {
+                UpdateOrInsertEpicsProduction2(
+                    soNum1,
+                    txtdieE1.Text.Trim(),
+                    int.TryParse(txtTqtyE1.Text.Trim(), out int totalQty1) ? totalQty1 : 0,
+                    int.TryParse(txtEpos1.Text.Trim(), out int productionOrder1) ? productionOrder1 : 0,
+                    1,
+                    txtTemperE1.Text.Trim());
+            }
+        }
+
         private Task button25Async() {
             try
             {
                 _logger.Info("Updating or inserting records into epicsProduction2 for both presses based on extrusion data from start panel fields.");
-
-                string soNum2 = txtExtJ2.Text.Trim();
-                if (!string.IsNullOrWhiteSpace(soNum2))
-                {
-                    UpdateOrInsertEpicsProduction2(
-                        soNum2,
-                        txtdieE2.Text.Trim(),
-                        int.TryParse(txtTqtyE2.Text.Trim(), out int totalQty2) ? totalQty2 : 0,
-                        int.TryParse(txtEpos2.Text.Trim(), out int productionOrder2) ? productionOrder2 : 0,
-                        2,
-                        txtTemperE2.Text.Trim());
-                }
-
-                string soNum1 = txtExtJ1.Text.Trim();
-                if (!string.IsNullOrWhiteSpace(soNum1))
-                {
-                    UpdateOrInsertEpicsProduction2(
-                        soNum1,
-                        txtdieE1.Text.Trim(),
-                        int.TryParse(txtTqtyE1.Text.Trim(), out int totalQty1) ? totalQty1 : 0,
-                        int.TryParse(txtEpos1.Text.Trim(), out int productionOrder1) ? productionOrder1 : 0,
-                        1,
-                        txtTemperE1.Text.Trim());
-                }
+                UpsertExtrusionJobsFromPanel();
             }
             catch (Exception ex)
             {
@@ -3458,66 +3461,51 @@ namespace Stackplan_loadtest
 
             }
         }
+
+
         private void UpdateTotalQuantityIfLess(
-    TextBox txtTqtyC,
-    TextBox txtCsawQTY,
-    TextBox txtCurrJ,
-    TextBox txtDie,
-    int pressNum) {
-            string sonum = txtCurrJ.Text.Trim();
-            string die = txtDie.Text.Trim();
-
-            if (!int.TryParse(txtTqtyC.Text.Trim(), out int tqty))
+            TextBox txtTqtyC,
+            TextBox txtCsawQTY,
+            TextBox txtCurrJ,
+            TextBox txtDie,
+            int pressNum) {
+            try
             {
-                return;
-            }
+                bool updated = _stackPlanLookupService.UpdateTotalQuantityIfLessThanSaw(
+                    txtTqtyC.Text,
+                    txtCsawQTY.Text,
+                    txtCurrJ.Text,
+                    txtDie.Text,
+                    pressNum);
 
-            if (!int.TryParse(txtCsawQTY.Text.Trim(), out int sawQty))
-            {
-                return;
-            }
-
-            if (tqty < sawQty)
-            {
-                tqty = sawQty;
-                txtTqtyC.Text = sawQty.ToString(); // Reflect in UI
-
-                using (SqlConnection conn = new SqlConnection(settings.StackPlan.RawConnectionString))
-                using (SqlCommand cmd = new SqlCommand(@"
-            UPDATE [StackPlan].[dbo].[epicsProduction2]
-            SET totalQuantity = @totalQty
-            WHERE sonum = @sonum AND DIE = @die AND pressNum = @pressNum;
-        ", conn))
+                if (updated && int.TryParse(txtCsawQTY.Text.Trim(), out int sawQty))
                 {
-                    _ = cmd.Parameters.AddWithValue("@totalQty", tqty);
-                    _ = cmd.Parameters.AddWithValue("@sonum", sonum);
-                    _ = cmd.Parameters.AddWithValue("@die", die);
-                    _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
-
-                    try
-                    {
-                        conn.Open();
-                        _ = cmd.ExecuteNonQuery();
-                    }
-                    catch (Exception)
-                    {
-                    }
+                    txtTqtyC.Text = sawQty.ToString();
                 }
+            }
+            catch (Exception ex)
+            {
+                _ = MessageBox.Show(
+                    "Error updating total quantity: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
         }
 
-        private void button26_Click(object sender, EventArgs e) {
+        private Task button26Async() {
+
             try
             {
                 _logger.Info("Updating total quantity in epicsProduction2 if less than SAW quantity for current jobs of both presses based on start panel fields.");
 
                 UpdateTotalQuantityIfLess(txtTqtyC1, txtCsawQTY1, txtCurrJ1, txtDie1, 1);
-
                 UpdateTotalQuantityIfLess(txtTqtyC2, txtCsawQTY2, txtCurrJ2, txtDie2, 2);
             }
             catch (Exception ex)
             {
                 _logger.Error("Error while updating total quantity in epicsProduction2", ex);
+
                 _ = MessageBox.Show(
                     "Error updating total quantity: " + ex.Message,
                     "Update Error",
@@ -3527,6 +3515,33 @@ namespace Stackplan_loadtest
             finally
             {
                 _logger.Info("Finished attempt to update total quantity in epicsProduction2.");
+            }
+            return Task.CompletedTask;
+        }
+        private void button26_Click(object sender, EventArgs e) {
+            try
+            {
+                _logger.Info("Starting to update total quantity in epicsProduction2 if less than SAW quantity for current jobs of both presses based on start panel fields.");
+                _ = button26Async();
+                _logger.Info("Finished starting process to update total quantity in epicsProduction2 based on start panel fields.");
+                _ = MessageBox.Show(
+                    "Process to update total quantity has been initiated. Please check the log for progress and results.",
+                    "Process Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while starting to update total quantity in epicsProduction2", ex);
+                _ = MessageBox.Show(
+                    "Error starting process to update total quantity: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start updating total quantity in epicsProduction2.");
             }
         }
 

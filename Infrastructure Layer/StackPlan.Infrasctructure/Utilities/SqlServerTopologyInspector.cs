@@ -14,8 +14,7 @@ namespace StackPlan.Infrasctructure.Utilities
         /// <param name="connectionString">A SQL Server connection string. Must not be <c>null</c>, empty, or whitespace.</param>
         /// <returns>The <c>Data Source</c> value from the connection string, or an empty string if the builder returns <c>null</c>.</returns>
         /// <exception cref="ArgumentException">Thrown when <paramref name="connectionString"/> is <c>null</c>, empty, or consists only of white-space characters.</exception>
-        public static string GetDataSource(string connectionString)
-        {
+        public static string GetDataSource(string connectionString) {
             if (string.IsNullOrWhiteSpace(connectionString))
             {
                 throw new ArgumentException("Connection string is required.", nameof(connectionString));
@@ -31,8 +30,7 @@ namespace StackPlan.Infrasctructure.Utilities
         /// <param name="connectionString">A SQL Server connection string. Must not be <c>null</c>, empty, or whitespace.</param>
         /// <returns>The <c>Initial Catalog</c> (database) value from the connection string, or an empty string if the builder returns <c>null</c>.</returns>
         /// <exception cref="ArgumentException">Thrown when <paramref name="connectionString"/> is <c>null</c>, empty, or consists only of white-space characters.</exception>
-        public static string GetInitialCatalog(string connectionString)
-        {
+        public static string GetInitialCatalog(string connectionString) {
             if (string.IsNullOrWhiteSpace(connectionString))
             {
                 throw new ArgumentException("Connection string is required.", nameof(connectionString));
@@ -53,8 +51,7 @@ namespace StackPlan.Infrasctructure.Utilities
         /// Comparison is case-insensitive and ignores leading/trailing whitespace. Only the <c>Data Source</c> portion of the
         /// connection strings is compared; port numbers or instance names embedded in the data source are compared as part of the string.
         /// </remarks>
-        public static bool IsSameSqlServerInstance(string firstConnectionString, string secondConnectionString)
-        {
+        public static bool IsSameSqlServerInstance(string firstConnectionString, string secondConnectionString) {
             string first = NormalizeServerName(GetDataSource(firstConnectionString));
             string second = NormalizeServerName(GetDataSource(secondConnectionString));
 
@@ -66,8 +63,7 @@ namespace StackPlan.Infrasctructure.Utilities
         /// </summary>
         /// <param name="value">Server name to normalize.</param>
         /// <returns>Normalized server name or an empty string if <paramref name="value"/> is <c>null</c>, empty, or whitespace.</returns>
-        private static string NormalizeServerName(string value)
-        {
+        private static string NormalizeServerName(string value) {
             return string.IsNullOrWhiteSpace(value)
                 ? string.Empty
                 : value.Trim().ToUpperInvariant();

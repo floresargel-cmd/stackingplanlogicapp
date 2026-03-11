@@ -17,15 +17,13 @@ namespace StackPlan.Application.Services
         public ProductionQueryService(
             string stackPlanConnectionString,
             ISqlExecutionStrategy sqlExecutionStrategy,
-            ILogger logger)
-        {
+            ILogger logger) {
             _stackPlanConnectionString = stackPlanConnectionString ?? throw new ArgumentNullException(nameof(stackPlanConnectionString));
             _sqlExecutionStrategy = sqlExecutionStrategy ?? throw new ArgumentNullException(nameof(sqlExecutionStrategy));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        public DataTable GetEpicsProductionTest()
-        {
+        public DataTable GetEpicsProductionTest() {
             DataTable result = _sqlExecutionStrategy.FillDataTable(
                 _stackPlanConnectionString,
                 ProductionSqlScripts.SelectEpicsProductionTest,
@@ -36,8 +34,7 @@ namespace StackPlan.Application.Services
             return result;
         }
 
-        public DataTable GetEpicsProduction2Ordered()
-        {
+        public DataTable GetEpicsProduction2Ordered() {
             DataTable result = _sqlExecutionStrategy.FillDataTable(
                 _stackPlanConnectionString,
                 ProductionSqlScripts.SelectEpicsProduction2Ordered,

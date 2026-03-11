@@ -21,8 +21,7 @@ namespace StackPlan.Application.Services
         /// Initializes a new instance of the <see cref="DatabaseValidationService"/> class.
         /// </summary>
         /// <param name="logger">Logger used to record validation results. Must not be <c>null</c>.</param>
-        public DatabaseValidationService(ILogger logger)
-        {
+        public DatabaseValidationService(ILogger logger) {
             _logger = logger;
         }
 
@@ -41,8 +40,7 @@ namespace StackPlan.Application.Services
         /// - Passing <c>null</c> for <paramref name="db1"/> or <paramref name="db2"/> will result
         ///   in a <see cref="System.NullReferenceException"/> at runtime.
         /// </remarks>
-        public void Validate(DatabaseConfig db1, DatabaseConfig db2)
-        {
+        public void Validate(DatabaseConfig db1, DatabaseConfig db2) {
             if (db1.Server != db2.Server)
             {
                 _logger.Error($"Servers differ: {db1.Server} vs {db2.Server}");

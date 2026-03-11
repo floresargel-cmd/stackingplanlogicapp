@@ -6,8 +6,7 @@ namespace StackPlan.Infrasctructure.Data
 {
     public static class SqlParameterMapper
     {
-        public static void Add(SqlParameterCollection parameters, string name, SqlDbType type, object value, int size = 0)
-        {
+        public static void Add(SqlParameterCollection parameters, string name, SqlDbType type, object value, int size = 0) {
             if (parameters == null)
             {
                 throw new ArgumentNullException(nameof(parameters));
@@ -25,19 +24,14 @@ namespace StackPlan.Infrasctructure.Data
             parameter.Value = value ?? DBNull.Value;
         }
 
-        public static object DbValue(object value)
-        {
+        public static object DbValue(object value) {
             return value ?? DBNull.Value;
         }
 
-        public static object DbValue(DataRow row, string columnName)
-        {
-            if (row == null)
-            {
-                throw new ArgumentNullException(nameof(row));
-            }
-
-            return string.IsNullOrWhiteSpace(columnName)
+        public static object DbValue(DataRow row, string columnName) {
+            return row == null
+                ? throw new ArgumentNullException(nameof(row))
+                : string.IsNullOrWhiteSpace(columnName)
                 ? throw new ArgumentException("Column name is required.", nameof(columnName))
                 : row.Table.Columns.Contains(columnName) && row[columnName] != DBNull.Value
                 ? row[columnName]

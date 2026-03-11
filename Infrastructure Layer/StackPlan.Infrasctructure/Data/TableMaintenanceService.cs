@@ -12,8 +12,7 @@ namespace StackPlan.Infrasctructure.Data
             "epicsProduction2"
         };
 
-        public void TruncateTable(SqlConnection conn, SqlTransaction tx, string tableName)
-        {
+        public void TruncateTable(SqlConnection conn, SqlTransaction tx, string tableName) {
             if (conn == null)
             {
                 throw new ArgumentNullException(nameof(conn));

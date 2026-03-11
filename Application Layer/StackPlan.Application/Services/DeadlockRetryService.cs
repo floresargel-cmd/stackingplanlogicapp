@@ -11,13 +11,11 @@ namespace StackPlan.Application.Services
     {
         private readonly ILogger _logger;
 
-        public DeadlockRetryService(ILogger logger)
-        {
+        public DeadlockRetryService(ILogger logger) {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        public void Execute(Action action, int maxRetries = 3)
-        {
+        public void Execute(Action action, int maxRetries = 3) {
             if (action == null)
             {
                 throw new ArgumentNullException(nameof(action));
@@ -30,8 +28,7 @@ namespace StackPlan.Application.Services
             }, maxRetries);
         }
 
-        public T Execute<T>(Func<T> action, int maxRetries = 3)
-        {
+        public T Execute<T>(Func<T> action, int maxRetries = 3) {
             if (action == null)
             {
                 throw new ArgumentNullException(nameof(action));
@@ -60,8 +57,7 @@ namespace StackPlan.Application.Services
             }
         }
 
-        private static bool IsRetriable(SqlException ex)
-        {
+        private static bool IsRetriable(SqlException ex) {
             return ex.Number == SqlServerErrorNumbers.DeadlockVictim;
         }
     }

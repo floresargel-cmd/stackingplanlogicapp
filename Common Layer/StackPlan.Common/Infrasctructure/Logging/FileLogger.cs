@@ -11,8 +11,7 @@ namespace StackPlan.Infrasctructure.Logging
         private readonly string _dir;
         private bool _disposed;
 
-        public FileLogger(bool errorOnly, string logDirectory)
-        {
+        public FileLogger(bool errorOnly, string logDirectory) {
             _errorOnly = errorOnly;
 
             _dir = string.IsNullOrWhiteSpace(logDirectory) ? "Logs" : logDirectory;
@@ -23,14 +22,12 @@ namespace StackPlan.Infrasctructure.Logging
             }
         }
 
-        private string GetLogFilePath()
-        {
+        private string GetLogFilePath() {
             string date = DateTime.Now.ToString("yyyy-MM-dd");
             return Path.Combine(_dir, $"log_{date}.txt");
         }
 
-        public void Info(string message)
-        {
+        public void Info(string message) {
             if (_errorOnly)
             {
                 return;
@@ -39,8 +36,7 @@ namespace StackPlan.Infrasctructure.Logging
             WriteLog("INFO", message);
         }
 
-        public void Error(string message, Exception ex = null)
-        {
+        public void Error(string message, Exception ex = null) {
             if (ex != null)
             {
                 message = $"{message} | {ex}";
@@ -49,8 +45,7 @@ namespace StackPlan.Infrasctructure.Logging
             WriteLog("ERROR", message);
         }
 
-        private void WriteLog(string level, string message)
-        {
+        private void WriteLog(string level, string message) {
             string logLine =
                 $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{level}] {message}";
 
@@ -72,8 +67,7 @@ namespace StackPlan.Infrasctructure.Logging
             }
         }
 
-        public void Dispose()
-        {
+        public void Dispose() {
             if (_disposed)
             {
                 return;

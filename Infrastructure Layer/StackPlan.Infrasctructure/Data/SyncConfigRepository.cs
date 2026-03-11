@@ -8,8 +8,7 @@ namespace StackPlan.Infrasctructure.Data
 {
     public sealed class SyncConfigRepository : ISyncConfigRepository
     {
-        public void AcquireExclusiveAppLock(SqlConnection conn, SqlTransaction tx, string resourceKey, int lockTimeoutMs)
-        {
+        public void AcquireExclusiveAppLock(SqlConnection conn, SqlTransaction tx, string resourceKey, int lockTimeoutMs) {
             if (conn == null)
             {
                 throw new ArgumentNullException(nameof(conn));
@@ -40,8 +39,7 @@ namespace StackPlan.Infrasctructure.Data
             }
         }
 
-        public DateTime? GetLastRunDate(SqlConnection conn, SqlTransaction tx, string syncKey)
-        {
+        public DateTime? GetLastRunDate(SqlConnection conn, SqlTransaction tx, string syncKey) {
             if (conn == null)
             {
                 throw new ArgumentNullException(nameof(conn));
@@ -68,8 +66,7 @@ namespace StackPlan.Infrasctructure.Data
             }
         }
 
-        public void UpsertLastRun(SqlConnection conn, SqlTransaction tx, string syncKey, DateTime lastRun)
-        {
+        public void UpsertLastRun(SqlConnection conn, SqlTransaction tx, string syncKey, DateTime lastRun) {
             if (conn == null)
             {
                 throw new ArgumentNullException(nameof(conn));
