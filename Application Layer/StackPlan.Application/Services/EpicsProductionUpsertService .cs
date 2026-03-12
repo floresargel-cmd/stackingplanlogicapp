@@ -1,16 +1,15 @@
 ﻿using StackPlan.Application.Abstraction;
+using StackPlan.Common.Data;
+using StackPlan.Common.Infrasctructure.Logging;
 using StackPlan.Domain.Constants;
-using StackPlan.Infrasctructure.Data;
-using StackPlan.Infrasctructure.Logging;
 using System;
 using System.Data;
-using DataIsolationLevel = System.Data.IsolationLevel;
 
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Service responsible for upserting EPICS production data from grid row inputs.
-    /// Executes stored procedures within transactions and logs operation results.
+    /// Provides functionality for upserting EPICS production data from grid row input.
+    /// Executes database operations within transactions and logs the results.
     /// </summary>
     public sealed class EpicsProductionUpsertService : IEpicsProductionUpsertService
     {
@@ -21,10 +20,13 @@ namespace StackPlan.Application.Services
         /// <summary>
         /// Initializes a new instance of the <see cref="EpicsProductionUpsertService"/> class.
         /// </summary>
-        /// <param name="stackPlanConnectionString">The database connection string for StackPlan database.</param>
+        /// <param name="stackPlanConnectionString">The connection string for the StackPlan database.</param>
         /// <param name="sqlExecutionStrategy">The strategy for executing SQL commands and transactions.</param>
-        /// <param name="logger">The logger instance for recording operation information.</param>
-        /// <exception cref="ArgumentNullException">Thrown when any parameter is null.</exception>
+        /// <param name="logger">The logger for recording operation information.</param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="stackPlanConnectionString"/>, <paramref name="sqlExecutionStrategy"/>, 
+        /// or <paramref name="logger"/> is null.
+        /// </exception>
         public EpicsProductionUpsertService(
             string stackPlanConnectionString,
             ISqlExecutionStrategy sqlExecutionStrategy,
@@ -35,17 +37,20 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Upserts EPICS production data from grid row values by executing a stored procedure within a transaction.
-        /// Combines SO number, SO item number, and lot into a composite key for the operation.
+        /// Upserts EPICS production data from a grid row by executing a stored procedure within a transaction.
+        /// Combines sales order components into a formatted string and logs the operation results.
         /// </summary>
         /// <param name="pressNum">The press number.</param>
         /// <param name="dieNum">The die number.</param>
-        /// <param name="soNum">The sales order (SO) number.</param>
+        /// <param name="soNum">The sales order number.</param>
         /// <param name="soItemNum">The sales order item number.</param>
         /// <param name="lot">The lot identifier.</param>
-        /// <param name="pcsNum">The pieces count.</param>
+        /// <param name="pcsNum">The number of pieces.</param>
         /// <param name="temper">The temper specification.</param>
-        /// <returns>A <see cref="DataTable"/> containing the results of the upsert operation, including production order details.</returns>
+        /// <returns>
+        /// A <see cref="DataTable"/> containing the results returned by the stored procedure, 
+        /// including production order details.
+        /// </returns>
         public DataTable UpsertFromGridRow(
             int pressNum,
             int dieNum,
@@ -84,19 +89,17 @@ namespace StackPlan.Application.Services
                       LogReturnedRows(result, pressNum, dieNum, newSoNum);
 
                       return result;
-                  },
-                    DataIsolationLevel.ReadCommitted);
+                  });
         }
 
         /// <summary>
-        /// Logs the rows returned from the upsert operation.
-        /// If no rows are returned, logs an informational message.
-        /// For each returned row, extracts and logs press number, die, SO number, and production order.
+        /// Logs the rows returned from the upsert operation. 
+        /// Extracts and logs production details including press number, die number, sales order number, and production order.
         /// </summary>
-        /// <param name="result">The <see cref="DataTable"/> containing the results from the stored procedure.</param>
+        /// <param name="result">The <see cref="DataTable"/> containing the result set from the stored procedure.</param>
         /// <param name="pressNum">The press number used in the operation.</param>
         /// <param name="dieNum">The die number used in the operation.</param>
-        /// <param name="newSoNum">The composite SO number used in the operation.</param>
+        /// <param name="newSoNum">The formatted sales order number used in the operation.</param>
         private void LogReturnedRows(DataTable result, int pressNum, int dieNum, string newSoNum) {
             if (result == null || result.Rows.Count == 0)
             {

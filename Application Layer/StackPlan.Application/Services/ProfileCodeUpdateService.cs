@@ -1,16 +1,14 @@
 ﻿using StackPlan.Application.Abstraction;
+using StackPlan.Common.Data;
+using StackPlan.Common.Infrasctructure.Logging;
 using StackPlan.Domain.Constants;
-using StackPlan.Infrasctructure.Data;
-using StackPlan.Infrasctructure.Logging;
 using System;
 using System.Data;
-using DataIsolationLevel = System.Data.IsolationLevel;
 
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Provides services for updating profile code information in the database.
-    /// This service handles die-related updates with transactional integrity.
+    /// Service responsible for updating profile codes in the EDW database.
     /// </summary>
     public sealed class ProfileCodeUpdateService : IProfileCodeUpdateService
     {
@@ -21,11 +19,12 @@ namespace StackPlan.Application.Services
         /// <summary>
         /// Initializes a new instance of the <see cref="ProfileCodeUpdateService"/> class.
         /// </summary>
-        /// <param name="edwConnectionString">The connection string for the EDW (Enterprise Data Warehouse) database.</param>
-        /// <param name="sqlExecutionStrategy">The strategy used to execute SQL commands and transactions.</param>
-        /// <param name="logger">The logger instance for recording operational information.</param>
+        /// <param name="edwConnectionString">The connection string for the EDW database.</param>
+        /// <param name="sqlExecutionStrategy">The strategy for executing SQL commands and managing transactions.</param>
+        /// <param name="logger">The logger for recording operation information and errors.</param>
         /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="edwConnectionString"/>, <paramref name="sqlExecutionStrategy"/>, or <paramref name="logger"/> is null.
+        /// Thrown when <paramref name="edwConnectionString"/>, <paramref name="sqlExecutionStrategy"/>, 
+        /// or <paramref name="logger"/> is null.
         /// </exception>
         public ProfileCodeUpdateService(
             string edwConnectionString,
@@ -37,17 +36,15 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Applies die updates to the database using the provided die values.
-        /// Empty or whitespace die values are replaced with a sentinel value (-999999).
-        /// The operation is executed within a database transaction with ReadCommitted isolation level.
+        /// Applies die updates to the profile codes in the database within a transaction.
+        /// If both die values are empty or whitespace, the operation is skipped.
+        /// Empty die values are replaced with "-999999" as a sentinel value.
         /// </summary>
-        /// <param name="die1">The first die value to update. Can be null or whitespace.</param>
-        /// <param name="die2">The second die value to update. Can be null or whitespace.</param>
+        /// <param name="die1">The first die value to update. Will be trimmed and replaced with "-999999" if empty.</param>
+        /// <param name="die2">The second die value to update. Will be trimmed and replaced with "-999999" if empty.</param>
         /// <remarks>
-        /// If both <paramref name="die1"/> and <paramref name="die2"/> are null or whitespace, 
-        /// the method will skip the update operation and log an informational message.
-        /// Empty die values are automatically converted to "-999999" before database execution.
-        /// The method logs the number of rows affected by the update operation.
+        /// This method executes the die updates within a database transaction with a timeout of 120 seconds.
+        /// The number of affected rows is logged upon completion.
         /// </remarks>
         public void ApplyDieUpdates(string die1, string die2) {
             if (string.IsNullOrWhiteSpace(die1) && string.IsNullOrWhiteSpace(die2))
@@ -75,8 +72,7 @@ namespace StackPlan.Application.Services
                         });
 
                     _logger.Info($"ApplyDieUpdates completed. Rows affected: {rows}.");
-                },
-                DataIsolationLevel.ReadCommitted);
+                });
         }
     }
 }

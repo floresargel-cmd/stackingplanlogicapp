@@ -8,7 +8,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace Stackplan_loadtest.Properties
+namespace StackPlan_LoadTest.Properties
 {
 
 

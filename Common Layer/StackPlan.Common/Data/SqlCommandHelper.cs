@@ -4,7 +4,7 @@ using System.Data.SqlClient;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace StackPlan.Infrasctructure.Data
+namespace StackPlan.Common.Data
 {
     /// <summary>
     /// Provides helper methods for executing SQL commands and retrieving data from SQL Server databases.

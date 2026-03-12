@@ -1,14 +1,15 @@
 ﻿using StackPlan.Application.Abstraction;
+using StackPlan.Common.Data;
+using StackPlan.Common.Infrasctructure.Logging;
 using StackPlan.Domain.Constants;
-using StackPlan.Infrasctructure.Data;
-using StackPlan.Infrasctructure.Logging;
 using System;
 using System.Data;
 
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Service responsible for synchronizing completed jobs from the EDW database to the StackPlan database.
+    /// Service responsible for synchronizing completed jobs from the Enterprise Data Warehouse (EDW) 
+    /// to the StackPlan database by updating production status records.
     /// </summary>
     public sealed class CompletedJobSyncService : ICompletedJobSyncService
     {
@@ -20,11 +21,13 @@ namespace StackPlan.Application.Services
         /// <summary>
         /// Initializes a new instance of the <see cref="CompletedJobSyncService"/> class.
         /// </summary>
-        /// <param name="edwConnectionString">The connection string for the EDW database.</param>
+        /// <param name="edwConnectionString">The connection string for the Enterprise Data Warehouse database.</param>
         /// <param name="stackPlanConnectionString">The connection string for the StackPlan database.</param>
-        /// <param name="sqlExecutionStrategy">The SQL execution strategy for database operations.</param>
-        /// <param name="logger">The logger for recording synchronization activities.</param>
-        /// <exception cref="ArgumentNullException">Thrown when any parameter is null.</exception>
+        /// <param name="sqlExecutionStrategy">The strategy used to execute SQL commands and manage database operations.</param>
+        /// <param name="logger">The logger used to record synchronization events and errors.</param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when any of the parameters is null.
+        /// </exception>
         public CompletedJobSyncService(
             string edwConnectionString,
             string stackPlanConnectionString,
@@ -37,11 +40,20 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Synchronizes completed jobs from the EDW database to the StackPlan database.
-        /// Retrieves today's completed jobs from EDW and updates their status to completed (5) in the EpicsProduction2 table
-        /// if they exist, using the DieNum, Press, and NeSoNum as key identifiers.
-        /// All updates are performed within a single database transaction with ReadCommitted isolation level.
+        /// Synchronizes completed jobs from EDW to the StackPlan database.
+        /// Retrieves today's completed jobs from EDW and updates the corresponding 
+        /// production records in StackPlan to a completed status (Status = 5) 
+        /// based on matching DieNum, Press, and NeSoNum keys.
         /// </summary>
+        /// <remarks>
+        /// This method performs the following steps:
+        /// <list type="number">
+        /// <item>Retrieves completed jobs from EDW for the current day.</item>
+        /// <item>For each completed job, checks if a matching record exists in EpicsProduction2 table.</item>
+        /// <item>If a match is found, updates the status to 5 (completed) within a database transaction.</item>
+        /// </list>
+        /// The entire update operation is executed within a single transaction to ensure data consistency.
+        /// </remarks>
         public void SyncCompletedJobs() {
             DataTable edwData = _sqlExecutionStrategy.FillDataTable(
                 _edwConnectionString,
@@ -82,7 +94,7 @@ namespace StackPlan.Application.Services
                                 });
                         }
                     }
-                }, IsolationLevel.ReadCommitted);
+                });
 
             _logger.Info("Completed jobs sync finished successfully.");
         }

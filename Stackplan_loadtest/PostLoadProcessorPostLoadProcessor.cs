@@ -2,7 +2,7 @@
 using System;
 using System.Threading.Tasks;
 
-namespace Stackplan_loadtest
+namespace StackPlan_LoadTest
 {
     /// <summary>
     /// Executes a sequence of post-load processing operations in a defined order.

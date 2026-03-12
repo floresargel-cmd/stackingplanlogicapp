@@ -43,14 +43,11 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="ConnectionValidator\ConnectionValidator.cs" />
     <Compile Include="Data\SqlExecutionStrategy.cs" />
     <Compile Include="Data\StoredProcedureExecutor.cs" />
     <Compile Include="Data\SyncConfigRepository.cs" />
     <Compile Include="Data\TableMaintenanceService.cs" />
-    <Compile Include="Model\DatabaseEndpointInfo.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Utilities\SqlServerTopologyInspector.cs" />
     <Compile Include="Utilities\SystemClock.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -67,6 +64,9 @@
       <Name>StackPlan.Domain</Name>
     </ProjectReference>
   </ItemGroup>
-  <ItemGroup />
+  <ItemGroup>
+    <Folder Include="ConnectionValidator\" />
+    <Folder Include="Model\" />
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

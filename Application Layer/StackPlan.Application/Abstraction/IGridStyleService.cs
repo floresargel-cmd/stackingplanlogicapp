@@ -3,20 +3,14 @@
 namespace StackPlan.Application.Abstraction
 {
     /// <summary>
-    /// Defines a service contract for applying consistent styling to DataGridView controls.
+    /// Defines a service contract for applying visual styles to DataGridView controls.
     /// </summary>
     public interface IGridStyleService
     {
         /// <summary>
-        /// Applies the default style configuration to a single DataGridView control.
+        /// Applies the default visual style configuration to the specified DataGridView control.
         /// </summary>
-        /// <param name="grid">The DataGridView control to style.</param>
+        /// <param name="grid">The DataGridView control to apply styling to.</param>
         void ApplyDefaultStyle(DataGridView grid);
-
-        /// <summary>
-        /// Applies the default style configuration to multiple DataGridView controls.
-        /// </summary>
-        /// <param name="grids">One or more DataGridView controls to style.</param>
-        void ApplyDefaultStyle(params DataGridView[] grids);
     }
 }

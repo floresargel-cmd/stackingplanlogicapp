@@ -1,0 +1,1306 @@
+/// <summary>
+/// Main form for the Stackplan Load Test application.
+/// Provides a comprehensive user interface for managing production orders, 
+/// SAW jobs, basket statuses, and workflow automation across multiple press lines.
+/// </summary>
+/// <remarks>
+/// This form orchestrates various production data management operations including:
+/// - Loading and synchronizing production data from multiple sources
+/// - Managing current and previous job information for two press lines
+/// - Handling basket and layer tracking
+/// - Coordinating automated workflow execution
+/// - Updating production orders and statuses
+/// - Synchronizing data with linked servers
+/// </remarks>
+public partial class Form1 : Form
+{
+    #region variables
+    /// <summary>Timer for automated workflow execution at configured intervals.</summary>
+    private SysTimer.Timer _autoRunTimer;
+    
+    /// <summary>Database connection settings for EDW and StackPlan databases.</summary>
+    private AppDbSettings _settings;
+    
+    /// <summary>File-based logger for tracking application operations and errors.</summary>
+    private FileLogger _logger;
+    
+    /// <summary>Service for validating database connectivity and configuration.</summary>
+    private DatabaseValidationService _validationService;
+    
+    /// <summary>Orchestrates the data loading workflow from work orders.</summary>
+    private IDataLoadOrchestrator _dataLoadOrchestrator;
+    
+    /// <summary>Handles synchronization of production data between tables.</summary>
+    private IProductionSyncService _productionSyncService;
+    
+    /// <summary>Manages reordering and resetting of production orders.</summary>
+    private IProductionOrderService _productionOrderService;
+    
+    /// <summary>Synchronizes profile codes from die information.</summary>
+    private IProfileCodeSyncService _profileCodeSyncService;
+    
+    /// <summary>Updates length data from linked servers.</summary>
+    private ILinkedServerLengthSyncService _linkedServerLengthSyncService;
+    
+    /// <summary>Loads data into DataGridView controls asynchronously.</summary>
+    private IGridDataLoaderService _gridDataLoaderService;
+    
+    /// <summary>Cancellation token source for grid loading operations.</summary>
+    private CancellationTokenSource _gridLoadCancellationTokenSource;
+    
+    /// <summary>Utility service for common grid operations like clearing.</summary>
+    private IGridUtilityService _gridUtilityService;
+    
+    /// <summary>Synchronizes completed job data between systems.</summary>
+    private ICompletedJobSyncService _completedJobSyncService;
+    
+    /// <summary>Applies consistent styling to DataGridView controls.</summary>
+    private IGridStyleService _gridStyleService;
+    
+    /// <summary>Handles upsert operations for production data from grid selections.</summary>
+    private IEpicsProductionUpsertService _epicsProductionUpsertService;
+    
+    /// <summary>Manages SAW job status updates and queries.</summary>
+    private ISawJobStatusService _sawJobStatusService;
+    
+    /// <summary>Retrieves work order information from linked servers.</summary>
+    private IWorkOrderLookupService _workOrderLookupService;
+    
+    /// <summary>Queries production order and stack plan data.</summary>
+    private IStackPlanLookupService _stackPlanLookupService;
+    
+    /// <summary>Coordinates loading of start panel data across services.</summary>
+    private IStartPanelOrchestrator _startPanelOrchestrator;
+    
+    /// <summary>Retrieves basket information from press servers.</summary>
+    private IBasketLookupService _basketLookupService;
+    
+    /// <summary>Handles adjustments and reordering of production orders.</summary>
+    private IProductionOrderAdjustmentService _productionOrderAdjustmentService;
+    
+    /// <summary>Flag indicating if an automated workflow run is currently in progress.</summary>
+    private bool _isAutoRunInProgress;
+    
+    /// <summary>Cancellation token source for the automated workflow.</summary>
+    private CancellationTokenSource _autoRunCts;
+    
+    /// <summary>Retrieves current and previous SAW job information.</summary>
+    private ISawJobLookupService _sawJobLookupService;
+    
+    /// <summary>Synchronizes press work order data from configured servers.</summary>
+    private IPressWorkorderSyncService _pressWorkorderSyncService;
+    
+    /// <summary>Updates production status based on basket information.</summary>
+    private IBasketStatusService _basketStatusService;
+    
+    /// <summary>Marks users for update in the system.</summary>
+    private IUserUpdateService _userUpdateService;
+    
+    /// <summary>Retrieves extrusion job information from press servers.</summary>
+    private IExtrusionLookupService _extrusionLookupService;
+    
+    /// <summary>Updates profile codes using die information.</summary>
+    private IProfileCodeUpdateService _profileCodeUpdateService;
+    
+    /// <summary>Maintains production data including density and quantity calculations.</summary>
+    private IProductionMaintenanceService _productionMaintenanceService;
+    
+    /// <summary>Updates production statuses based on various criteria.</summary>
+    private IStatusUpdateService _statusUpdateService;
+    
+    /// <summary>Retrieves layer summary information from press servers.</summary>
+    private ILayerLookupService _layerLookupService;
+    
+    /// <summary>Synchronizes layer summary data between systems.</summary>
+    private ILayerSummarySyncService _layerSummarySyncService;
+    #endregion
+
+    /// <summary>
+    /// Executes an action on the UI thread asynchronously.
+    /// Handles cross-thread marshalling and disposal checks.
+    /// </summary>
+    /// <param name="action">The action to execute on the UI thread.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when action is null.</exception>
+    private Task RunOnUiThreadAsync(Action action)
+
+    /// <summary>
+    /// Triggers the master data load operation.
+    /// Calls the main load button handler to initiate data loading from work orders.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task RunMasterLoadAsync()
+
+    /// <summary>
+    /// Updates the workflow status UI elements including label and progress bar.
+    /// </summary>
+    /// <param name="status">The status message to display.</param>
+    /// <param name="min">Minimum value for the progress bar.</param>
+    /// <param name="max">Maximum value for the progress bar.</param>
+    /// <param name="value">Current value for the progress bar.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    private Task SetWorkflowStatusAsync(string status, int min, int max, int value)
+
+    /// <summary>
+    /// Executes the complete automated workflow sequence.
+    /// Checks database availability, loads data, and runs approximately 30 sequential steps
+    /// for production order management, basket updates, and data synchronization.
+    /// </summary>
+    /// <param name="cancellationToken">Token to cancel the workflow execution.</param>
+    /// <returns>A task representing the asynchronous workflow execution.</returns>
+    /// <remarks>
+    /// This is the main orchestration method that runs all automated steps in sequence:
+    /// 1. Verifies database connectivity
+    /// 2. Loads master data
+    /// 3. Reorders production orders
+    /// 4. Loads SAW job data
+    /// 5. Synchronizes press workorders
+    /// 6-30. Various production order adjustments, status updates, and data maintenance operations
+    /// </remarks>
+    private async Task RunAutoWorkflowAsync(CancellationToken cancellationToken = default)
+
+    /// <summary>
+    /// Executes a single step in the automated workflow.
+    /// Updates the UI to reflect the current step and progress.
+    /// </summary>
+    /// <param name="action">The asynchronous action to execute.</param>
+    /// <param name="stepNumber">The step number in the workflow sequence.</param>
+    /// <param name="cancellationToken">Token to cancel the step execution.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when action is null.</exception>
+    private async Task ExecuteUiStepAsync(Func<Task> action, int stepNumber, CancellationToken cancellationToken)
+
+    /// <summary>
+    /// Initializes a new instance of the Form1 class.
+    /// Sets up the form border style and initializes components.
+    /// </summary>
+    public Form1()
+
+    /// <summary>
+    /// Clears all text fields and checkboxes in the start panel.
+    /// Resets temperature, job, die, position, quantity, basket, and layer ID fields
+    /// for both current and previous jobs on both press lines.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    private async Task ClearStartPanelFieldsAsync()
+
+    /// <summary>
+    /// Loads data from a SQL query into a DataGridView control asynchronously.
+    /// Handles cursor changes, button state, and error display.
+    /// </summary>
+    /// <param name="targetGridView">The grid to populate with data.</param>
+    /// <param name="connectionString">Database connection string.</param>
+    /// <param name="sql">SQL query to execute.</param>
+    /// <param name="triggerButton">Optional button to disable during load.</param>
+    /// <param name="commandTimeoutSeconds">Command timeout in seconds (default 120).</param>
+    /// <param name="errorTitle">Title for error message boxes.</param>
+    /// <param name="cancellationToken">Token to cancel the operation.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when targetGridView is null.</exception>
+    private async Task LoadGridAsync(
+        DataGridView targetGridView,
+        string connectionString,
+        string sql,
+        Button triggerButton = null,
+        int commandTimeoutSeconds = 120,
+        string errorTitle = "Load Error",
+        CancellationToken cancellationToken = default)
+
+    /// <summary>
+    /// Handles the form load event. Called when the form is first loaded.
+    /// Triggers application initialization asynchronously.
+    /// </summary>
+    /// <param name="e">Event arguments.</param>
+    protected override async void OnLoad(EventArgs e)
+
+    /// <summary>
+    /// Initializes all application services and dependencies.
+    /// Sets up database validation, creates service instances, configures auto-run timer,
+    /// and handles startup errors with graceful application termination if needed.
+    /// </summary>
+    /// <returns>A task representing the asynchronous initialization.</returns>
+    /// <remarks>
+    /// This method performs critical startup operations:
+    /// - Creates logger and settings instances
+    /// - Validates database connections
+    /// - Initializes all service dependencies using dependency injection pattern
+    /// - Configures and starts auto-run timer if enabled
+    /// - Exits application on fatal errors
+    /// </remarks>
+    protected async Task InitializeApplicationAsync()
+
+    /// <summary>
+    /// Handles form closing event. Cancels ongoing operations and disposes resources.
+    /// </summary>
+    /// <param name="e">Form closing event arguments.</param>
+    protected override void OnFormClosing(FormClosingEventArgs e)
+
+    /// <summary>
+    /// Begins a new grid load operation by canceling any existing loads
+    /// and creating a new cancellation token.
+    /// </summary>
+    /// <returns>A cancellation token for the new grid load operation.</returns>
+    private CancellationToken BeginGridLoad()
+
+    /// <summary>
+    /// Handles the Form1_Load event. Sets the form position and title from configuration.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private async void Form1_Load(object sender, EventArgs e)
+
+    /// <summary>
+    /// Executes the auto-run workflow process on a background thread.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    private async Task RunProcessAsync()
+
+    /// <summary>
+    /// Loads epicsProduction_Test data into the primary data grid.
+    /// </summary>
+    private async void RunLoadStepButton1()
+
+    /// <summary>
+    /// Synchronizes production data from epicsProduction_Test to epicsProduction2 table.
+    /// </summary>
+    private void RunLoadStepButton2()
+
+    /// <summary>
+    /// Loads epicsProduction2 data into the grid, ordered by production order.
+    /// </summary>
+    private async void RunLoadStepButton3()
+
+    /// <summary>
+    /// Reorders production orders and resets basket information.
+    /// This is a critical operation that ensures production order sequence integrity.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task RunLoadButton17Async()
+
+    /// <summary>
+    /// Updates profile codes based on die information from the database.
+    /// </summary>
+    private void RunLoadStepButton27()
+
+    /// <summary>
+    /// Updates length values from all configured linked servers.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task RunLoadStepButton32()
+
+    /// <summary>
+    /// Executes the main data load from work orders if not already executed today.
+    /// Calls the stored procedure usp_GetStackLoadPlanFromWorkOrder4B.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task RunbtnLoadDataAsync()
+
+    /// <summary>
+    /// Handles the Load Data button click event.
+    /// Initiates manual data load from work orders.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void btnLoadData_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Handles the Exit Application button click event.
+    /// Closes the application immediately.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void btnExitApp_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Handles button1 click event. Loads epicsProduction_Test data.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button1_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Handles button2 click event. Synchronizes production data.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button2_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Handles button3 click event. Loads epicsProduction2 data.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button3_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Handles Clear Grid button click event.
+    /// Clears all DataGridView controls in the form.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void btnClearGrid_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Handles Completed Jobs button click event.
+    /// Synchronizes completed job data between systems.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void btncompleted_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Handles Load SAW 1 button click event.
+    /// Loads SAW job and stack plan data from Press01 linked server.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private async void btnLoadSAW1_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Loads SAW job data and stack plan data from a linked server into two grids.
+    /// </summary>
+    /// <param name="linkedServerName">Name of the linked server (e.g., SAE01PRESS01).</param>
+    /// <param name="sawJobSql">SQL query for SAW job data.</param>
+    /// <param name="sawJobGrid">Grid to populate with SAW job data.</param>
+    /// <param name="stackPlanSql">SQL query for stack plan data.</param>
+    /// <param name="stackPlanGrid">Grid to populate with stack plan data.</param>
+    /// <param name="triggerButton">Button to disable during loading.</param>
+    /// <param name="cancellationToken">Token to cancel the operation.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    /// <exception cref="ArgumentException">Thrown when required parameters are null or empty.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when grid parameters are null.</exception>
+    private async Task LoadSawAndStackPlanGridAsync(
+        string linkedServerName,
+        string sawJobSql,
+        DataGridView sawJobGrid,
+        string stackPlanSql,
+        DataGridView stackPlanGrid,
+        Button triggerButton,
+        CancellationToken cancellationToken = default)
+
+    /// <summary>
+    /// Handles Load SAW 2 button click event.
+    /// Loads SAW job and stack plan data from Press02 linked server.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private async void btnLoadSAW2_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Loads related work order data from a linked server based on work order item and lot.
+    /// </summary>
+    /// <param name="linkedServerName">Name of the linked server.</param>
+    /// <param name="sql">SQL query with parameters for wo_item and wo_lot.</param>
+    /// <param name="targetGrid">Grid to populate with work order data.</param>
+    /// <param name="woItem">Work order item number.</param>
+    /// <param name="woLot">Work order lot number.</param>
+    /// <param name="cancellationToken">Token to cancel the operation.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    /// <exception cref="ArgumentException">Thrown when required parameters are invalid.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when targetGrid is null.</exception>
+    private async Task LoadRelatedWorkOrderGridAsync(
+        string linkedServerName,
+        string sql,
+        DataGridView targetGrid,
+        string woItem,
+        int woLot,
+        CancellationToken cancellationToken = default)
+
+    /// <summary>
+    /// Handles cell click event for dataGridView2 (SAW Job Press01).
+    /// Loads related work order data when a SAW job row is clicked.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Cell click event arguments containing row index.</param>
+    private async void dataGridView2_CellClick(object sender, DataGridViewCellEventArgs e)
+
+    /// <summary>
+    /// Handles cell click event for dataGridView3 (SAW Job Press02).
+    /// Loads related work order data when a SAW job row is clicked.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Cell click event arguments containing row index.</param>
+    private async void dataGridView3_CellClick(object sender, DataGridViewCellEventArgs e)
+
+    /// <summary>
+    /// Handles cell click event for dataGridView7 (Stack Plan Press01).
+    /// Upserts production data when a stack plan row is clicked.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Cell click event arguments.</param>
+    private void dataGridView7_CellClick(object sender, DataGridViewCellEventArgs e)
+
+    /// <summary>
+    /// Handles cell click in an epics production grid by upserting production data.
+    /// Extracts die number, SO number, lot, pieces, and temper from the clicked row.
+    /// </summary>
+    /// <param name="sourceGrid">The grid that was clicked.</param>
+    /// <param name="rowIndex">Index of the clicked row.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    /// <exception cref="ArgumentNullException">Thrown when sourceGrid is null.</exception>
+    private void HandleEpicsProductionGridCellClick(DataGridView sourceGrid, int rowIndex, int pressNum)
+
+    /// <summary>
+    /// Handles cell click event for dataGridView8 (Stack Plan Press02).
+    /// Upserts production data when a stack plan row is clicked.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Cell click event arguments.</param>
+    private void dataGridView8_CellClick(object sender, DataGridViewCellEventArgs e)
+
+    /// <summary>
+    /// Loads current and previous job information for both presses into start panel fields.
+    /// This is the main entry point for refreshing the start panel display.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task BtnStartP2Async()
+
+    /// <summary>
+    /// Handles Start Panel button click event.
+    /// Loads all current and previous job information.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void btnStartP2_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Handles Clear Start Panel button click event.
+    /// Clears all start panel fields.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button4_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates production order information for a specific die and job combination.
+    /// Retrieves the production order from the database and updates UI accordingly.
+    /// </summary>
+    /// <param name="txtDie">TextBox containing the die number.</param>
+    /// <param name="txtCurrJ">TextBox containing the current job (SO number).</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    /// <param name="txtCpos">TextBox to receive the production order value.</param>
+    /// <param name="chkBox">CheckBox to indicate if production order exists.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    private async Task UpdateProductionOrder(TextBox txtDie, TextBox txtCurrJ, int pressNum, TextBox txtCpos, CheckBox chkBox)
+
+    /// <summary>
+    /// Updates quantity information (in baskets and total) for a specific die and job.
+    /// </summary>
+    /// <param name="txtDie">TextBox containing the die number.</param>
+    /// <param name="txtSoNum">TextBox containing the SO number.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    /// <param name="txtIbc">TextBox to receive the quantity in baskets.</param>
+    /// <param name="txtqty">TextBox to receive the total quantity.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    private async Task UpdateQuantities(TextBox txtDie, TextBox txtSoNum, int pressNum, TextBox txtIbc, TextBox txtqty)
+
+    /// <summary>
+    /// Updates production orders for all current and previous jobs on both press lines.
+    /// Calls UpdateProductionOrder for each of the 4 job positions.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task BtnStartP1Asyn()
+
+    /// <summary>
+    /// Handles Start Panel P1 button click event.
+    /// Updates production orders for all jobs.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void btnStartP1_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates quantities for all current and previous jobs on both press lines.
+    /// Calls UpdateQuantities for each of the 4 job positions.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button5Async()
+
+    /// <summary>
+    /// Handles button5 click event. Updates all job quantities.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button5_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Adjusts production order based on position changes between previous and current jobs.
+    /// </summary>
+    /// <param name="txtPrevPos">TextBox containing previous position.</param>
+    /// <param name="txtCurrPos">TextBox containing current position.</param>
+    /// <param name="txtPrevSonum">TextBox containing previous SO number.</param>
+    /// <param name="txtPrevDie">TextBox containing previous die.</param>
+    /// <param name="txtCurrSonum">TextBox containing current SO number.</param>
+    /// <param name="txtCurrDie">TextBox containing current die.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    private void AdjustProductionOrder(
+        TextBox txtPrevPos,
+        TextBox txtCurrPos,
+        TextBox txtPrevSonum,
+        TextBox txtPrevDie,
+        TextBox txtCurrSonum,
+        TextBox txtCurrDie,
+        int pressNum)
+
+    /// <summary>
+    /// Adjusts production orders for both presses based on position differences.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button6Async()
+
+    /// <summary>
+    /// Handles button6 click event. Adjusts production orders.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button6_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Adjusts previous job production order if current position is greater than previous.
+    /// </summary>
+    /// <param name="txtCurrPos">TextBox containing current position.</param>
+    /// <param name="txtPrevPos">TextBox containing previous position.</param>
+    /// <param name="txtPrevSonum">TextBox containing previous SO number.</param>
+    /// <param name="txtPrevDie">TextBox containing previous die.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    private void AdjustPreviousJobIfNeeded(
+        TextBox txtCurrPos,
+        TextBox txtPrevPos,
+        TextBox txtPrevSonum,
+        TextBox txtPrevDie,
+        int pressNum)
+
+    /// <summary>
+    /// Adjusts previous job production order downward (negative adjustment)
+    /// if current position is less than previous.
+    /// </summary>
+    /// <param name="txtCurrPos">TextBox containing current position.</param>
+    /// <param name="txtPrevPos">TextBox containing previous position.</param>
+    /// <param name="txtPrevSonum">TextBox containing previous SO number.</param>
+    /// <param name="txtPrevDie">TextBox containing previous die.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    private void AdjustPreviousJobIfNeededNeg(
+        TextBox txtCurrPos,
+        TextBox txtPrevPos,
+        TextBox txtPrevSonum,
+        TextBox txtPrevDie,
+        int pressNum)
+
+    /// <summary>
+    /// Adjusts previous job production orders upward for both presses if needed.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button7Async()
+
+    /// <summary>
+    /// Handles button7 click event. Adjusts previous jobs upward.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button7_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Loads SAW job data from both presses and populates start panel fields.
+    /// Determines which jobs to load based on layer ID and basket status.
+    /// </summary>
+    private void LoadSawPanelData()
+
+    /// <summary>
+    /// Adjusts previous job production orders downward for both presses if needed.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button8Async()
+
+    /// <summary>
+    /// Handles button8 click event. Adjusts previous jobs downward.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button8_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates total quantity to match SAW quantity if current total is 1.
+    /// </summary>
+    /// <param name="txtTqty">TextBox containing total quantity.</param>
+    /// <param name="txtSawQty">TextBox containing SAW quantity.</param>
+    /// <param name="txtSonum">TextBox containing SO number.</param>
+    /// <param name="txtDie">TextBox containing die number.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    private void UpdateTotalQuantityIfSingleGeneric(
+        TextBox txtTqty,
+        TextBox txtSawQty,
+        TextBox txtSonum,
+        TextBox txtDie,
+        int pressNum)
+
+    /// <summary>
+    /// Updates total quantity for all jobs if current total is 1.
+    /// Applies to current and previous jobs on both presses.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button9Async()
+
+    /// <summary>
+    /// Handles button9 click event. Updates quantities where total is 1.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button9_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Inserts previous job into stack plan if current job exists but previous doesn't.
+    /// </summary>
+    /// <param name="chkboxCurrent">CheckBox indicating current job exists.</param>
+    /// <param name="chkboxPrevious">CheckBox indicating previous job exists.</param>
+    /// <param name="txtCurrPos">TextBox containing current position.</param>
+    /// <param name="txtPrevSonum">TextBox containing previous SO number.</param>
+    /// <param name="txtPrevDie">TextBox containing previous die.</param>
+    /// <param name="txtPrevSawQty">TextBox containing previous SAW quantity.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    private void InsertPreviousJobIfMissing(
+        CheckBox chkboxCurrent,
+        CheckBox chkboxPrevious,
+        TextBox txtCurrPos,
+        TextBox txtPrevSonum,
+        TextBox txtPrevDie,
+        TextBox txtPrevSawQty,
+        int pressNum)
+
+    /// <summary>
+    /// Refreshes all start panel fields by clearing and reloading from orchestrator.
+    /// Loads job information, updates production orders, quantities, tempers, and baskets.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    private async Task RefreshStartPanelAsync()
+
+    /// <summary>
+    /// Inserts missing previous jobs for both presses and refreshes the start panel.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button10Async()
+
+    /// <summary>
+    /// Handles button10 click event. Inserts missing previous jobs.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button10_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Inserts current job if previous job exists but current doesn't.
+    /// Calculates new current position as previous position + 1.
+    /// </summary>
+    /// <param name="chkboxPrev">CheckBox indicating previous job exists.</param>
+    /// <param name="chkboxCurr">CheckBox indicating current job exists.</param>
+    /// <param name="txtPpos">TextBox containing previous position.</param>
+    /// <param name="txtCpos">TextBox to receive new current position.</param>
+    /// <param name="txtCurrSonum">TextBox containing current SO number.</param>
+    /// <param name="txtCurrDie">TextBox containing current die.</param>
+    /// <param name="txtCurrSawQty">TextBox containing current SAW quantity.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    private void InsertMissingCurrentJobIfPreviousExists(
+        CheckBox chkboxPrev,
+        CheckBox chkboxCurr,
+        TextBox txtPpos,
+        TextBox txtCpos,
+        TextBox txtCurrSonum,
+        TextBox txtCurrDie,
+        TextBox txtCurrSawQty,
+        int pressNum)
+
+    /// <summary>
+    /// Inserts missing current jobs for both presses and refreshes the start panel.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button11Async()
+
+    /// <summary>
+    /// Handles button11 click event. Inserts missing current jobs.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button11_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Inserts both current and previous jobs if neither exists.
+    /// Sets previous to position 1 and current to position 2.
+    /// </summary>
+    /// <param name="chkboxCurr">CheckBox for current job.</param>
+    /// <param name="chkboxPrev">CheckBox for previous job.</param>
+    /// <param name="txtCpos">TextBox for current position.</param>
+    /// <param name="txtPpos">TextBox for previous position.</param>
+    /// <param name="txtCurrSonum">TextBox for current SO number.</param>
+    /// <param name="txtPrevSonum">TextBox for previous SO number.</param>
+    /// <param name="txtCurrDie">TextBox for current die.</param>
+    /// <param name="txtPrevDie">TextBox for previous die.</param>
+    /// <param name="txtCurrQty">TextBox for current quantity.</param>
+    /// <param name="txtPrevQty">TextBox for previous quantity.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    private void InsertBothJobsIfMissing(
+        CheckBox chkboxCurr,
+        CheckBox chkboxPrev,
+        TextBox txtCpos,
+        TextBox txtPpos,
+        TextBox txtCurrSonum,
+        TextBox txtPrevSonum,
+        TextBox txtCurrDie,
+        TextBox txtPrevDie,
+        TextBox txtCurrQty,
+        TextBox txtPrevQty,
+        int pressNum)
+
+    /// <summary>
+    /// Inserts both jobs if missing for both presses and refreshes the start panel.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    private async Task Button12Async()
+
+    /// <summary>
+    /// Handles button12 click event. Inserts both jobs if both are missing.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button12_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Loads basket and layer identifiers for both presses.
+    /// Retrieves current baskets, completed baskets, and layer IDs.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    private async Task Button13Async()
+
+    /// <summary>
+    /// Handles button13 click event. Loads basket and layer information.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button13_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates production data from basket information for previous jobs.
+    /// </summary>
+    /// <param name="pressServerName">Press server name (e.g., SAE01PRESS01).</param>
+    /// <param name="txtLbasketC">TextBox for current basket.</param>
+    /// <param name="txtLbasketP">TextBox for previous basket.</param>
+    /// <param name="txtPrevJ">TextBox for previous job SO number.</param>
+    /// <param name="txtDieP">TextBox for previous die.</param>
+    /// <param name="txtPpos">TextBox for previous position.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    /// <param name="txtLayerId">TextBox for layer ID.</param>
+    private void UpdateProductionFromBasket(
+        string pressServerName,
+        TextBox txtLbasketC,
+        TextBox txtLbasketP,
+        TextBox txtPrevJ,
+        TextBox txtDieP,
+        TextBox txtPpos,
+        int pressNum,
+        TextBox txtLayerId)
+
+    /// <summary>
+    /// Updates previous production rows from basket information for both presses.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task button14Async()
+
+    /// <summary>
+    /// Handles button14 click event. Updates previous production from baskets.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button14_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates current basket shift status based on basket changes for current jobs.
+    /// </summary>
+    /// <param name="txtLbasketC">TextBox for current basket.</param>
+    /// <param name="txtLbasketP">TextBox for previous basket.</param>
+    /// <param name="txtCurrJ">TextBox for current job SO number.</param>
+    /// <param name="txtDie">TextBox for current die.</param>
+    /// <param name="txtCpos">TextBox for current position.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    /// <param name="txtLayerId">TextBox for layer ID.</param>
+    /// <param name="pressServerName">Press server name.</param>
+    private void UpdateCurrentBasketShiftStatus(
+        TextBox txtLbasketC,
+        TextBox txtLbasketP,
+        TextBox txtCurrJ,
+        TextBox txtDie,
+        TextBox txtCpos,
+        int pressNum,
+        TextBox txtLayerId,
+        string pressServerName)
+
+    /// <summary>
+    /// Updates current job statuses based on basket information and refreshes start panel.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button15Async()
+
+    /// <summary>
+    /// Handles button15 click event. Updates current basket shift statuses.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button15_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Marks the admin user for update in the system.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button16Async()
+
+    /// <summary>
+    /// Handles button16 click event. Marks user for update.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button16_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Handles button17 click event. Triggers production order reordering.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button17_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Loads SAW job data for both presses into the start panel.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button18Async()
+
+    /// <summary>
+    /// Handles button18 click event. Loads SAW job data.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button18_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Handles the auto-run timer tick event.
+    /// Executes the automated workflow at configured intervals.
+    /// </summary>
+    /// <param name="sender">The timer object.</param>
+    /// <param name="e">Event arguments.</param>
+    private async void AutoRunTimer_Tick(object sender, EventArgs e)
+
+    /// <summary>
+    /// Checks if a database is available by attempting to open a connection.
+    /// </summary>
+    /// <param name="connectionString">Connection string to test.</param>
+    /// <returns>True if database is available, false otherwise.</returns>
+    private static async Task<bool> IsDatabaseAvailableAsync(string connectionString)
+
+    /// <summary>
+    /// Checks if all required databases (EDW and StackPlan) are available.
+    /// </summary>
+    /// <returns>True if all databases are available, false otherwise.</returns>
+    private async Task<bool> AreAllDatabasesAvailableAsync()
+
+    /// <summary>
+    /// Executes the manual auto-run workflow with a new cancellation token.
+    /// Cancels any existing auto-run operation before starting.
+    /// </summary>
+    private async void Button19Async()
+
+    /// <summary>
+    /// Handles button19 click event. Manually triggers the auto-run workflow.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private async void button19_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Loads temper information from epicsProduction table for a specific job.
+    /// </summary>
+    /// <param name="txtDie">TextBox containing die number.</param>
+    /// <param name="txtSonum">TextBox containing SO number.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    /// <param name="txtTemperOut">TextBox to receive temper value.</param>
+    private void LoadTemperFromEpicsProduction(TextBox txtDie, TextBox txtSonum, int pressNum, TextBox txtTemperOut)
+
+    /// <summary>
+    /// Loads temper information for all current and previous jobs on both presses.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    private async Task Button20Async()
+
+    /// <summary>
+    /// Handles button20 click event. Loads temper information from production tables.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button20_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates temper for a current job from work order data on the linked server.
+    /// Updates both the UI and the database.
+    /// </summary>
+    /// <param name="pressServerName">Press server name (e.g., SAE01PRESS01).</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    /// <param name="txtSonum">TextBox containing SO number.</param>
+    /// <param name="txtDie">TextBox containing die number.</param>
+    /// <param name="txtTemperOutput">TextBox to receive temper value.</param>
+    private void UpdateTemperForCurrentJob(
+        string pressServerName,
+        int pressNum,
+        TextBox txtSonum,
+        TextBox txtDie,
+        TextBox txtTemperOutput)
+
+    /// <summary>
+    /// Updates temper information for checked jobs on both presses.
+    /// Only updates jobs where the stack plan checkbox is checked.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    private async Task Button22Async()
+
+    /// <summary>
+    /// Handles button22 click event. Updates temper from work orders.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button22_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates onNextBasket flag based on temper group compatibility
+    /// between current and previous jobs.
+    /// </summary>
+    /// <param name="currentSoNum">Current SO number.</param>
+    /// <param name="previousSoNum">Previous SO number.</param>
+    /// <param name="die">Die number.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    /// <param name="currentTemper">Current job temper.</param>
+    /// <param name="previousTemper">Previous job temper.</param>
+    private void UpdateOnNextBasketBasedOnTemperGroup(
+        string currentSoNum,
+        string previousSoNum,
+        string die,
+        int pressNum,
+        string currentTemper,
+        string previousTemper)
+
+    /// <summary>
+    /// Updates onNextBasket values for checked current jobs on both presses.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button21Async()
+
+    /// <summary>
+    /// Handles button21 click event. Updates onNextBasket based on temper groups.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button21_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Resets production status if needed for a specific job.
+    /// </summary>
+    /// <param name="chkbox">CheckBox indicating if job exists.</param>
+    /// <param name="txtCurrJ">TextBox containing SO number.</param>
+    /// <param name="txtDie">TextBox containing die number.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    private void ResetStatusIfNeeded(CheckBox chkbox, TextBox txtCurrJ, TextBox txtDie, int pressNum)
+
+    /// <summary>
+    /// Resets status for current jobs on both presses.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task button23Async()
+
+    /// <summary>
+    /// Handles button23 click event. Resets current job statuses.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button23_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Loads the latest started extrusion job data from a press server.
+    /// </summary>
+    /// <param name="serverName">Press server name.</param>
+    /// <param name="txtSoNum">TextBox to receive SO number.</param>
+    /// <param name="txtDie">TextBox to receive die name.</param>
+    /// <param name="txtQty">TextBox to receive quantity.</param>
+    /// <param name="txtTemper">TextBox to receive temper name.</param>
+    private void LoadExtrusionData(
+        string serverName,
+        TextBox txtSoNum,
+        TextBox txtDie,
+        TextBox txtQty,
+        TextBox txtTemper)
+
+    /// <summary>
+    /// Loads extrusion data for both presses and updates production orders and EPOS values.
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    private async Task Button24Async()
+
+    /// <summary>
+    /// Handles button24 click event. Loads extrusion job data.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button24_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates or inserts an extrusion job record into epicsProduction2.
+    /// </summary>
+    /// <param name="sonum">SO number.</param>
+    /// <param name="die">Die number/name.</param>
+    /// <param name="totalQty">Total quantity.</param>
+    /// <param name="productionOrder">Production order number.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    /// <param name="temper">Temper name.</param>
+    private void UpdateOrInsertEpicsProduction2(
+        string sonum,
+        string die,
+        int totalQty,
+        int productionOrder,
+        int pressNum,
+        string temper)
+
+    /// <summary>
+    /// Upserts extrusion job data for both presses from start panel fields.
+    /// </summary>
+    private void UpsertExtrusionJobsFromPanel()
+
+    /// <summary>
+    /// Upserts extrusion jobs for both presses into epicsProduction2.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button25Async()
+
+    /// <summary>
+    /// Handles button25 click event. Upserts extrusion job records.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button25_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates total quantity if it's less than SAW quantity.
+    /// Updates both database and UI if changed.
+    /// </summary>
+    /// <param name="txtTqtyC">TextBox for total quantity.</param>
+    /// <param name="txtCsawQty">TextBox for SAW quantity.</param>
+    /// <param name="txtCurrJ">TextBox for SO number.</param>
+    /// <param name="txtDie">TextBox for die number.</param>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    private void UpdateTotalQuantityIfLess(
+        TextBox txtTqtyC,
+        TextBox txtCsawQty,
+        TextBox txtCurrJ,
+        TextBox txtDie,
+        int pressNum)
+
+    /// <summary>
+    /// Updates total quantity for current jobs if less than SAW quantity.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button26Async()
+
+    /// <summary>
+    /// Handles button26 click event. Updates total quantities.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button26_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Handles button27 click event. Updates profile codes from die information.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button27_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Applies die updates to profile code tables for both current dies.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button28Async()
+
+    /// <summary>
+    /// Handles button28 click event. Applies die updates to profile codes.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button28_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates production statuses from start panel values.
+    /// Handles status updates based on positions and empty baskets.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button29Async()
+
+    /// <summary>
+    /// Handles button29 click event. Updates production statuses.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button29_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates production orders by shifting matching orders up in sequence.
+    /// </summary>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    /// <param name="productionOrder">Production order to match.</param>
+    /// <param name="soNum">SO number to match.</param>
+    /// <param name="die">Die number to match.</param>
+    private void UpdateProductionOrders(int pressNum, string productionOrder, string soNum, string die)
+
+    /// <summary>
+    /// Updates production orders for extrusion rows on both presses.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button31Async()
+
+    /// <summary>
+    /// Handles button31 click event. Updates extrusion production orders.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button31_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Handles button32 click event. Updates lengths from linked servers.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button32_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates length for a specific SO number from a linked server.
+    /// Sets doubleLength to 0 when updating.
+    /// </summary>
+    /// <param name="linkedServerName">Name of the linked server.</param>
+    /// <param name="txtCurrJ">TextBox containing SO number.</param>
+    private void UpdateLengthForSoNum(string linkedServerName, TextBox txtCurrJ)
+
+    /// <summary>
+    /// Handles button33 click event. Updates lengths for checked current jobs.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button33_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Clears items from a press list box.
+    /// </summary>
+    /// <param name="pressNum">Press number (1 or 2).</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    private async Task ClearPressListBoxAsync(int pressNum)
+
+    /// <summary>
+    /// Updates a list box with layer PCS summary data.
+    /// Displays layer numbers and total PCS counts.
+    /// </summary>
+    /// <param name="pressServerName">Press server name.</param>
+    /// <param name="txtBasketCurrent">TextBox containing current basket ID.</param>
+    /// <param name="txtLayerId">TextBox containing layer ID.</param>
+    /// <param name="targetListBox">ListBox to populate.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    private async Task UpdatePressListBoxWithSumPcsByLayerAsync(
+        string pressServerName,
+        TextBox txtBasketCurrent,
+        TextBox txtLayerId,
+        ListBox targetListBox)
+
+    /// <summary>
+    /// Refreshes press list boxes with layer PCS summary data for both presses.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button34Async()
+
+    /// <summary>
+    /// Handles button34 click event. Refreshes layer PCS summaries.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button34_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Synchronizes layer summary data for current press rows.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button35Async()
+
+    /// <summary>
+    /// Handles button35 click event. Syncs layer summary data.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button35_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates linear density calculations from die weight information.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button36Async()
+
+    /// <summary>
+    /// Handles button36 click event. Updates linear density.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button36_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates total quantity values from layer summary data.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button37Async()
+
+    /// <summary>
+    /// Handles button37 click event. Updates total quantities from layer summaries.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button37_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Updates profile code spacer information.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button38Async()
+
+    /// <summary>
+    /// Handles button38 click event. Updates profile code spacers.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button38_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Marks rows with long lengths as onNextBasket.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button39Async()
+
+    /// <summary>
+    /// Handles button39 click event. Marks long-length rows.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button39_Click(object sender, EventArgs e)
+
+    /// <summary>
+    /// Synchronizes press work orders for all configured press servers.
+    /// </summary>
+    private void SyncPressWorkordersForAllConfiguredServers()
+
+    /// <summary>
+    /// Synchronizes press work orders asynchronously.
+    /// </summary>
+    /// <returns>A completed task.</returns>
+    private Task Button40Async()
+
+    /// <summary>
+    /// Handles button40 click event. Syncs press work orders.
+    /// </summary>
+    /// <param name="sender">The event sender.</param>
+    /// <param name="e">Event arguments.</param>
+    private void button40_Click(object sender, EventArgs e)
+}

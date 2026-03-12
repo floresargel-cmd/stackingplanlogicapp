@@ -1,11 +1,11 @@
-﻿using StackPlan.Application.Interfaces;
+﻿using StackPlan.Common.Application.Interfaces;
 using StackPlan.Domain.Entities;
 using System;
 using System.Configuration;
 using System.Data.SqlClient;
 using System.Windows.Forms;
 
-namespace StackPlan.Infrasctructure.Configuration
+namespace StackPlan.Common.Infrasctructure.Configuration
 {
     /// <summary>
     /// Provides centralized access to database connection settings and application configuration values.

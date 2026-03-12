@@ -1,7 +1,7 @@
 ﻿using StackPlan.Application.Abstraction;
+using StackPlan.Common.Data;
+using StackPlan.Common.Infrasctructure.Logging;
 using StackPlan.Domain.Constants;
-using StackPlan.Infrasctructure.Data;
-using StackPlan.Infrasctructure.Logging;
 using System;
 using System.Data;
 using System.Data.SqlClient;
@@ -9,8 +9,8 @@ using System.Data.SqlClient;
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Service responsible for synchronizing production data between epicsProduction_Test and epicsProduction2 tables.
-    /// This service handles the transfer of open production records and maintains data consistency through transactional operations.
+    /// Provides synchronization services for production data between test and production environments.
+    /// This service handles the transfer and update of production records from the test table to the production table.
     /// </summary>
     public sealed class ProductionSyncService : IProductionSyncService
     {
@@ -21,9 +21,9 @@ namespace StackPlan.Application.Services
         /// <summary>
         /// Initializes a new instance of the <see cref="ProductionSyncService"/> class.
         /// </summary>
-        /// <param name="stackPlanConnectionString">The connection string to the StackPlan database.</param>
-        /// <param name="sqlExecutionStrategy">The strategy for executing SQL commands and transactions.</param>
-        /// <param name="logger">The logger for recording operational information and errors.</param>
+        /// <param name="stackPlanConnectionString">The connection string for the StackPlan database.</param>
+        /// <param name="sqlExecutionStrategy">The strategy for executing SQL commands and managing transactions.</param>
+        /// <param name="logger">The logger for recording synchronization operations and errors.</param>
         /// <exception cref="ArgumentNullException">
         /// Thrown when <paramref name="stackPlanConnectionString"/>, <paramref name="sqlExecutionStrategy"/>, 
         /// or <paramref name="logger"/> is null.
@@ -38,18 +38,20 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Synchronizes open production records from epicsProduction_Test to epicsProduction2 table.
-        /// This method performs an upsert operation (insert or update) based on the existence of records identified by die and soNum.
-        /// All operations are performed within a single database transaction with ReadCommitted isolation level.
-        /// After synchronization, updates the admin needs update flag.
+        /// Synchronizes open production records from the epicsProduction_Test table to the epicsProduction2 table.
+        /// This method performs a full sync by reading all open production records from the test table and either
+        /// inserting new records or updating existing records in the production table based on die and sales order number.
+        /// The operation is performed within a database transaction to ensure data consistency.
         /// </summary>
         /// <remarks>
         /// The synchronization process:
-        /// 1. Retrieves all open production records from epicsProduction_Test
-        /// 2. For each record, checks if it exists in epicsProduction2 (by die and soNum)
-        /// 3. Inserts new records or updates existing ones with all production parameters
-        /// 4. Sets the admin needs update flag for administrative notifications
-        /// 5. Logs successful completion
+        /// <list type="number">
+        /// <item>Retrieves all open production records from epicsProduction_Test table.</item>
+        /// <item>For each record, checks if it exists in epicsProduction2 using die and soNum as keys.</item>
+        /// <item>Inserts the record if it doesn't exist, or updates it if it does.</item>
+        /// <item>Updates the admin user's needsUpdate flag after all records are processed.</item>
+        /// </list>
+        /// All operations are executed within a single transaction and logged upon successful completion.
         /// </remarks>
         public void SyncEpicsProductionTestToEpicsProduction2() {
             DataTable sourceTable = _sqlExecutionStrategy.FillDataTable(
@@ -101,27 +103,23 @@ namespace StackPlan.Application.Services
                         {
                             SqlParameterMapper.Add(parameters, "@login", SqlDbType.VarChar, "admin", 50);
                         });
-                }, IsolationLevel.ReadCommitted);
+                });
 
             _logger.Info("epicsProduction_Test synced to epicsProduction2 successfully.");
         }
 
         /// <summary>
-        /// Adds all production-related parameters from a DataRow to a SQL parameter collection.
-        /// This method maps all production fields including press information, die specifications, 
-        /// scheduling details, and billet measurements to SQL parameters.
+        /// Adds all production-related parameters from a data row to the SQL parameter collection.
+        /// This method maps production data fields to SQL parameters for insert or update operations.
         /// </summary>
         /// <param name="parameters">The SQL parameter collection to add parameters to.</param>
-        /// <param name="row">The DataRow containing the production data to be mapped.</param>
+        /// <param name="row">The data row containing production data to be mapped to parameters.</param>
         /// <remarks>
-        /// Parameters added include:
-        /// - Press and die information (pressNum, die, productionOrder, status)
-        /// - Quantity and measurement data (totalQuantity, quantityInBaskets, length, linearDencity, profileSpacing)
-        /// - Material properties (temper, doubleLength)
-        /// - Stacking configuration (inComb, onNextBasket, onNextLayer)
-        /// - Scheduling information (scheduleDate, scheduleShift, soNum, isVirtual)
-        /// - Billet specifications (billetsNo, billetLength, billetButtLength, scrapFrontLength, scrapRearLength, runOutLength)
-        /// - Die configuration (dieMultiplicity, baskets)
+        /// This method maps the following production fields:
+        /// Press information (pressNum), die details, production order, status, quantities, temper,
+        /// dimensions (length, linear density, profile spacing), boolean flags (doubleLength, inComb, etc.),
+        /// scheduling information (scheduleDate, scheduleShift), sales order number, billet specifications,
+        /// scrap lengths, run-out length, die multiplicity, and basket count.
         /// </remarks>
         private static void AddProductionParameters(SqlParameterCollection parameters, DataRow row) {
             SqlParameterMapper.Add(parameters, "@pressNum", SqlDbType.Int, SqlParameterMapper.DbValue(row, "pressNum"));

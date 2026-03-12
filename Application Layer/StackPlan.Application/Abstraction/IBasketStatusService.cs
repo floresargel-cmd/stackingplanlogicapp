@@ -3,40 +3,47 @@
 namespace StackPlan.Application.Abstraction
 {
     /// <summary>
-    /// Defines the contract for services that manage and update basket status information during press operations.
+    /// Defines services for managing basket status and production data related to press operations.
+    /// Handles updates to current basket shift status and production quantities based on basket information.
     /// </summary>
-    /// <remarks>
-    /// This service is responsible for tracking basket shifts and updating production order statuses 
-    /// in the StackPlan system. A basket shift occurs when a press moves from one basket to another 
-    /// during production operations.
-    /// </remarks>
     public interface IBasketStatusService
     {
         /// <summary>
-        /// Updates the basket shift status for the current job on a press.
+        /// Updates the current basket shift status when a basket change is detected.
+        /// Validates the request, retrieves the piece count sum for the layer, and updates the current job status
+        /// while marking prior jobs as completed within a transaction.
         /// </summary>
-        /// <param name="request">
-        /// The request containing basket shift status information, including:
-        /// press server name, current and previous basket identifiers, production order details,
-        /// die information, position data, layer ID, and press number.
-        /// </param>
+        /// <param name="request">The request containing current basket shift status information including press server details, basket identifiers, and job information.</param>
+        /// <exception cref="System.ArgumentNullException">Thrown when <paramref name="request"/> is null.</exception>
+        /// <exception cref="System.InvalidOperationException">Thrown when no current job row was updated.</exception>
         /// <remarks>
-        /// This method performs the following operations:
+        /// The update is skipped if:
         /// <list type="bullet">
-        /// <item><description>Validates basket values to ensure they have changed</description></item>
-        /// <item><description>Calculates the sum of pieces in layers for the current basket</description></item>
-        /// <item><description>Updates the current job's status and quantity in baskets</description></item>
-        /// <item><description>Marks prior jobs as completed based on production order sequence</description></item>
+        /// <item><description>Current basket is empty or unchanged from previous basket</description></item>
+        /// <item><description>Layer ID is invalid</description></item>
+        /// <item><description>Die or current position is invalid</description></item>
+        /// <item><description>Current job number is missing</description></item>
         /// </list>
-        /// The operation is executed within a database transaction to ensure data consistency.
-        /// If validation fails, the update is skipped and logged without throwing an exception.
         /// </remarks>
-        /// <exception cref="System.ArgumentNullException">
-        /// Thrown when the <paramref name="request"/> is null.
-        /// </exception>
-        /// <exception cref="System.InvalidOperationException">
-        /// Thrown when the database update fails to modify the expected job record.
-        /// </exception>
         void UpdateCurrentBasketShiftStatus(CurrentBasketShiftStatusRequest request);
+
+        /// <summary>
+        /// Updates production data from basket information, including total quantity and basket quantities.
+        /// Processes previous basket data and updates the corresponding production records, marking prior jobs as completed.
+        /// </summary>
+        /// <param name="request">The request containing production data from basket including press server details, basket identifiers, and previous job information.</param>
+        /// <exception cref="System.ArgumentNullException">Thrown when <paramref name="request"/> is null.</exception>
+        /// <exception cref="System.InvalidOperationException">Thrown when no previous job row was updated.</exception>
+        /// <remarks>
+        /// The update is skipped if:
+        /// <list type="bullet">
+        /// <item><description>Current basket matches the previous basket</description></item>
+        /// <item><description>Previous basket or layer ID is invalid</description></item>
+        /// <item><description>Previous die or position is invalid</description></item>
+        /// <item><description>Previous sales order number is missing</description></item>
+        /// </list>
+        /// </remarks>
+        void UpdateProductionFromBasket(ProductionFromBasketRequest request);
+
     }
 }

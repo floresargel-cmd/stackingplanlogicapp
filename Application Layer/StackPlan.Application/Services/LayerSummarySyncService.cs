@@ -1,18 +1,17 @@
 ﻿using StackPlan.Application.Abstraction;
 using StackPlan.Application.Models;
+using StackPlan.Common.Data;
+using StackPlan.Common.Infrasctructure.Logging;
 using StackPlan.Domain.Constants;
-using StackPlan.Infrasctructure.Data;
-using StackPlan.Infrasctructure.Logging;
 using System;
 using System.Collections.Generic;
 using System.Data;
-using DataIsolationLevel = System.Data.IsolationLevel;
 
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Service responsible for synchronizing layer summary data from press machines to the StackPlan database.
-    /// Retrieves layer data from remote press servers and performs transactional upserts.
+    /// Provides synchronization of layer summary data from press servers to the StackPlan database.
+    /// Handles data retrieval from EDW database and upserts layer information for press operations.
     /// </summary>
     public sealed class LayerSummarySyncService : ILayerSummarySyncService
     {
@@ -24,11 +23,13 @@ namespace StackPlan.Application.Services
         /// <summary>
         /// Initializes a new instance of the <see cref="LayerSummarySyncService"/> class.
         /// </summary>
-        /// <param name="edwConnectionString">The connection string for the Enterprise Data Warehouse (EDW) database.</param>
+        /// <param name="edwConnectionString">The connection string for the EDW database.</param>
         /// <param name="stackPlanConnectionString">The connection string for the StackPlan database.</param>
         /// <param name="sqlExecutionStrategy">The SQL execution strategy for database operations.</param>
-        /// <param name="logger">The logger for recording synchronization events and diagnostics.</param>
-        /// <exception cref="ArgumentNullException">Thrown when any parameter is null.</exception>
+        /// <param name="logger">The logger instance for recording operation details.</param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when any of the parameters is null.
+        /// </exception>
         public LayerSummarySyncService(
             string edwConnectionString,
             string stackPlanConnectionString,
@@ -41,19 +42,21 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Synchronizes layer summary data from a press machine to the StackPlan database.
-        /// Validates the request, fetches source data from the appropriate press server, and performs
-        /// a transactional upsert of all layer summary rows.
+        /// Synchronizes layer summary data from a specified press server to the StackPlan database.
+        /// Validates the request, fetches source data from the EDW database, and performs transactional upserts.
         /// </summary>
         /// <param name="request">The synchronization request containing press number, SO number, die number, and saw job ID.</param>
-        /// <exception cref="ArgumentNullException">Thrown when the request is null.</exception>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown when the press number is not 1 or 2.</exception>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="request"/> is null.
+        /// </exception>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// Thrown when press number is not 1 or 2.
+        /// </exception>
         /// <remarks>
-        /// The method performs early validation and may exit gracefully without syncing if:
+        /// The method will skip synchronization if:
         /// - Current SO number is empty or whitespace
-        /// - Die number is less than or equal to 0
-        /// - Saw job ID is less than or equal to 0
-        /// - No source rows are found
+        /// - Die number or saw job ID is invalid (less than or equal to 0)
+        /// - No source rows are found for the specified criteria
         /// </remarks>
         public void SyncPressData(LayerSummarySyncRequest request) {
             if (request == null)
@@ -116,21 +119,26 @@ namespace StackPlan.Application.Services
                                 SqlParameterMapper.Add(parameters, "@pressnum", SqlDbType.Int, request.PressNum);
                             });
                     }
-                },
-                DataIsolationLevel.ReadCommitted);
+                });
 
             _logger.Info($"Layer summary sync completed for press {request.PressNum}. Rows processed: {sourceRows.Count}.");
         }
 
         /// <summary>
-        /// Fetches layer summary rows from the specified source press server.
-        /// Executes a query against the EDW database using a linked server connection and maps the results to domain objects.
+        /// Fetches layer summary rows from the EDW database for the specified press server and criteria.
         /// </summary>
-        /// <param name="sourceServer">The name of the source press server (e.g., "SAE01PRESS01" or "SAE01PRESS02").</param>
-        /// <param name="sawJobId">The saw job identifier to filter layer data.</param>
-        /// <param name="soNum">The sales order (SO) number to filter layer data.</param>
-        /// <param name="dieNumber">The die number to filter layer data.</param>
-        /// <returns>A list of <see cref="LayerSummaryRow"/> objects containing the fetched layer data.</returns>
+        /// <param name="sourceServer">The source press server name (e.g., SAE01PRESS01 or SAE01PRESS02).</param>
+        /// <param name="sawJobId">The saw job identifier.</param>
+        /// <param name="soNum">The sales order number.</param>
+        /// <param name="dieNumber">The die number.</param>
+        /// <returns>
+        /// A list of <see cref="LayerSummaryRow"/> objects containing the layer summary data.
+        /// Returns an empty list if no rows are found.
+        /// </returns>
+        /// <remarks>
+        /// Uses a 180-second timeout for the database query.
+        /// Handles DBNull values by converting them to default values (empty strings or 0).
+        /// </remarks>
         private List<LayerSummaryRow> FetchSourceRows(
             string sourceServer,
             int sawJobId,
@@ -171,11 +179,12 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Sanitizes a server name for use in SQL linked server queries by escaping closing square brackets.
-        /// Prevents SQL injection by doubling any ']' characters in the server name.
+        /// Sanitizes a SQL Server name by escaping closing square brackets to prevent SQL injection.
         /// </summary>
         /// <param name="serverName">The server name to sanitize.</param>
-        /// <returns>The sanitized server name with escaped brackets.</returns>
+        /// <returns>
+        /// The sanitized server name with all closing square brackets (]) escaped as double brackets (]]).
+        /// </returns>
         private static string SanitizeServerName(string serverName) {
             return serverName.Replace("]", "]]");
         }

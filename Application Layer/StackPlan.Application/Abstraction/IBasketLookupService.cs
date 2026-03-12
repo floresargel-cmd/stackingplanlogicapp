@@ -1,4 +1,4 @@
-﻿namespace StackPlan.Application.Abstractions
+﻿namespace StackPlan.Application.Abstraction
 {
     /// <summary>
     /// Provides methods to retrieve basket and basket layer identifiers from a SQL Server database.

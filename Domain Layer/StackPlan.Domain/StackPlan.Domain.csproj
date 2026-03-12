@@ -48,6 +48,7 @@
     <Compile Include="Constants\ExtrusionLookupSqlScripts.cs" />
     <Compile Include="Constants\LayerLookupSqlScripts.cs" />
     <Compile Include="Constants\LayerSummarySqlScripts.cs" />
+    <Compile Include="Constants\LengthUpdateSqlScripts.cs" />
     <Compile Include="Constants\LinkedServerSqlScripts.cs" />
     <Compile Include="Constants\PressWorkorderSqlScripts.cs" />
     <Compile Include="Constants\ProductionMaintenanceSqlScripts.cs" />

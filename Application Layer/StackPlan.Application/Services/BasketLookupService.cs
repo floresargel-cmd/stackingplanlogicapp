@@ -1,7 +1,6 @@
 ﻿using StackPlan.Application.Abstraction;
-using StackPlan.Application.Abstractions;
+using StackPlan.Common.Infrasctructure.Logging;
 using StackPlan.Domain.Constants;
-using StackPlan.Infrasctructure.Logging;
 using System;
 using System.Data;
 
@@ -117,7 +116,7 @@ namespace StackPlan.Application.Services
 
             string value = Convert.ToString(result);
             _logger.Info($"{operationName}: value loaded successfully.");
-            return value ?? string.Empty;
+            return value;
         }
 
         /// <summary>

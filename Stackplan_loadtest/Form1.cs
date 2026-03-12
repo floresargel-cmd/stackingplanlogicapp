@@ -1,13 +1,12 @@
 ﻿using StackPlan.Application.Abstraction;
-using StackPlan.Application.Abstractions;
 using StackPlan.Application.Helper;
 using StackPlan.Application.Models;
 using StackPlan.Application.Services;
+using StackPlan.Common.Data;
+using StackPlan.Common.Infrasctructure.Configuration;
 using StackPlan.Common.Infrasctructure.Logging;
 using StackPlan.Domain.Constants;
-using StackPlan.Infrasctructure.Configuration;
 using StackPlan.Infrasctructure.Data;
-using StackPlan.Infrasctructure.Logging;
 using StackPlan.Infrasctructure.Utilities;
 using System;
 using System.Collections.Generic;
@@ -20,7 +19,7 @@ using System.Windows.Forms;
 using SysTimer = System.Windows.Forms;
 
 
-namespace Stackplan_loadtest
+namespace StackPlan_LoadTest
 {
     public partial class Form1 : Form
     {
@@ -49,7 +48,7 @@ namespace Stackplan_loadtest
         private bool _isAutoRunInProgress;
         private CancellationTokenSource _autoRunCts;
         private ISawJobLookupService _sawJobLookupService;
-        private IPressWorkorderSyncService _pressWorkorderSyncService;
+        private IPressWorkorderSyncService _pressWorkOrderSyncService;
         private IBasketStatusService _basketStatusService;
         private IUserUpdateService _userUpdateService;
         private IExtrusionLookupService _extrusionLookupService;
@@ -58,6 +57,7 @@ namespace Stackplan_loadtest
         private IStatusUpdateService _statusUpdateService;
         private ILayerLookupService _layerLookupService;
         private ILayerSummarySyncService _layerSummarySyncService;
+        private ILengthUpdateService _lengthUpdateService;
         #endregion
 
         private Task RunOnUiThreadAsync(Action action) {
@@ -77,7 +77,7 @@ namespace Stackplan_loadtest
                 return Task.CompletedTask;
             }
 
-            TaskCompletionSource<bool> tcs = new TaskCompletionSource<bool>();
+            TaskCompletionSource<bool> tcs = new();
 
             _ = BeginInvoke(new Action(() =>
             {
@@ -100,7 +100,7 @@ namespace Stackplan_loadtest
         }
 
         private Task RunMasterLoadAsync() {
-            _ = RunbtnLoadDataAsync();
+            _ = RunBtnLoadDataAsync();
             return Task.CompletedTask;
         }
 
@@ -137,48 +137,43 @@ namespace Stackplan_loadtest
                 await RunOnUiThreadAsync(async () =>
                 {
                     await SetWorkflowStatusAsync("Database available.", 0, 34, 0);
-
                 });
 
-                await ExecuteUiStepAsync(() => RunMasterLoadAsync(), 0, cancellationToken);
+                await ExecuteUiStepAsync(RunMasterLoadAsync, 0, cancellationToken);
 
-                List<Func<Task>> steps = new List<Func<Task>>
-        {
-            () => ExecuteUiStepAsync(() => RunLoadButton17Async(), 1, cancellationToken),
-            () => ExecuteUiStepAsync(() => BtnStartP2Async(), 2, cancellationToken),
-            () => ExecuteUiStepAsync(() => button18Async(), 3, cancellationToken),
-            () => ExecuteUiStepAsync(() => button40Async(), 4, cancellationToken),
-            () => ExecuteUiStepAsync(() => Button6Async(), 5, cancellationToken),
-            () => ExecuteUiStepAsync(() => Button7Async(), 6, cancellationToken),
-            () => ExecuteUiStepAsync(() => Button8Async(), 7, cancellationToken),
-            () => ExecuteUiStepAsync(() => button9Async(), 8, cancellationToken),
-            () => ExecuteUiStepAsync(() => Button10Async(), 9, cancellationToken),
-            () => ExecuteUiStepAsync(() => button11Async(), 10, cancellationToken),
-            () => ExecuteUiStepAsync(() => button12Async(), 11, cancellationToken),
-            () => ExecuteUiStepAsync(() => button15Async(), 12, cancellationToken),
-            () => ExecuteUiStepAsync(() => button16Async(), 13, cancellationToken),
-            () => ExecuteUiStepAsync(() => button21Async(), 14, cancellationToken),
-            () => ExecuteUiStepAsync(() => button24Async(), 15, cancellationToken),
-            () => ExecuteUiStepAsync(() => button25Async(), 16, cancellationToken),
-            () => ExecuteUiStepAsync(() => button26Async(), 17, cancellationToken),
-            () => ExecuteUiStepAsync(() => button28Async(), 18, cancellationToken),
-            () => ExecuteUiStepAsync(() => button31Async(), 19, cancellationToken),
-            () => ExecuteUiStepAsync(() => RunLoadStepButton32(), 20, cancellationToken),
-            () => ExecuteUiStepAsync(() => button36Async(), 21, cancellationToken),
-            () => ExecuteUiStepAsync(() => button29Async(), 22, cancellationToken),
-            () => ExecuteUiStepAsync(() => button34Async(), 23, cancellationToken),
-            () => ExecuteUiStepAsync(() => Button35Async(), 24, cancellationToken),
-            () => ExecuteUiStepAsync(() => RunLoadStepButton32(), 25, cancellationToken),
-            () => ExecuteUiStepAsync(() => button37Async(), 26, cancellationToken)//,
-            //() => ExecuteUiStepAsync(() => SyncPressDataAsync(), 27, cancellationToken),
-            //() => ExecuteUiStepAsync(() => RunLoadStep32AsyncWrapper(), 28, cancellationToken),
-            //() => ExecuteUiStepAsync(() => UpdateLayerTotalsAsync(), 29, cancellationToken),
-            //() => ExecuteUiStepAsync(() => UpdateProfileCodeSpacersAsync(), 30, cancellationToken),
-            //() => ExecuteUiStepAsync(() => MarkLongLengthNextBasketAsync(), 31, cancellationToken),
-            //() => ExecuteUiStepAsync(() => UpdateProductionFromBasketAsync(), 32, cancellationToken),
-            //() => ExecuteUiStepAsync(() => ResetCurrentStatusesIfNeededAsync(), 33, cancellationToken),
-            //() => ExecuteUiStepAsync(() => MarkAdminForUpdateAsync(), 34, cancellationToken)
-        };
+                List<Func<Task>> steps =
+                [
+                    () => ExecuteUiStepAsync(RunLoadButton17Async, 1, cancellationToken),
+                    () => ExecuteUiStepAsync(BtnStartP2Async, 2, cancellationToken),
+                    () => ExecuteUiStepAsync(Button18Async, 3, cancellationToken),
+                    () => ExecuteUiStepAsync(Button40Async, 4, cancellationToken),
+                    () => ExecuteUiStepAsync(Button6Async, 5, cancellationToken),
+                    () => ExecuteUiStepAsync(Button7Async, 6, cancellationToken),
+                    () => ExecuteUiStepAsync(Button8Async, 7, cancellationToken),
+                    () => ExecuteUiStepAsync(Button9Async, 8, cancellationToken),
+                    () => ExecuteUiStepAsync(Button10Async, 9, cancellationToken),
+                    () => ExecuteUiStepAsync(Button11Async, 10, cancellationToken),
+                    () => ExecuteUiStepAsync(Button12Async, 11, cancellationToken),
+                    () => ExecuteUiStepAsync(Button15Async, 12, cancellationToken),
+                    () => ExecuteUiStepAsync(Button16Async, 13, cancellationToken),
+                    () => ExecuteUiStepAsync(Button21Async, 14, cancellationToken),
+                    () => ExecuteUiStepAsync(Button24Async, 15, cancellationToken),
+                    () => ExecuteUiStepAsync(Button25Async, 16, cancellationToken),
+                    () => ExecuteUiStepAsync(Button26Async, 17, cancellationToken),
+                    () => ExecuteUiStepAsync(Button28Async, 18, cancellationToken),
+                    () => ExecuteUiStepAsync(Button31Async, 19, cancellationToken),
+                    () => ExecuteUiStepAsync(Button33Async, 20, cancellationToken),
+                    () => ExecuteUiStepAsync(Button36Async, 21, cancellationToken),
+                    () => ExecuteUiStepAsync(Button29Async, 22, cancellationToken),
+                    () => ExecuteUiStepAsync(Button34Async, 23, cancellationToken),
+                    () => ExecuteUiStepAsync(Button35Async, 24, cancellationToken),
+                    () => ExecuteUiStepAsync(RunLoadStepButton32, 25, cancellationToken),
+                    () => ExecuteUiStepAsync(Button37Async, 26, cancellationToken),
+                    () => ExecuteUiStepAsync(Button38Async, 27, cancellationToken),
+                    () => ExecuteUiStepAsync(Button39Async, 28, cancellationToken),
+                    () => ExecuteUiStepAsync(Button14Async, 29, cancellationToken),
+                    () => ExecuteUiStepAsync(Button23Async, 30, cancellationToken)
+                ];
 
                 foreach (Func<Task> step in steps)
                 {
@@ -331,10 +326,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Starting grid load with SQL: " + sql);
-                if (triggerButton != null)
-                {
-                    triggerButton.Enabled = false;
-                }
+                _ = triggerButton?.Enabled = false;
 
                 Cursor.Current = Cursors.WaitCursor;
 
@@ -364,18 +356,28 @@ namespace Stackplan_loadtest
             {
                 Cursor.Current = Cursors.Default;
 
-                if (triggerButton != null)
-                {
-                    triggerButton.Enabled = true;
-                }
+                _ = triggerButton?.Enabled = true;
                 _logger.Info("Grid load process ended.");
             }
         }
 
         protected override async void OnLoad(EventArgs e) {
-            base.OnLoad(e);
+            try
+            {
+                base.OnLoad(e);
 
-            await InitializeApplicationAsync();
+                await InitializeApplicationAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Unhandled exception during form load", ex);
+                _ = MessageBox.Show(
+                    "An unexpected error occurred during application startup:\n\n" + ex.Message,
+                    "Startup Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                Application.Exit();
+            }
         }
 
         protected async Task InitializeApplicationAsync() {
@@ -465,7 +467,7 @@ namespace Stackplan_loadtest
                     tableMaintenanceService,
                     postLoadProcessor);
 
-                _pressWorkorderSyncService = new PressWorkorderSyncService(
+                _pressWorkOrderSyncService = new PressWorkorderSyncService(
                     _settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy,
                     _logger);
@@ -538,7 +540,10 @@ namespace Stackplan_loadtest
                     sqlExecutionStrategy,
                     _logger);
 
-
+                _lengthUpdateService = new LengthUpdateService(
+                    _settings.StackPlan.RawConnectionString,
+                    sqlExecutionStrategy,
+                    _logger);
 
             }
             catch (Exception ex)
@@ -555,7 +560,7 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Info("Startup process completed.");
+                _logger?.Info("Startup process completed.");
             }
         }
 
@@ -620,10 +625,7 @@ namespace Stackplan_loadtest
         }
 
         private async Task RunProcessAsync() {
-            await Task.Run(() =>
-            {
-                Button19Async();
-            });
+            await Task.Run(Button19Async);
         }
 
         private async void RunLoadStepButton1() {
@@ -770,7 +772,7 @@ namespace Stackplan_loadtest
             return Task.CompletedTask;
         }
 
-        private Task RunbtnLoadDataAsync() {
+        private Task RunBtnLoadDataAsync() {
             try
             {
                 _logger.Info("Starting manual load of stack load plan from work order.");
@@ -803,7 +805,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Manual load initiated by user.");
-                _ = RunbtnLoadDataAsync();
+                _ = RunBtnLoadDataAsync();
                 _logger.Info("Manual load completed successfully.");
 
             }
@@ -937,7 +939,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void btncompleted_Click(object sender, EventArgs e) {
+        private void BtnCompleted_Click(object sender, EventArgs e) {
 
             try
             {
@@ -969,9 +971,10 @@ namespace Stackplan_loadtest
 
 
         private async void btnLoadSAW1_Click(object sender, EventArgs e) {
-            CancellationToken cancellationToken = BeginGridLoad();
+
             try
             {
+                CancellationToken cancellationToken = BeginGridLoad();
                 _logger.Info("Loading SAW Job and Stack Plan data from Press01 linked server into grids.");
                 await LoadSawAndStackPlanGridAsync(
                     "SAE01PRESS01",
@@ -984,9 +987,9 @@ namespace Stackplan_loadtest
                 _logger.Info("Finished loading SAW Job and Stack Plan data from Press01 linked server into grids.");
 
             }
-            catch
+            catch (Exception ex)
             {
-                _logger.Error("Error while loading SAW Job and Stack Plan data from Press01 linked server.");
+                _logger.Error("Error while loading SAW Job and Stack Plan data from Press01 linked server." + ex.Message);
                 _ = MessageBox.Show(
                     "Error loading SAW Job and Stack Plan data from Press01 linked server.",
                     "Load Error",
@@ -1038,10 +1041,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info($"Loading SAW Job and Stack Plan data from linked server '{linkedServerName}' with SAW job SQL: {sawJobSql} and Stack Plan SQL: {stackPlanSql}");
-                if (triggerButton != null)
-                {
-                    triggerButton.Enabled = false;
-                }
+                _ = triggerButton?.Enabled = false;
 
                 Cursor.Current = Cursors.WaitCursor;
 
@@ -1084,19 +1084,17 @@ namespace Stackplan_loadtest
                 _logger.Info($"Load SAW Job and Stack Plan data from linked server '{linkedServerName}' process ended.");
                 Cursor.Current = Cursors.Default;
 
-                if (triggerButton != null)
-                {
-                    triggerButton.Enabled = true;
-                }
+                _ = triggerButton?.Enabled = true;
             }
         }
 
 
         private async void btnLoadSAW2_Click(object sender, EventArgs e) {
-            CancellationToken cancellationToken = BeginGridLoad();
+
 
             try
             {
+                CancellationToken cancellationToken = BeginGridLoad();
                 _logger.Info("Loading SAW Job and Stack Plan data from Press02 linked server into grids.");
                 await LoadSawAndStackPlanGridAsync(
                     "SAE01PRESS02",
@@ -1533,7 +1531,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private async Task UpdateQuantities(TextBox txtDie, TextBox txtSoNum, int pressNum, TextBox txtIbc, TextBox txtqty) {
+        private async Task UpdateQuantities(TextBox txtDie, TextBox txtSoNum, int pressNum, TextBox txtIbc, TextBox txtQty) {
             try
             {
                 _logger.Info($"Updating quantities for die {txtDie.Text} and job {txtSoNum.Text} on press {pressNum}.");
@@ -1546,7 +1544,7 @@ namespace Stackplan_loadtest
                     await RunOnUiThreadAsync(() =>
                     {
                         txtIbc.Text = string.Empty;
-                        txtqty.Text = string.Empty;
+                        txtQty.Text = string.Empty;
                     });
                     return;
                 }
@@ -1556,7 +1554,7 @@ namespace Stackplan_loadtest
                 await RunOnUiThreadAsync(() =>
                 {
                     txtIbc.Text = quantities.QuantityInBaskets.ToString();
-                    txtqty.Text = quantities.TotalQuantity.ToString();
+                    txtQty.Text = quantities.TotalQuantity.ToString();
                 });
 
                 _logger.Info($"Finished updating quantities for die {txtDie.Text} and job {txtSoNum.Text} on press {pressNum}. Quantity in baskets: {quantities.QuantityInBaskets}, Total quantity: {quantities.TotalQuantity}");
@@ -1571,7 +1569,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private Task BtnStartP1Asyn() {
+        private Task BtnStartP1Async() {
             try
             {
                 _logger.Info("Updating production orders based on current and previous job information from start panel fields.");
@@ -1605,7 +1603,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Start button 1 clicked to update production orders based on current and previous job information from start panel fields.");
-                _ = BtnStartP1Asyn();
+                _ = BtnStartP1Async();
                 _logger.Info("Start button 1 process to update production orders completed successfully.");
             }
             catch (Exception ex)
@@ -1684,9 +1682,9 @@ namespace Stackplan_loadtest
         private void AdjustProductionOrder(
             TextBox txtPrevPos,
             TextBox txtCurrPos,
-            TextBox txtPrevSonum,
+            TextBox txtPrevSoNum,
             TextBox txtPrevDie,
-            TextBox txtCurrSonum,
+            TextBox txtCurrSoNum,
             TextBox txtCurrDie,
             int pressNum) {
             try
@@ -1701,9 +1699,9 @@ namespace Stackplan_loadtest
                 _productionOrderAdjustmentService.AdjustProductionOrder(
                     previousPosition,
                     currentPosition,
-                    txtPrevSonum.Text.Trim(),
+                    txtPrevSoNum.Text.Trim(),
                     txtPrevDie.Text.Trim(),
-                    txtCurrSonum.Text.Trim(),
+                    txtCurrSoNum.Text.Trim(),
                     txtCurrDie.Text.Trim(),
                     pressNum);
                 _logger.Info($"Finished adjusting production order based on previous position {txtPrevPos.Text} and current position {txtCurrPos.Text} for press {pressNum}.");
@@ -1773,7 +1771,7 @@ namespace Stackplan_loadtest
         private void AdjustPreviousJobIfNeeded(
           TextBox txtCurrPos,
           TextBox txtPrevPos,
-          TextBox txtPrevSonum,
+          TextBox txtPrevSoNum,
           TextBox txtPrevDie,
           int pressNum) {
             try
@@ -1788,7 +1786,7 @@ namespace Stackplan_loadtest
                 _productionOrderAdjustmentService.AdjustPreviousJobIfNeeded(
                     currentPosition,
                     previousPosition,
-                    txtPrevSonum.Text.Trim(),
+                    txtPrevSoNum.Text.Trim(),
                     txtPrevDie.Text.Trim(),
                     pressNum);
                 _logger.Info($"Finished adjusting previous job production order if needed based on current position {txtCurrPos.Text} and previous position {txtPrevPos.Text} for press {pressNum}.");
@@ -1806,7 +1804,7 @@ namespace Stackplan_loadtest
         private void AdjustPreviousJobIfNeededNeg(
            TextBox txtCurrPos,
            TextBox txtPrevPos,
-           TextBox txtPrevSonum,
+           TextBox txtPrevSoNum,
            TextBox txtPrevDie,
            int pressNum) {
             try
@@ -1821,7 +1819,7 @@ namespace Stackplan_loadtest
                 _productionOrderAdjustmentService.AdjustPreviousJobIfNeededNegative(
                     currentPosition,
                     previousPosition,
-                    txtPrevSonum.Text.Trim(),
+                    txtPrevSoNum.Text.Trim(),
                     txtPrevDie.Text.Trim(),
                     pressNum);
 
@@ -1934,9 +1932,9 @@ namespace Stackplan_loadtest
                     txtTemperP1);
             }
 
-            _ = BtnStartP1Asyn();
+            _ = BtnStartP1Async();
             _ = Button5Async();
-            _ = button13Async();
+            _ = Button13Async();
         }
         private Task Button8Async() {
             try
@@ -1990,17 +1988,37 @@ namespace Stackplan_loadtest
         }
 
         private void UpdateTotalQuantityIfSingleGeneric(
-            TextBox txtTqty,
+            TextBox txtQty,
             TextBox txtSawQty,
-            TextBox txtSonum,
+            TextBox txtSoNum,
             TextBox txtDie,
             int pressNum) {
+            if (txtQty == null)
+            {
+                throw new ArgumentNullException(nameof(txtQty));
+            }
+
+            if (txtSawQty == null)
+            {
+                throw new ArgumentNullException(nameof(txtSawQty));
+            }
+
+            if (txtSoNum == null)
+            {
+                throw new ArgumentNullException(nameof(txtSoNum));
+            }
+
+            if (txtDie == null)
+            {
+                throw new ArgumentNullException(nameof(txtDie));
+            }
+
             try
             {
                 _stackPlanLookupService.UpdateTotalQuantityIfSingle(
-                    txtTqty.Text,
+                    txtQty.Text,
                     txtSawQty.Text,
-                    txtSonum.Text,
+                    txtSoNum.Text,
                     txtDie.Text,
                     pressNum);
             }
@@ -2014,7 +2032,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private Task button9Async() {
+        private Task Button9Async() {
             try
             {
                 _logger.Info("Updating total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields.");
@@ -2048,7 +2066,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Button 9 clicked to update total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields.");
-                _ = button9Async();
+                _ = Button9Async();
                 _ = MessageBox.Show(
                     "Total quantities updated successfully where applicable.",
                     "Update Complete",
@@ -2072,30 +2090,30 @@ namespace Stackplan_loadtest
         }
 
         private void InsertPreviousJobIfMissing(
-        CheckBox chkboxCurrent,
-        CheckBox chkboxPrevious,
+        CheckBox chkBoxCurrent,
+        CheckBox chkBoxPrevious,
         TextBox txtCurrPos,
-        TextBox txtPrevSonum,
+        TextBox txtPrevSoNum,
         TextBox txtPrevDie,
         TextBox txtPrevSawQty,
         int pressNum) {
             try
             {
-                _logger.Info($"Inserting previous job if missing based on current job existence {chkboxCurrent.Checked} and previous job existence {chkboxPrevious.Checked} for press {pressNum}.");
+                _logger.Info($"Inserting previous job if missing based on current job existence {chkBoxCurrent.Checked} and previous job existence {chkBoxPrevious.Checked} for press {pressNum}.");
                 bool inserted = _stackPlanLookupService.InsertPreviousJobIfMissing(
-                    chkboxCurrent.Checked,
-                    chkboxPrevious.Checked,
+                    chkBoxCurrent.Checked,
+                    chkBoxPrevious.Checked,
                     txtCurrPos.Text,
-                    txtPrevSonum.Text,
+                    txtPrevSoNum.Text,
                     txtPrevDie.Text,
                     txtPrevSawQty.Text,
                     pressNum);
 
                 if (inserted)
                 {
-                    chkboxPrevious.Checked = true;
+                    chkBoxPrevious.Checked = true;
                 }
-                _logger.Info($"Finished inserting previous job if missing based on current job existence {chkboxCurrent.Checked} and previous job existence {chkboxPrevious.Checked} for press {pressNum}. Inserted: {inserted}");
+                _logger.Info($"Finished inserting previous job if missing based on current job existence {chkBoxCurrent.Checked} and previous job existence {chkBoxPrevious.Checked} for press {pressNum}. Inserted: {inserted}");
             }
             catch (Exception ex)
             {
@@ -2108,7 +2126,7 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Info($"Insert previous job if missing process ended for press {pressNum} based on current job existence {chkboxCurrent.Checked} and previous job existence {chkboxPrevious.Checked}.");
+                _logger.Info($"Insert previous job if missing process ended for press {pressNum} based on current job existence {chkBoxCurrent.Checked} and previous job existence {chkBoxPrevious.Checked}.");
             }
         }
 
@@ -2139,11 +2157,11 @@ namespace Stackplan_loadtest
                 txtPsawQTY2.Text = snapshot.PreviousQty2 ?? string.Empty;
             });
 
-            await BtnStartP1Asyn();
+            await BtnStartP1Async();
             await Button5Async();
-            await button20Async();
-            await button22Async();
-            await button13Async();
+            await Button20Async();
+            await Button22Async();
+            await Button13Async();
 
             _logger.Info("Successfully loaded current and previous job information into start panel fields.");
 
@@ -2233,21 +2251,21 @@ namespace Stackplan_loadtest
         }
 
         private void InsertMissingCurrentJobIfPreviousExists(
-          CheckBox chkboxPrev,
-          CheckBox chkboxCurr,
-          TextBox txtPpos,
+          CheckBox chkBoxPrev,
+          CheckBox chkBoxCurr,
+          TextBox txtPPos,
           TextBox txtCpos,
-          TextBox txtCurrSonum,
+          TextBox txtCurrSoNum,
           TextBox txtCurrDie,
           TextBox txtCurrSawQty,
           int pressNum) {
             try
             {
                 InsertCurrentJobResult result = _stackPlanLookupService.InsertMissingCurrentJobIfPreviousExists(
-                    chkboxPrev.Checked,
-                    chkboxCurr.Checked,
-                    txtPpos.Text,
-                    txtCurrSonum.Text,
+                    chkBoxPrev.Checked,
+                    chkBoxCurr.Checked,
+                    txtPPos.Text,
+                    txtCurrSoNum.Text,
                     txtCurrDie.Text,
                     txtCurrSawQty.Text,
                     pressNum);
@@ -2255,7 +2273,7 @@ namespace Stackplan_loadtest
                 if (result.Inserted)
                 {
                     txtCpos.Text = result.NewCurrentPosition.ToString();
-                    chkboxCurr.Checked = true;
+                    chkBoxCurr.Checked = true;
                 }
             }
             catch (Exception ex)
@@ -2268,7 +2286,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private Task button11Async() {
+        private Task Button11Async() {
             try
             {
                 _logger.Info("Inserting missing current jobs if previous jobs exist based on start panel fields.");
@@ -2318,7 +2336,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Button 11 clicked to insert missing current jobs if previous jobs exist based on start panel fields.");
-                _ = button11Async();
+                _ = Button11Async();
                 _logger.Info("Button 11 process to insert missing current jobs if previous jobs exist based on start panel fields completed successfully.");
                 _ = MessageBox.Show(
                     "Missing current jobs inserted successfully if previous jobs existed.",
@@ -2342,23 +2360,23 @@ namespace Stackplan_loadtest
         }
 
         private void InsertBothJobsIfMissing(
-            CheckBox chkboxCurr,
-            CheckBox chkboxPrev,
+            CheckBox chkBoxCurr,
+            CheckBox chkBoxPrev,
             TextBox txtCpos,
-            TextBox txtPpos,
-            TextBox txtCurrSonum,
-            TextBox txtPrevSonum,
+            TextBox txtPPos,
+            TextBox txtCurrSoNum,
+            TextBox txtPrevSOnum,
             TextBox txtCurrDie,
             TextBox txtPrevDie,
             TextBox txtCurrQty,
             TextBox txtPrevQty,
             int pressNum) {
-            if (chkboxCurr.Checked || chkboxPrev.Checked)
+            if (chkBoxCurr.Checked || chkBoxPrev.Checked)
             {
                 return;
             }
 
-            txtPpos.Text = "1";
+            txtPPos.Text = "1";
             txtCpos.Text = "2";
 
             if (!int.TryParse(txtPrevQty.Text.Trim(), out int prevQty) ||
@@ -2370,7 +2388,7 @@ namespace Stackplan_loadtest
             bool prevInserted = _stackPlanLookupService.InsertJobIfMissing(
                 new StackPlanJobInsertRequest
                 {
-                    SoNum = txtPrevSonum.Text.Trim(),
+                    SoNum = txtPrevSOnum.Text.Trim(),
                     Die = txtPrevDie.Text.Trim(),
                     Quantity = prevQty,
                     ProductionOrder = 1,
@@ -2380,7 +2398,7 @@ namespace Stackplan_loadtest
             bool currInserted = _stackPlanLookupService.InsertJobIfMissing(
                 new StackPlanJobInsertRequest
                 {
-                    SoNum = txtCurrSonum.Text.Trim(),
+                    SoNum = txtCurrSoNum.Text.Trim(),
                     Die = txtCurrDie.Text.Trim(),
                     Quantity = currQty,
                     ProductionOrder = 2,
@@ -2389,16 +2407,16 @@ namespace Stackplan_loadtest
 
             if (prevInserted)
             {
-                chkboxPrev.Checked = true;
+                chkBoxPrev.Checked = true;
             }
 
             if (currInserted)
             {
-                chkboxCurr.Checked = true;
+                chkBoxCurr.Checked = true;
             }
         }
 
-        private async Task button12Async() {
+        private async Task Button12Async() {
             try
             {
                 _logger.Info("Inserting both current and previous jobs if both are missing based on start panel fields.");
@@ -2449,7 +2467,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Button 12 clicked to insert both current and previous jobs if both are missing based on start panel fields.");
-                _ = button12Async();
+                _ = Button12Async();
                 _logger.Info("Button 12 process to insert both current and previous jobs if both are missing based on start panel fields completed successfully.");
                 _ = MessageBox.Show(
                     "Missing jobs inserted successfully if both were missing.",
@@ -2473,7 +2491,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private async Task button13Async() {
+        private async Task Button13Async() {
             try
             {
                 Cursor.Current = Cursors.WaitCursor;
@@ -2515,7 +2533,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Button 13 clicked to load basket and layer identifiers for both presses.");
-                _ = button13Async();
+                _ = Button13Async();
                 _ = MessageBox.Show(
                     "Basket and layer information loaded successfully.",
                     "Load Complete",
@@ -2537,117 +2555,106 @@ namespace Stackplan_loadtest
                 _logger.Info("Button 13 process to load basket and layer identifiers for both presses ended.");
             }
         }
+
         private void UpdateProductionFromBasket(
             string pressServerName,
-    string connectionString_EDW,
-    string connectionString_StackPlan,
-    TextBox txtLbasketC,
-    TextBox txtLbasketP,
-    TextBox txtPrevJ,
-    TextBox txtDieP,
-    TextBox txtPpos,
-    int pressNum,
-    TextBox txtLayerid) {
-            string basketCurrent = txtLbasketC.Text.Trim();
-            string basketPrev = txtLbasketP.Text.Trim();
-            if (!int.TryParse(txtLayerid.Text, out int layerId))
+            TextBox txtLbasketC,
+            TextBox txtLbasketP,
+            TextBox txtPrevJ,
+            TextBox txtDieP,
+            TextBox txtPpos,
+            int pressNum,
+            TextBox txtLayerId) {
+            try
             {
-                return;
-            }
-            if (basketCurrent != basketPrev)
-            {
-                return;
-            }
-
-            if (!int.TryParse(txtDieP.Text.Trim(), out int die) ||
-                !int.TryParse(txtPpos.Text.Trim(), out int ppos))
-            {
-                return;
-            }
-
-            string sonum = txtPrevJ.Text.Trim();
-            int sumPCS = 0;
-
-            string sumPcsQuery = $@"
-        SELECT SUM(ISNULL(PCS, 0)) 
-        FROM [{pressServerName}].[APEX].[dbo].[LAYER]
-        WHERE BASKET_ID = @basketId and SAW_JOB_ID = @layerID;
-    ";
-
-            using (SqlConnection connEDW = new SqlConnection(_settings.Edw.RawConnectionString))
-            using (SqlCommand cmdSum = new SqlCommand(sumPcsQuery, connEDW))
-            {
-                _ = cmdSum.Parameters.AddWithValue("@basketId", basketPrev);
-                _ = cmdSum.Parameters.AddWithValue("@layerID", layerId);
-
-                try
-                {
-                    connEDW.Open();
-                    object result = cmdSum.ExecuteScalar();
-                    if (result != null && result != DBNull.Value)
+                _basketStatusService.UpdateProductionFromBasket(
+                    new ProductionFromBasketRequest
                     {
-                        sumPCS = Convert.ToInt32(result);
-                    }
-                    else
-                    {
-                        return;
-                    }
-                }
-                catch (Exception)
-                {
-                    return;
-                }
+                        PressServerName = pressServerName,
+                        CurrentBasketText = txtLbasketC.Text,
+                        PreviousBasketText = txtLbasketP.Text,
+                        PreviousSoNum = txtPrevJ.Text,
+                        PreviousDieText = txtDieP.Text,
+                        PreviousPositionText = txtPpos.Text,
+                        LayerIdText = txtLayerId.Text,
+                        PressNum = pressNum
+                    });
             }
-
-            string updateProductionQuery = @"
-        UPDATE [StackPlan].[dbo].[epicsProduction2]
-        SET totalQuantity = @sumPCS,
-            quantityInBaskets = 0,
-            status = 0
-        WHERE sonum = @sonum AND DIE = @die AND pressNum = @pressNum;
-    ";
-
-            string updatePriorStatuses = @"
-        UPDATE [StackPlan].[dbo].[epicsProduction2]
-        SET status = 5
-        WHERE pressNum = @pressNum AND productionOrder < @ppos;
-    ";
-
-            using (SqlConnection connStack = new SqlConnection(connectionString_StackPlan))
+            catch (Exception ex)
             {
-                connStack.Open();
-                SqlTransaction tran = connStack.BeginTransaction();
-
-                try
-                {
-                    using (SqlCommand cmdUpdate = new SqlCommand(updateProductionQuery, connStack, tran))
-                    {
-                        _ = cmdUpdate.Parameters.AddWithValue("@sumPCS", sumPCS);
-                        _ = cmdUpdate.Parameters.AddWithValue("@sonum", sonum);
-                        _ = cmdUpdate.Parameters.AddWithValue("@die", die);
-                        _ = cmdUpdate.Parameters.AddWithValue("@pressNum", pressNum);
-                        _ = cmdUpdate.ExecuteNonQuery();
-                    }
-
-                    using (SqlCommand cmdStatus = new SqlCommand(updatePriorStatuses, connStack, tran))
-                    {
-                        _ = cmdStatus.Parameters.AddWithValue("@pressNum", pressNum);
-                        _ = cmdStatus.Parameters.AddWithValue("@ppos", ppos);
-                        _ = cmdStatus.ExecuteNonQuery();
-                    }
-
-                    tran.Commit();
-                }
-                catch (Exception)
-                {
-                    tran.Rollback();
-                }
+                _ = MessageBox.Show(
+                    "Error updating production from basket: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
         }
 
+        private Task Button14Async() {
+            try
+            {
+                _logger.Info("Updating previous production rows from basket information.");
+
+                UpdateProductionFromBasket(
+                    "SAE01PRESS01",
+                    txtLbasketC1,
+                    txtLbasketP1,
+                    txtPrevJ1,
+                    txtdieP1,
+                    txtPpos1,
+                    1,
+                    txtLayerIDP1);
+
+                UpdateProductionFromBasket(
+                    "SAE01PRESS02",
+                    txtLbasketC2,
+                    txtLbasketP2,
+                    txtPrevJ2,
+                    txtdieP2,
+                    txtPpos2,
+                    2,
+                    txtLayerIDP2);
+
+                _logger.Info("Finished updating previous production rows from basket information.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while updating previous production rows from basket information.", ex);
+
+                _ = MessageBox.Show(
+                    "Error updating production from basket: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            return Task.CompletedTask;
+        }
+
         private void button14_Click(object sender, EventArgs e) {
-            UpdateProductionFromBasket("SAE01PRESS01", _settings.Edw.RawConnectionString, _settings.StackPlan.RawConnectionString, txtLbasketC1, txtLbasketP1, txtPrevJ1, txtdieP1, txtPpos1, 1, txtLayerIDP1);
-            UpdateProductionFromBasket("SAE01PRESS02", _settings.Edw.RawConnectionString, _settings.StackPlan.RawConnectionString, txtLbasketC2, txtLbasketP2, txtPrevJ2, txtdieP2, txtPpos2, 2, txtLayerIDP2);
+            try
+            {
+                _logger.Info("Button 14 clicked to update previous production rows from basket information.");
+                _ = Button14Async();
+                _ = MessageBox.Show(
+                    "Previous production rows updated successfully from basket information where applicable.",
+                    "Update Complete",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                _logger.Info("Button 14 process to update previous production rows from basket information completed successfully.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error during button 14 process to update previous production rows from basket information", ex);
+                _ = MessageBox.Show(
+                    "Error updating production from basket: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Button 14 process to update previous production rows from basket information ended.");
+            }
         }
         private void UpdateCurrentBasketShiftStatus(
              TextBox txtLbasketC,
@@ -2683,7 +2690,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private Task button15Async() {
+        private Task Button15Async() {
             try
             {
                 _logger.Info("Updating current job statuses based on current basket information from start panel fields.");
@@ -2734,7 +2741,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Button 15 clicked to update current job statuses based on current basket information from start panel fields.");
-                _ = button15Async();
+                _ = Button15Async();
                 _logger.Info("Button 15 process to update current job statuses based on current basket information from start panel fields completed successfully.");
                 _ = MessageBox.Show(
                     "Current job statuses updated successfully based on current basket information where applicable.",
@@ -2757,7 +2764,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private Task button16Async() {
+        private Task Button16Async() {
             try
             {
                 _logger.Info("Marking user for update.");
@@ -2785,7 +2792,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Button 16 clicked to mark user for update.");
-                _ = button16Async();
+                _ = Button16Async();
                 _logger.Info("Button 16 process to mark user for update completed successfully.");
                 _ = MessageBox.Show(
                     "User marked for update successfully.",
@@ -2830,7 +2837,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private Task button18Async() {
+        private Task Button18Async() {
             try
             {
                 _logger.Info("Loading SAW job data for both presses based on start panel fields.");
@@ -2859,7 +2866,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Button 18 clicked to load SAW job data for both presses based on start panel fields.");
-                _ = button18Async();
+                _ = Button18Async();
                 _ = MessageBox.Show(
                     "SAW job data load process started. Please wait a few moments and check the log for progress.",
                     "Process Started",
@@ -2887,10 +2894,7 @@ namespace Stackplan_loadtest
             {
                 _logger.Info("************************");
                 _logger.Info("Auto-run timer ticked. Checking database availability before running auto-run workflow.");
-                await Task.Run(() =>
-                {
-                    Button19Async();
-                });
+                await Task.Run(Button19Async);
                 _logger.Info("Finished auto-run workflow triggered by timer tick.");
                 _logger.Info("************************");
             }
@@ -2914,12 +2918,10 @@ namespace Stackplan_loadtest
         private static async Task<bool> IsDatabaseAvailableAsync(string connectionString) {
             try
             {
-                using (SqlConnection conn = new SqlConnection(connectionString))
-                {
-                    conn.ConnectionString += ";Connect Timeout=3;";
-                    await conn.OpenAsync();
-                    return true;
-                }
+                using SqlConnection conn = new(connectionString);
+                conn.ConnectionString += ";Connect Timeout=3;";
+                await conn.OpenAsync();
+                return true;
             }
             catch
             {
@@ -2931,12 +2933,11 @@ namespace Stackplan_loadtest
         }
 
         private async void Button19Async() {
-            _autoRunCts?.Cancel();
-            _autoRunCts?.Dispose();
-            _autoRunCts = new CancellationTokenSource();
-
             try
             {
+                _autoRunCts?.Cancel();
+                _autoRunCts?.Dispose();
+                _autoRunCts = new CancellationTokenSource();
                 _logger.Info("Checking database availability before starting manual auto-run.");
                 await RunAutoWorkflowAsync(_autoRunCts.Token);
                 _logger.Info("Finished manual auto-run workflow.");
@@ -2959,8 +2960,9 @@ namespace Stackplan_loadtest
                 _autoRunCts?.Cancel();
                 _logger.Info("Finished attempt to run manual auto-run workflow.");
             }
-
         }
+
+
 
         private async void button19_Click(object sender, EventArgs e) {
             try
@@ -3003,7 +3005,7 @@ namespace Stackplan_loadtest
             txtTemperOut.Text = _stackPlanLookupService.GetTemper(die, soNum, pressNum) ?? string.Empty;
         }
 
-        private async Task button20Async() {
+        private async Task Button20Async() {
             try
             {
                 await RunOnUiThreadAsync(() =>
@@ -3034,7 +3036,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Starting to load temper information from epicsProduction for current jobs of both presses.");
-                _ = button20Async();
+                _ = Button20Async();
                 _ = MessageBox.Show(
                     "Temper information load initiated. Please check the log for progress and results.",
                     "Load Initiated",
@@ -3080,7 +3082,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private async Task button22Async() {
+        private async Task Button22Async() {
             try
             {
                 await RunOnUiThreadAsync(() =>
@@ -3133,7 +3135,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Starting to update temper information for current jobs of both presses based on start panel fields.");
-                _ = button20Async();
+                _ = Button20Async();
                 _ = MessageBox.Show(
                     "Temper information update initiated. Please check the log for progress and results.",
                     "Update Initiated",
@@ -3184,7 +3186,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private Task button21Async() {
+        private Task Button21Async() {
             try
             {
                 _logger.Info("Updating onNextBasket values based on temper groups for current jobs of both presses.");
@@ -3232,7 +3234,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Starting to update onNextBasket values based on temper groups for current jobs of both presses.");
-                _ = button21Async();
+                _ = Button21Async();
                 _logger.Info("Finished starting update of onNextBasket values based on temper groups for current jobs of both presses.");
                 _ = MessageBox.Show(
                     "Update of onNextBasket values based on temper groups initiated. Please check the log for progress and results.",
@@ -3254,47 +3256,64 @@ namespace Stackplan_loadtest
                 _logger.Info("Finished attempt to start updating onNextBasket values based on temper groups for current jobs of both presses.");
             }
         }
-        private void ResetStatusIfNeeded(CheckBox chkbox, TextBox txtCurrJ, TextBox txtDie, int pressNum) {
-            if (!chkbox.Checked)
+
+        private Task Button23Async() {
+            try
             {
-                return;
+                _logger.Info("Resetting current job statuses if needed.");
+
+                _statusUpdateService.ResetStatusIfNeeded(
+                    chkboxCStackplan1.Checked,
+                    txtCurrJ1.Text,
+                    txtDie1.Text,
+                    1);
+
+                _statusUpdateService.ResetStatusIfNeeded(
+                    chkboxCStackplan2.Checked,
+                    txtCurrJ2.Text,
+                    txtDie2.Text,
+                    2);
+
+                _logger.Info("Finished resetting current job statuses if needed.");
             }
-
-            string sonum = txtCurrJ.Text.Trim();
-            string die = txtDie.Text.Trim();
-
-            if (string.IsNullOrEmpty(sonum) || string.IsNullOrEmpty(die))
+            catch (Exception ex)
             {
-                return;
+                _logger.Error("Error while resetting current job statuses.", ex);
+
+                _ = MessageBox.Show(
+                    "Error resetting status: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
-
-            string updateQuery = @"
-        UPDATE [StackPlan].[dbo].[epicsProduction2]
-        SET status = 0
-        WHERE pressNum = @pressNum AND sonum = @sonum AND DIE = @die ;
-    ";
-
-            using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
-            using (SqlCommand cmd = new SqlCommand(updateQuery, conn))
-            {
-                _ = cmd.Parameters.AddWithValue("@pressNum", pressNum);
-                _ = cmd.Parameters.AddWithValue("@sonum", sonum);
-                _ = cmd.Parameters.AddWithValue("@die", die);
-
-                try
-                {
-                    conn.Open();
-                    _ = cmd.ExecuteNonQuery();
-                }
-                catch
-                {
-                }
-            }
+            return Task.CompletedTask;
         }
 
         private void button23_Click(object sender, EventArgs e) {
-            ResetStatusIfNeeded(chkboxCStackplan1, txtCurrJ1, txtDie1, 1);
-            ResetStatusIfNeeded(chkboxCStackplan2, txtCurrJ2, txtDie2, 2);
+            try
+            {
+                _logger.Info("Starting to reset current job statuses if needed based on start panel fields.");
+                _ = Button23Async();
+                _logger.Info("Finished starting process to reset current job statuses if needed based on start panel fields.");
+                _ = MessageBox.Show(
+                    "Reset status process initiated. Please check the log for progress and results.",
+                    "Process Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while starting to reset current job statuses if needed based on start panel fields", ex);
+                _ = MessageBox.Show(
+                    "Error starting reset status process: " + ex.Message,
+                    "Process Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start resetting current job statuses if needed based on start panel fields.");
+            }
         }
         private void LoadExtrusionData(
             string serverName,
@@ -3330,7 +3349,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private async Task button24Async() {
+        private async Task Button24Async() {
             try
             {
                 await RunOnUiThreadAsync(() =>
@@ -3369,7 +3388,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Starting to load extrusion data for both presses and update production orders based on start panel fields.");
-                _ = button24Async();
+                _ = Button24Async();
                 _logger.Info("Finished starting process to load extrusion data for both presses and update production orders based on start panel fields.");
 
             }
@@ -3444,7 +3463,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private Task button25Async() {
+        private Task Button25Async() {
             try
             {
                 _logger.Info("Updating or inserting records into epicsProduction2 for both presses based on extrusion data from start panel fields.");
@@ -3471,7 +3490,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Starting to update or insert records into epicsProduction2 for both presses based on extrusion data from start panel fields.");
-                _ = button25Async();
+                _ = Button25Async();
                 _logger.Info("Finished starting process to update or insert records into epicsProduction2 for both presses based on extrusion data from start panel fields.");
                 _ = MessageBox.Show(
                     "Process to update or insert production data has been initiated. Please check the log for progress and results.",
@@ -3498,7 +3517,7 @@ namespace Stackplan_loadtest
 
         private void UpdateTotalQuantityIfLess(
             TextBox txtTqtyC,
-            TextBox txtCsawQTY,
+            TextBox txtCsawQty,
             TextBox txtCurrJ,
             TextBox txtDie,
             int pressNum) {
@@ -3506,12 +3525,12 @@ namespace Stackplan_loadtest
             {
                 bool updated = _stackPlanLookupService.UpdateTotalQuantityIfLessThanSaw(
                     txtTqtyC.Text,
-                    txtCsawQTY.Text,
+                    txtCsawQty.Text,
                     txtCurrJ.Text,
                     txtDie.Text,
                     pressNum);
 
-                if (updated && int.TryParse(txtCsawQTY.Text.Trim(), out int sawQty))
+                if (updated && int.TryParse(txtCsawQty.Text.Trim(), out int sawQty))
                 {
                     txtTqtyC.Text = sawQty.ToString();
                 }
@@ -3526,7 +3545,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private Task button26Async() {
+        private Task Button26Async() {
 
             try
             {
@@ -3555,7 +3574,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Starting to update total quantity in epicsProduction2 if less than SAW quantity for current jobs of both presses based on start panel fields.");
-                _ = button26Async();
+                _ = Button26Async();
                 _logger.Info("Finished starting process to update total quantity in epicsProduction2 based on start panel fields.");
                 _ = MessageBox.Show(
                     "Process to update total quantity has been initiated. Please check the log for progress and results.",
@@ -3582,7 +3601,7 @@ namespace Stackplan_loadtest
             RunLoadStepButton27();
         }
 
-        private Task button28Async() {
+        private Task Button28Async() {
             try
             {
                 _logger.Info("Applying die updates to profileCode.");
@@ -3616,7 +3635,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Starting to apply die updates to profileCode based on start panel fields.");
-                _ = button28Async();
+                _ = Button28Async();
                 _logger.Info("Finished starting process to apply die updates to profileCode based on start panel fields.");
                 _ = MessageBox.Show(
                     "Process to apply die updates has been initiated. Please check the log for progress and results.",
@@ -3640,52 +3659,8 @@ namespace Stackplan_loadtest
         }
 
 
-        private void UpdateStatusIfNeeded(int pressNum, string txtPposValue) {
-            try
-            {
-                _statusUpdateService.UpdateStatusIfNeeded(pressNum, txtPposValue);
-            }
-            catch (Exception ex)
-            {
-                _ = MessageBox.Show(
-                    "Error updating previous statuses: " + ex.Message,
-                    "Update Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-            }
-        }
 
-        private void UpdateStatusIfLbEmpty(int pressNum, string soNum, string die, string lbasket) {
-            try
-            {
-                _statusUpdateService.UpdateStatusIfLastBasketEmpty(pressNum, soNum, die, lbasket);
-            }
-            catch (Exception ex)
-            {
-                _ = MessageBox.Show(
-                    "Error updating status for empty basket: " + ex.Message,
-                    "Update Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-            }
-        }
-
-        private void UpdateStatusForProductionOrder(int pressNum, string txtPposValue) {
-            try
-            {
-                _statusUpdateService.UpdateStatusForProductionOrder(pressNum, txtPposValue);
-            }
-            catch (Exception ex)
-            {
-                _ = MessageBox.Show(
-                    "Error updating future statuses: " + ex.Message,
-                    "Update Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-            }
-        }
-
-        private Task button29Async() {
+        private Task Button29Async() {
 
             try
             {
@@ -3720,7 +3695,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Starting to update production statuses based on start panel values.");
-                _ = button29Async();
+                _ = Button29Async();
                 _logger.Info("Finished starting process to update production statuses based on start panel values.");
                 _ = MessageBox.Show(
                     "Process to update production statuses has been initiated. Please check the log for progress and results.",
@@ -3762,7 +3737,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private Task button31Async() {
+        private Task Button31Async() {
             try
             {
                 _logger.Info("Updating production orders for extrusion rows.");
@@ -3799,7 +3774,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Starting to update production orders for extrusion rows based on start panel fields.");
-                _ = button31Async();
+                _ = Button31Async();
                 _logger.Info("Finished starting process to update production orders for extrusion rows based on start panel fields.");
                 _ = MessageBox.Show(
                     "Process to update production orders for extrusion rows has been initiated. Please check the log for progress and results.",
@@ -3849,55 +3824,76 @@ namespace Stackplan_loadtest
             }
         }
         private void UpdateLengthForSoNum(string linkedServerName, TextBox txtCurrJ) {
-            string soNum = txtCurrJ.Text.Trim();
-            if (string.IsNullOrEmpty(soNum))
-            {
-                return;
-            }
-
-            string sql = $@"
-    UPDATE ep
-    SET ep.length = vw.extrude_len,ep.doubleLength = 0
-    FROM stackplan.dbo.epicsproduction2 ep
-    CROSS APPLY (
-        SELECT 
-            LEFT(ep.soNum, CHARINDEX('-', ep.soNum) + CHARINDEX('-', STUFF(ep.soNum, 1, CHARINDEX('-', ep.soNum), '')) - 1) AS wo_item,
-            TRY_CAST(RIGHT(ep.soNum, CHARINDEX('-', REVERSE(ep.soNum)) - 1) AS INT) AS wo_lot
-    ) parsed
-    OUTER APPLY (
-        SELECT TOP 1 extrude_len
-        FROM [{linkedServerName}].[APEX].[dbo].[V_WORKORDER] vw
-        WHERE vw.wo_item = parsed.wo_item
-          AND vw.wo_lot = parsed.wo_lot
-    ) vw
-    WHERE vw.extrude_len IS NOT NULL
-      AND ep.soNum = @SoNum;
-    ";
-
             try
             {
-                using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    _ = cmd.Parameters.AddWithValue("@SoNum", soNum);
-                    conn.Open();
-                    _ = cmd.ExecuteNonQuery();
-                }
+                _lengthUpdateService.UpdateLengthForSoNum(
+                    linkedServerName,
+                    txtCurrJ.Text);
             }
-            catch
+            catch (Exception ex)
             {
+                _ = MessageBox.Show(
+                    "Error updating length: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
         }
 
-        private void button33_Click(object sender, EventArgs e) {
-            if (chkboxCStackplan2.Checked)
+        private Task Button33Async() {
+            try
             {
-                UpdateLengthForSoNum("SAE01PRESS02", txtCurrJ2);
-            }
+                _logger.Info("Updating lengths for current StackPlan jobs.");
 
-            if (chkboxCStackplan1.Checked)
+                if (chkboxCStackplan2.Checked)
+                {
+                    UpdateLengthForSoNum("SAE01PRESS02", txtCurrJ2);
+                }
+
+                if (chkboxCStackplan1.Checked)
+                {
+                    UpdateLengthForSoNum("SAE01PRESS01", txtCurrJ1);
+                }
+
+                _logger.Info("Finished updating lengths for current StackPlan jobs.");
+            }
+            catch (Exception ex)
             {
-                UpdateLengthForSoNum("SAE01PRESS01", txtCurrJ1);
+                _logger.Error("Error while updating lengths for current StackPlan jobs.", ex);
+
+                _ = MessageBox.Show(
+                    "Error updating lengths: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            return Task.CompletedTask;
+        }
+
+        private void button33_Click(object sender, EventArgs e) {
+            try
+            {
+                _logger.Info("Starting to update lengths for current StackPlan jobs based on start panel fields.");
+                _ = Button33Async();
+                _ = MessageBox.Show(
+                    "Process to update lengths has been initiated. Please check the log for progress and results.",
+                    "Process Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                _logger.Info("Finished starting process to update lengths for current StackPlan jobs based on start panel fields.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while starting to update lengths for current StackPlan jobs based on start panel fields.", ex);
+                _ = MessageBox.Show(
+                    "Error starting process to update lengths: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start updating lengths for current StackPlan jobs based on start panel fields.");
             }
         }
         private async Task ClearPressListBoxAsync(int pressNum) {
@@ -3914,7 +3910,7 @@ namespace Stackplan_loadtest
             });
         }
 
-        private async Task UpdatePressListBoxWithSumPCSByLayerAsync(
+        private async Task UpdatePressListBoxWithSumPcsByLayerAsync(
             string pressServerName,
             TextBox txtBasketCurrent,
             TextBox txtLayerId,
@@ -3953,7 +3949,7 @@ namespace Stackplan_loadtest
             });
         }
 
-        private Task button34Async() {
+        private Task Button34Async() {
 
             try
             {
@@ -3962,8 +3958,8 @@ namespace Stackplan_loadtest
                 _ = ClearPressListBoxAsync(1);
                 _ = ClearPressListBoxAsync(2);
 
-                _ = UpdatePressListBoxWithSumPCSByLayerAsync("SAE01PRESS01", txtLbasketC1, txtLayerIDC1, Lbpress1);
-                _ = UpdatePressListBoxWithSumPCSByLayerAsync("SAE01PRESS02", txtLbasketC2, txtLayerIDC2, Lbpress2);
+                _ = UpdatePressListBoxWithSumPcsByLayerAsync("SAE01PRESS01", txtLbasketC1, txtLayerIDC1, Lbpress1);
+                _ = UpdatePressListBoxWithSumPcsByLayerAsync("SAE01PRESS02", txtLbasketC2, txtLayerIDC2, Lbpress2);
 
                 _logger.Info("Finished refreshing press list boxes with PCS totals by layer.");
             }
@@ -3985,7 +3981,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Starting to update layer PCS summaries in list boxes based on start panel fields.");
-                _ = button34Async();
+                _ = Button34Async();
                 _logger.Info("Finished starting process to update layer PCS summaries in list boxes based on start panel fields.");
                 _ = MessageBox.Show(
                     "Process to update layer PCS summaries has been initiated. Please check the log for progress and results.",
@@ -4082,7 +4078,7 @@ namespace Stackplan_loadtest
                 _logger.Info("Finished attempt to start syncing layer summary for current press rows based on start panel fields.");
             }
         }
-        private Task button36Async() {
+        private Task Button36Async() {
             try
             {
                 _logger.Info("Updating linear density from die weights.");
@@ -4106,7 +4102,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Starting to update linear density from die weights.");
-                _ = button36Async();
+                _ = Button36Async();
                 _logger.Info("Finished starting process to update linear density from die weights.");
                 _ = MessageBox.Show(
                     "Process to update linear density has been initiated. Please check the log for progress and results.",
@@ -4130,7 +4126,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private Task button37Async() {
+        private Task Button37Async() {
             try
             {
                 _logger.Info("Updating total quantity from LayerSummary.");
@@ -4155,7 +4151,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Starting to update total quantity from LayerSummary.");
-                _ = button37Async();
+                _ = Button37Async();
                 _logger.Info("Finished starting process to update total quantity from LayerSummary.");
 
             }
@@ -4174,69 +4170,110 @@ namespace Stackplan_loadtest
             }
         }
 
-        private void button38_Click(object sender, EventArgs e) {
+        private Task Button38Async() {
+            try
             {
-                using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
-                {
-                    using (SqlCommand cmd = new SqlCommand("dbo.UpdateProfileCodeSpacers", conn))
-                    {
-                        cmd.CommandType = CommandType.StoredProcedure;
-
-                        try
-                        {
-                            conn.Open();
-                            _ = cmd.ExecuteNonQuery();
-                        }
-                        catch (Exception)
-                        {
-                        }
-                    }
-                }
+                _logger.Info("Updating profile code spacers.");
+                _productionMaintenanceService.UpdateProfileCodeSpacers();
+                _logger.Info("Finished updating profile code spacers.");
             }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while updating profile code spacers.", ex);
+
+                _ = MessageBox.Show(
+                    "Error updating profile code spacers: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+
+            return Task.CompletedTask;
+
+        }
+
+        private void button38_Click(object sender, EventArgs e) {
+            try
+            {
+                _logger.Info("Starting to update profile code spacers.");
+                _ = Button38Async();
+                _logger.Info("Finished starting process to update profile code spacers.");
+                _ = MessageBox.Show(
+                    "Process to update profile code spacers has been initiated. Please check the log for progress and results.",
+                    "Process Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while starting to update profile code spacers.", ex);
+
+                _ = MessageBox.Show(
+                    "Error updating profile code spacers: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start updating profile code spacers.");
+            }
+        }
+
+        private Task Button39Async() {
+            try
+            {
+                _logger.Info("Updating onNextBasket for long-length rows.");
+                _productionMaintenanceService.MarkLongLengthRowsAsOnNextBasket();
+                _logger.Info("Finished updating onNextBasket for long-length rows.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while updating onNextBasket for long-length rows.", ex);
+
+                _ = MessageBox.Show(
+                    "Error updating onNextBasket for long-length rows: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            return Task.CompletedTask;
+
         }
 
         private void button39_Click(object sender, EventArgs e) {
 
-            string sql = @"
-WITH CTE AS (
-    SELECT
-        *,
-        LEAD([tid]) OVER (PARTITION BY [pressnum] ORDER BY [productionorder]) AS NextTid
-    FROM [StackPlan].[dbo].[epicsProduction2]
-),
-ToUpdate AS (
-    SELECT tid FROM CTE WHERE [length] > 7619
-
-    UNION ALL
-
-    SELECT NextTid FROM CTE WHERE [length] > 7619 AND NextTid IS NOT NULL
-)
-UPDATE ep
-SET [onNextBasket] = 1
-FROM [StackPlan].[dbo].[epicsProduction2] ep
-INNER JOIN ToUpdate tu ON ep.tid = tu.tid;
-    ";
             try
             {
-                using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    conn.Open();
-                    int rowsAffected = cmd.ExecuteNonQuery(); // Executes the UPDATE
-
-                }
+                _logger.Info("Starting to update onNextBasket for long-length rows.");
+                _ = MessageBox.Show(
+                    "Process to update onNextBasket for long-length rows has been initiated. Please check the log for progress and results.",
+                    "Process Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                _logger.Info("Finished starting process to update onNextBasket for long-length rows.");
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                _logger.Error("Error while starting to update onNextBasket for long-length rows.", ex);
+                _ = MessageBox.Show(
+                    "Error starting process to update onNextBasket for long-length rows: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start updating onNextBasket for long-length rows.");
             }
         }
 
 
         private void SyncPressWorkordersForAllConfiguredServers() {
-            _pressWorkorderSyncService.SyncAllConfiguredPressWorkorders();
+            _pressWorkOrderSyncService.SyncAllConfiguredPressWorkorders();
         }
 
-        private Task button40Async() {
+        private Task Button40Async() {
             try
             {
                 _logger.Info("Starting sync of press workorders for all configured press servers.");
@@ -4261,7 +4298,7 @@ INNER JOIN ToUpdate tu ON ep.tid = tu.tid;
             try
             {
                 _logger.Info("Starting async sync of press workorders for all configured press servers.");
-                _ = button40Async();
+                _ = Button40Async();
                 _ = MessageBox.Show(
                     "Press workorder sync initiated. Please check logs for completion status.",
                     "Sync Initiated",

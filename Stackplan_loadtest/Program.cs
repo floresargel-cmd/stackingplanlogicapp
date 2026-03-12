@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Windows.Forms;
 
-namespace Stackplan_loadtest
+namespace StackPlan_LoadTest
 {
     internal static class Program
     {

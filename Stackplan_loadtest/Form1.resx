@@ -6,7 +6,7 @@
     Version 2.0
     
     The primary goals of this format is to allow a simple XML format 
-    that is mostly human readable. The generation and parsing of the 
+    that is mostly human-readable. The generation and parsing of the 
     various data types are done through the TypeConverter classes 
     associated with the data types.
     
@@ -457,5 +457,8 @@
         vV5UVVVB13WYTCaYVJMggAZCJ/2sMEGCJAciTLIsw2Kx8H+HpglHi0z8f9/nsXrsU1jYAAAAAElFTkSu
         QmCC
 </value>
+  </data>
+  <data name="Form1_LoadGridAsync_Error_loading_grid__" xml:space="preserve">
+	  <value>Error loading grid: </value>
   </data>
 </root>

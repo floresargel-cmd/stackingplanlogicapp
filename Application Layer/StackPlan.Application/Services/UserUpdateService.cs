@@ -1,17 +1,14 @@
 ﻿using StackPlan.Application.Abstraction;
+using StackPlan.Common.Data;
+using StackPlan.Common.Infrasctructure.Logging;
 using StackPlan.Domain.Constants;
-using StackPlan.Infrasctructure.Data;
-using StackPlan.Infrasctructure.Logging;
 using System;
 using System.Data;
-using DataIsolationLevel = System.Data.IsolationLevel;
 
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Provides services for updating user records in the StackPlan system.
-    /// This service manages database operations related to marking users for updates
-    /// with transactional integrity and comprehensive error handling.
+    /// Provides functionality for updating user records in the StackPlan system.
     /// </summary>
     public sealed class UserUpdateService : IUserUpdateService
     {
@@ -22,12 +19,12 @@ namespace StackPlan.Application.Services
         /// <summary>
         /// Initializes a new instance of the <see cref="UserUpdateService"/> class.
         /// </summary>
-        /// <param name="stackPlanConnectionString">The database connection string for StackPlan database operations.</param>
-        /// <param name="sqlExecutionStrategy">The strategy used to execute SQL commands with transaction support.</param>
-        /// <param name="logger">The logger instance for recording service operations and diagnostics.</param>
+        /// <param name="stackPlanConnectionString">The connection string for the StackPlan database.</param>
+        /// <param name="sqlExecutionStrategy">The strategy for executing SQL commands.</param>
+        /// <param name="logger">The logger for recording operation information.</param>
         /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="stackPlanConnectionString"/>, <paramref name="sqlExecutionStrategy"/>, 
-        /// or <paramref name="logger"/> is null.
+        /// Thrown when <paramref name="stackPlanConnectionString"/>, 
+        /// <paramref name="sqlExecutionStrategy"/>, or <paramref name="logger"/> is null.
         /// </exception>
         public UserUpdateService(
             string stackPlanConnectionString,
@@ -39,21 +36,19 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Marks a user record for update in the database based on the provided login identifier.
-        /// The operation is executed within a database transaction using Read Committed isolation level
-        /// to ensure data consistency.
+        /// Marks a user for update in the database by their login identifier.
         /// </summary>
-        /// <param name="login">The login identifier of the user to mark for update. Leading and trailing whitespace will be trimmed.</param>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="login"/> is null, empty, or contains only whitespace.</exception>
-        /// <exception cref="InvalidOperationException">
-        /// Thrown when no user record is found or updated for the specified login, 
-        /// indicating the user does not exist in the database.
-        /// </exception>
+        /// <param name="login">The login identifier of the user to mark for update.</param>
         /// <remarks>
-        /// This method executes a SQL command with a timeout of 120 seconds.
-        /// The login parameter is limited to 100 characters and is automatically trimmed before processing.
-        /// Upon successful completion, an informational log entry is recorded.
+        /// This method executes a database update operation within a transaction.
+        /// The login value is trimmed before being passed to the database.
         /// </remarks>
+        /// <exception cref="ArgumentException">
+        /// Thrown when <paramref name="login"/> is null, empty, or contains only whitespace.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when no user record is found or updated for the specified login.
+        /// </exception>
         public void MarkUserForUpdate(string login) {
             if (string.IsNullOrWhiteSpace(login))
             {
@@ -78,8 +73,7 @@ namespace StackPlan.Application.Services
                     {
                         throw new InvalidOperationException($"No user record was updated for login '{login}'.");
                     }
-                },
-                DataIsolationLevel.ReadCommitted);
+                });
 
             _logger.Info($"User '{login}' marked for update successfully.");
         }

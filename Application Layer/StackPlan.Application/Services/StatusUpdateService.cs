@@ -1,16 +1,15 @@
 ﻿using StackPlan.Application.Abstraction;
+using StackPlan.Common.Data;
+using StackPlan.Common.Infrasctructure.Logging;
 using StackPlan.Domain.Constants;
-using StackPlan.Infrasctructure.Data;
-using StackPlan.Infrasctructure.Logging;
 using System;
 using System.Data;
-using DataIsolationLevel = System.Data.IsolationLevel;
 
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Service responsible for updating production order statuses in the stack plan system.
-    /// Handles status transitions for production orders based on position changes and basket states.
+    /// Service responsible for managing production order status updates in the stack plan system.
+    /// Handles status transitions based on position changes, basket states, and job completion.
     /// </summary>
     public sealed class StatusUpdateService : IStatusUpdateService
     {
@@ -22,11 +21,9 @@ namespace StackPlan.Application.Services
         /// Initializes a new instance of the <see cref="StatusUpdateService"/> class.
         /// </summary>
         /// <param name="stackPlanConnectionString">The connection string for the stack plan database.</param>
-        /// <param name="sqlExecutionStrategy">The strategy for executing SQL commands and transactions.</param>
-        /// <param name="logger">The logger for recording service operations.</param>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when any of the parameters are null.
-        /// </exception>
+        /// <param name="sqlExecutionStrategy">The strategy for executing SQL operations with transaction support.</param>
+        /// <param name="logger">The logger instance for recording service operations.</param>
+        /// <exception cref="ArgumentNullException">Thrown when any parameter is null.</exception>
         public StatusUpdateService(
             string stackPlanConnectionString,
             ISqlExecutionStrategy sqlExecutionStrategy,
@@ -37,16 +34,15 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Updates the completed status for production orders positioned before a specified position.
-        /// Only executes if the previous position is greater than 1 and can be parsed as an integer.
+        /// Updates the status to completed for production orders that precede the specified position.
+        /// Only performs the update if the previous position is valid and greater than 1.
         /// </summary>
-        /// <param name="pressNum">The press number identifying the production line.</param>
-        /// <param name="previousPositionText">The previous position as a text value to be parsed.</param>
+        /// <param name="pressNum">The press number for which to update statuses.</param>
+        /// <param name="previousPositionText">The previous position in text format to parse.</param>
         /// <remarks>
-        /// This method does nothing if:
-        /// - The previous position text cannot be parsed as an integer
-        /// - The previous position equals 1
-        /// Updates are executed within a database transaction using ReadCommitted isolation level.
+        /// The method returns early without updating if:
+        /// - The previousPositionText cannot be parsed to an integer.
+        /// - The previous position is 1.
         /// </remarks>
         public void UpdateStatusIfNeeded(int pressNum, string previousPositionText) {
             if (!int.TryParse(previousPositionText?.Trim(), out int previousPosition))
@@ -73,23 +69,21 @@ namespace StackPlan.Application.Services
                             SqlParameterMapper.Add(parameters, "@ppos", SqlDbType.Int, previousPosition);
                             SqlParameterMapper.Add(parameters, "@pressnum", SqlDbType.Int, pressNum);
                         });
-                },
-                DataIsolationLevel.ReadCommitted);
+                });
 
             _logger.Info($"Updated completed statuses before production order for press {pressNum}.");
         }
 
         /// <summary>
-        /// Updates the active status for production orders positioned after a specified position.
-        /// Only executes if the current position is greater than 1 and can be parsed as an integer.
+        /// Updates the status to active for production orders that follow the specified position.
+        /// Only performs the update if the current position is valid and greater than 1.
         /// </summary>
-        /// <param name="pressNum">The press number identifying the production line.</param>
-        /// <param name="currentPositionText">The current position as a text value to be parsed.</param>
+        /// <param name="pressNum">The press number for which to update statuses.</param>
+        /// <param name="currentPositionText">The current position in text format to parse.</param>
         /// <remarks>
-        /// This method does nothing if:
-        /// - The current position text cannot be parsed as an integer
-        /// - The current position equals 1
-        /// Updates are executed within a database transaction using ReadCommitted isolation level.
+        /// The method returns early without updating if:
+        /// - The currentPositionText cannot be parsed to an integer.
+        /// - The current position is 1.
         /// </remarks>
         public void UpdateStatusForProductionOrder(int pressNum, string currentPositionText) {
             if (!int.TryParse(currentPositionText?.Trim(), out int currentPosition))
@@ -116,26 +110,24 @@ namespace StackPlan.Application.Services
                             SqlParameterMapper.Add(parameters, "@ppos", SqlDbType.Int, currentPosition);
                             SqlParameterMapper.Add(parameters, "@pressnum", SqlDbType.Int, pressNum);
                         });
-                },
-                DataIsolationLevel.ReadCommitted);
+                });
 
             _logger.Info($"Updated active statuses after production order for press {pressNum}.");
         }
 
         /// <summary>
-        /// Updates the completed status for a production order when the last basket field is empty.
-        /// Only executes when the last basket is empty/whitespace and both sales order number and die are provided.
+        /// Updates the status to completed for a production order when its last basket is empty.
+        /// Only performs the update if the last basket is empty and required identifiers are provided.
         /// </summary>
-        /// <param name="pressNum">The press number identifying the production line.</param>
+        /// <param name="pressNum">The press number associated with the production order.</param>
         /// <param name="soNum">The sales order number identifying the production order.</param>
         /// <param name="die">The die identifier for the production order.</param>
         /// <param name="lastBasket">The last basket value to check for emptiness.</param>
         /// <remarks>
-        /// This method does nothing if:
-        /// - The last basket parameter is not empty or whitespace
-        /// - Either sales order number or die is empty or whitespace
-        /// Logs a warning if no rows are affected by the update operation.
-        /// Updates are executed within a database transaction using ReadCommitted isolation level.
+        /// The method returns early without updating if:
+        /// - The lastBasket parameter is not empty or whitespace.
+        /// - The soNum or die parameters are null, empty, or whitespace.
+        /// Logs an informational message if no rows are affected by the update.
         /// </remarks>
         public void UpdateStatusIfLastBasketEmpty(int pressNum, string soNum, string die, string lastBasket) {
             if (!string.IsNullOrWhiteSpace(lastBasket?.Trim()))
@@ -168,10 +160,59 @@ namespace StackPlan.Application.Services
                     {
                         _logger.Info($"No rows matched for empty-last-basket status update. Press={pressNum}, SONum={soNum}, Die={die}");
                     }
-                },
-                DataIsolationLevel.ReadCommitted);
+                });
 
             _logger.Info($"Updated completed status because last basket is empty for press {pressNum}.");
+        }
+
+        /// <summary>
+        /// Resets the status to 0 for the current job if it exists in the stack plan.
+        /// Only performs the reset if the job is in the stack plan and valid identifiers are provided.
+        /// </summary>
+        /// <param name="isCurrentJobInStackPlan">Indicates whether the current job exists in the stack plan.</param>
+        /// <param name="soNum">The sales order number identifying the job.</param>
+        /// <param name="die">The die identifier for the job.</param>
+        /// <param name="pressNum">The press number associated with the job.</param>
+        /// <remarks>
+        /// The method returns early without updating if:
+        /// - The isCurrentJobInStackPlan parameter is false.
+        /// - The soNum or die parameters are null, empty, or whitespace.
+        /// Logs an informational message if no rows are affected by the reset.
+        /// </remarks>
+        public void ResetStatusIfNeeded(bool isCurrentJobInStackPlan, string soNum, string die, int pressNum) {
+            if (!isCurrentJobInStackPlan)
+            {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(soNum) || string.IsNullOrWhiteSpace(die))
+            {
+                return;
+            }
+
+            _sqlExecutionStrategy.ExecuteInTransaction(
+                _stackPlanConnectionString,
+                (connection, transaction) =>
+                {
+                    int rows = _sqlExecutionStrategy.ExecuteNonQuery(
+                        connection,
+                        transaction,
+                        StatusUpdateSqlScripts.ResetStatusForCurrentJob,
+                        120,
+                        parameters =>
+                        {
+                            SqlParameterMapper.Add(parameters, "@pressNum", SqlDbType.Int, pressNum);
+                            SqlParameterMapper.Add(parameters, "@sonum", SqlDbType.VarChar, soNum.Trim(), 100);
+                            SqlParameterMapper.Add(parameters, "@die", SqlDbType.VarChar, die.Trim(), 50);
+                        });
+
+                    if (rows == 0)
+                    {
+                        _logger.Info($"No rows matched for reset status. Press={pressNum}, SONum={soNum}, Die={die}");
+                    }
+                });
+
+            _logger.Info($"Reset status to 0 for current job on press {pressNum}.");
         }
     }
 }

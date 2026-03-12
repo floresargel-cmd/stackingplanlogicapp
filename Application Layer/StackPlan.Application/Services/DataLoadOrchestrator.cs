@@ -1,5 +1,5 @@
 ﻿using StackPlan.Application.Abstraction;
-using StackPlan.Infrasctructure.Logging;
+using StackPlan.Common.Infrasctructure.Logging;
 using System;
 using System.Data.SqlClient;
 
@@ -75,6 +75,7 @@ namespace StackPlan.Application.Services
         /// Post-load processing is triggered asynchronously after successful completion.
         /// </remarks>
         public void RunIfNotExecutedToday(string syncKey, string storedProcedureName, string sourceConnectionString) {
+            // Validate input parameters to ensure all required values are provided
             if (string.IsNullOrWhiteSpace(syncKey))
             {
                 throw new ArgumentException("Sync key is required.", nameof(syncKey));
@@ -90,25 +91,33 @@ namespace StackPlan.Application.Services
                 throw new ArgumentException("Source connection string is required.", nameof(sourceConnectionString));
             }
 
+            // Wrap the entire operation in deadlock retry logic to handle database contention
             _deadlockRetry.Execute(() =>
             {
+                // === PHASE 1: Check if sync should run (with exclusive lock) ===
                 using (SqlConnection conn = new SqlConnection(_stackPlanConnectionString))
                 {
                     conn.Open();
 
+                    bool shouldRun;
                     using (SqlTransaction tx = conn.BeginTransaction())
                     {
-                        bool shouldRun;
                         try
                         {
+                            // Create a unique resource key for the application lock to prevent concurrent executions
                             string resourceKey = $"sync:{syncKey}";
 
+                            // Acquire an exclusive application lock with 10-second timeout
+                            // This prevents multiple instances from running the same sync simultaneously
                             _syncConfigRepository.AcquireExclusiveAppLock(conn, tx, resourceKey, 10000);
 
+                            // Retrieve the last run date from the sync configuration
                             DateTime? lastRunDate = _syncConfigRepository.GetLastRunDate(conn, tx, syncKey);
 
+                            // Determine if sync should run: execute if never run before OR last run was on a different day
                             shouldRun = !lastRunDate.HasValue || lastRunDate.Value.Date != _clock.Today;
 
+                            // If already executed today, skip and release the lock
                             if (!shouldRun)
                             {
                                 _logger.Info($"Sync '{syncKey}' already executed today. Skipping.");
@@ -116,10 +125,12 @@ namespace StackPlan.Application.Services
                                 return;
                             }
 
+                            // Commit to release the lock - we've confirmed the sync should run
                             tx.Commit();
                         }
                         catch (Exception ex)
                         {
+                            // Attempt to rollback the transaction on error
                             try
                             {
                                 tx.Rollback();
@@ -135,9 +146,12 @@ namespace StackPlan.Application.Services
                     }
                 }
 
+                // === PHASE 2: Execute the stored procedure on the source database ===
+                // This runs outside of StackPlan transaction to avoid distributed transactions
                 _logger.Info($"Executing stored procedure '{storedProcedureName}' for sync '{syncKey}'.");
                 _storedProcedureExecutor.Execute(sourceConnectionString, storedProcedureName);
 
+                // === PHASE 3: Update local StackPlan database (table maintenance and sync tracking) ===
                 using (SqlConnection conn = new SqlConnection(_stackPlanConnectionString))
                 {
                     conn.Open();
@@ -146,8 +160,11 @@ namespace StackPlan.Application.Services
                     {
                         try
                         {
+                            // Truncate the target table to prepare for the new data
                             _tableMaintenanceService.TruncateTable(conn, tx, "epicsProduction2");
 
+                            // Update the sync configuration with the current timestamp
+                            // This marks the sync as completed and prevents re-execution today
                             _syncConfigRepository.UpsertLastRun(conn, tx, syncKey, _clock.Now);
 
                             tx.Commit();
@@ -155,6 +172,7 @@ namespace StackPlan.Application.Services
                         }
                         catch (Exception ex)
                         {
+                            // Attempt to rollback the transaction on error
                             try
                             {
                                 tx.Rollback();
@@ -170,6 +188,9 @@ namespace StackPlan.Application.Services
                     }
                 }
 
+                // === PHASE 4: Trigger post-load processing ===
+                // Fire-and-forget async call to run post-load operations (e.g., data validation, notifications)
+                // The discard operator (_) is used to suppress the async warning since we don't await the result
                 _ = _postLoadProcessor.RunAsync();
 
                 _logger.Info($"Sync '{syncKey}' completed successfully.");

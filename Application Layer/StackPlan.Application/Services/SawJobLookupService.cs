@@ -1,7 +1,7 @@
 ﻿using StackPlan.Application.Abstraction;
 using StackPlan.Application.Models;
+using StackPlan.Common.Infrasctructure.Logging;
 using StackPlan.Domain.Constants;
-using StackPlan.Infrasctructure.Logging;
 using System;
 using System.Data;
 

@@ -1,4 +1,4 @@
-﻿namespace Stackplan_loadtest
+﻿namespace StackPlan_LoadTest
 {
     partial class Form1
     {
@@ -352,7 +352,7 @@
             this.btncompleted.TabIndex = 11;
             this.btncompleted.Text = "Update Completed baskets";
             this.btncompleted.UseVisualStyleBackColor = true;
-            this.btncompleted.Click += new System.EventHandler(this.btncompleted_Click);
+            this.btncompleted.Click += new System.EventHandler(this.BtnCompleted_Click);
             // 
             // label1
             // 
@@ -1977,7 +1977,7 @@
             // 
             this.btnExitApp.BackColor = System.Drawing.SystemColors.ActiveCaption;
             this.btnExitApp.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
-            this.btnExitApp.Image = global::Stackplan_loadtest.Properties.Resources.icons8_exit_door_32;
+            this.btnExitApp.Image = global::StackPlan_LoadTest.Properties.Resources.icons8_exit_door_32;
             this.btnExitApp.Location = new System.Drawing.Point(23, 17);
             this.btnExitApp.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
             this.btnExitApp.Name = "btnExitApp";

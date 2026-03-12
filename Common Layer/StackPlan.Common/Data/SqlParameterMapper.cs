@@ -2,7 +2,7 @@
 using System.Data;
 using System.Data.SqlClient;
 
-namespace StackPlan.Infrasctructure.Data
+namespace StackPlan.Common.Data
 {
     public static class SqlParameterMapper
     {
@@ -22,10 +22,6 @@ namespace StackPlan.Infrasctructure.Data
                 : parameters.Add(name, type);
 
             parameter.Value = value ?? DBNull.Value;
-        }
-
-        public static object DbValue(object value) {
-            return value ?? DBNull.Value;
         }
 
         public static object DbValue(DataRow row, string columnName) {
