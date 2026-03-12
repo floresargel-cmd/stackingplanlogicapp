@@ -1,7 +1,6 @@
 ﻿using StackPlan.Application.Abstraction;
 using StackPlan.Application.Abstractions;
 using StackPlan.Application.Helper;
-using StackPlan.Application.Interfaces;
 using StackPlan.Application.Models;
 using StackPlan.Application.Services;
 using StackPlan.Common.Infrasctructure.Logging;
@@ -58,6 +57,7 @@ namespace Stackplan_loadtest
         private IProductionMaintenanceService _productionMaintenanceService;
         private IStatusUpdateService _statusUpdateService;
         private ILayerLookupService _layerLookupService;
+        private ILayerSummarySyncService _layerSummarySyncService;
         #endregion
 
         private Task RunOnUiThreadAsync(Action action) {
@@ -148,11 +148,11 @@ namespace Stackplan_loadtest
             () => ExecuteUiStepAsync(() => BtnStartP2Async(), 2, cancellationToken),
             () => ExecuteUiStepAsync(() => button18Async(), 3, cancellationToken),
             () => ExecuteUiStepAsync(() => button40Async(), 4, cancellationToken),
-            () => ExecuteUiStepAsync(() => button6Async(), 5, cancellationToken),
-            () => ExecuteUiStepAsync(() => button7Async(), 6, cancellationToken),
-            () => ExecuteUiStepAsync(() => button8Async(), 7, cancellationToken),
+            () => ExecuteUiStepAsync(() => Button6Async(), 5, cancellationToken),
+            () => ExecuteUiStepAsync(() => Button7Async(), 6, cancellationToken),
+            () => ExecuteUiStepAsync(() => Button8Async(), 7, cancellationToken),
             () => ExecuteUiStepAsync(() => button9Async(), 8, cancellationToken),
-            () => ExecuteUiStepAsync(() => button10Async(), 9, cancellationToken),
+            () => ExecuteUiStepAsync(() => Button10Async(), 9, cancellationToken),
             () => ExecuteUiStepAsync(() => button11Async(), 10, cancellationToken),
             () => ExecuteUiStepAsync(() => button12Async(), 11, cancellationToken),
             () => ExecuteUiStepAsync(() => button15Async(), 12, cancellationToken),
@@ -167,8 +167,8 @@ namespace Stackplan_loadtest
             () => ExecuteUiStepAsync(() => button36Async(), 21, cancellationToken),
             () => ExecuteUiStepAsync(() => button29Async(), 22, cancellationToken),
             () => ExecuteUiStepAsync(() => button34Async(), 23, cancellationToken),
-            () => ExecuteUiStepAsync(() => button35Async(), 24, cancellationToken),
-            () => ExecuteUiStepAsync(() => button32Async(), 25, cancellationToken),
+            () => ExecuteUiStepAsync(() => Button35Async(), 24, cancellationToken),
+            () => ExecuteUiStepAsync(() => RunLoadStepButton32(), 25, cancellationToken),
             () => ExecuteUiStepAsync(() => button37Async(), 26, cancellationToken)//,
             //() => ExecuteUiStepAsync(() => SyncPressDataAsync(), 27, cancellationToken),
             //() => ExecuteUiStepAsync(() => RunLoadStep32AsyncWrapper(), 28, cancellationToken),
@@ -531,6 +531,14 @@ namespace Stackplan_loadtest
                     _settings.Edw.RawConnectionString,
                     sqlExecutionStrategy,
                     _logger);
+
+                _layerSummarySyncService = new LayerSummarySyncService(
+                    _settings.Edw.RawConnectionString,
+                    _settings.StackPlan.RawConnectionString,
+                    sqlExecutionStrategy,
+                    _logger);
+
+
 
             }
             catch (Exception ex)
@@ -1525,20 +1533,20 @@ namespace Stackplan_loadtest
             }
         }
 
-        private async Task UpdateQuantities(TextBox txtDie, TextBox txtSonum, int pressNum, TextBox txtIBC, TextBox txtTqty) {
+        private async Task UpdateQuantities(TextBox txtDie, TextBox txtSoNum, int pressNum, TextBox txtIbc, TextBox txtqty) {
             try
             {
-                _logger.Info($"Updating quantities for die {txtDie.Text} and job {txtSonum.Text} on press {pressNum}.");
+                _logger.Info($"Updating quantities for die {txtDie.Text} and job {txtSoNum.Text} on press {pressNum}.");
 
                 string dieText = txtDie.Text.Trim();
-                string soNum = txtSonum.Text.Trim();
+                string soNum = txtSoNum.Text.Trim();
 
                 if (!int.TryParse(dieText, out int die))
                 {
                     await RunOnUiThreadAsync(() =>
                     {
-                        txtIBC.Text = string.Empty;
-                        txtTqty.Text = string.Empty;
+                        txtIbc.Text = string.Empty;
+                        txtqty.Text = string.Empty;
                     });
                     return;
                 }
@@ -1547,11 +1555,11 @@ namespace Stackplan_loadtest
 
                 await RunOnUiThreadAsync(() =>
                 {
-                    txtIBC.Text = quantities.QuantityInBaskets.ToString();
-                    txtTqty.Text = quantities.TotalQuantity.ToString();
+                    txtIbc.Text = quantities.QuantityInBaskets.ToString();
+                    txtqty.Text = quantities.TotalQuantity.ToString();
                 });
 
-                _logger.Info($"Finished updating quantities for die {txtDie.Text} and job {txtSonum.Text} on press {pressNum}. Quantity in baskets: {quantities.QuantityInBaskets}, Total quantity: {quantities.TotalQuantity}");
+                _logger.Info($"Finished updating quantities for die {txtDie.Text} and job {txtSoNum.Text} on press {pressNum}. Quantity in baskets: {quantities.QuantityInBaskets}, Total quantity: {quantities.TotalQuantity}");
             }
             catch (Exception ex)
             {
@@ -1559,11 +1567,11 @@ namespace Stackplan_loadtest
             }
             finally
             {
-                _logger.Info($"Update quantities process ended for die {txtDie.Text} and job {txtSonum.Text} on press {pressNum}.");
+                _logger.Info($"Update quantities process ended for die {txtDie.Text} and job {txtSoNum.Text} on press {pressNum}.");
             }
         }
 
-        private Task btnStartP1Asyn() {
+        private Task BtnStartP1Asyn() {
             try
             {
                 _logger.Info("Updating production orders based on current and previous job information from start panel fields.");
@@ -1597,7 +1605,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Start button 1 clicked to update production orders based on current and previous job information from start panel fields.");
-                _ = btnStartP1Asyn();
+                _ = BtnStartP1Asyn();
                 _logger.Info("Start button 1 process to update production orders completed successfully.");
             }
             catch (Exception ex)
@@ -1615,7 +1623,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private Task button5Async() {
+        private Task Button5Async() {
             try
             {
                 _logger.Info("Updating quantities based on current and previous job information from start panel fields.");
@@ -1649,7 +1657,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Button 5 clicked to update quantities based on current and previous job information from start panel fields.");
-                _ = button5Async();
+                _ = Button5Async();
                 _ = MessageBox.Show(
                     "Quantities updated successfully.",
                     "Update Complete",
@@ -1710,7 +1718,7 @@ namespace Stackplan_loadtest
             }
         }
 
-        private Task button6Async() {
+        private Task Button6Async() {
             try
             {
                 _logger.Info("Adjusting production orders based on current and previous job positions from start panel fields.");
@@ -1740,7 +1748,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Button 6 clicked to adjust production orders based on current and previous job positions from start panel fields.");
-                _ = button6Async();
+                _ = Button6Async();
                 _ = MessageBox.Show(
                     "Production orders adjusted successfully if needed.",
                     "Adjustment Complete",
@@ -1831,7 +1839,7 @@ namespace Stackplan_loadtest
             finally { _logger.Info($"Negatively adjust previous job production order if needed process ended for press {pressNum} based on current position {txtCurrPos.Text} and previous position {txtPrevPos.Text}."); }
         }
 
-        private Task button7Async() {
+        private Task Button7Async() {
             try
             {
                 _logger.Info("Adjusting previous job production orders if needed based on current and previous job positions from start panel fields.");
@@ -1860,7 +1868,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Button 7 clicked to adjust previous job production orders if needed based on current and previous job positions from start panel fields.");
-                _ = button7Async();
+                _ = Button7Async();
                 _ = MessageBox.Show(
                     "Previous job production orders adjusted successfully if needed.",
                     "Adjustment Complete",
@@ -1926,11 +1934,11 @@ namespace Stackplan_loadtest
                     txtTemperP1);
             }
 
-            _ = btnStartP1Asyn();
-            _ = button5Async();
+            _ = BtnStartP1Asyn();
+            _ = Button5Async();
             _ = button13Async();
         }
-        private Task button8Async() {
+        private Task Button8Async() {
             try
             {
                 _logger.Info("Adjusting previous job production orders (negative adjustment) if needed based on current and previous job positions from start panel fields.");
@@ -1958,7 +1966,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Button 8 clicked to adjust previous job production orders (negative adjustment) if needed based on current and previous job positions from start panel fields.");
-                _ = button8Async();
+                _ = Button8Async();
                 _logger.Info("Button 8 process to adjust previous job production orders (negative adjustment) based on current and previous job positions from start panel fields completed successfully.");
                 _ = MessageBox.Show(
                     "Previous job production orders negatively adjusted successfully if needed.",
@@ -2131,8 +2139,8 @@ namespace Stackplan_loadtest
                 txtPsawQTY2.Text = snapshot.PreviousQty2 ?? string.Empty;
             });
 
-            await btnStartP1Asyn();
-            await button5Async();
+            await BtnStartP1Asyn();
+            await Button5Async();
             await button20Async();
             await button22Async();
             await button13Async();
@@ -2141,7 +2149,7 @@ namespace Stackplan_loadtest
 
         }
 
-        private Task button10Async() {
+        private Task Button10Async() {
             try
             {
                 try
@@ -2201,7 +2209,7 @@ namespace Stackplan_loadtest
             try
             {
                 _logger.Info("Button 10 clicked to insert previous jobs if missing based on current start panel state.");
-                _ = button10Async();
+                _ = Button10Async();
                 _logger.Info("Button 10 process to insert previous jobs if missing based on current start panel state completed successfully.");
                 _ = MessageBox.Show(
                     "Previous jobs inserted successfully if they were missing.",
@@ -4000,129 +4008,80 @@ namespace Stackplan_loadtest
             }
         }
 
-        public static void SyncPressData(IAppDbSettings settings, int pressNum, string currj, int currdie, int csawjob) {
-            string sourceServer = pressNum == 1 ? "SAE01PRESS01" : "SAE01PRESS02";
-
-            string sourceConnStr = settings.Edw.RawConnectionString;
-            string targetConnStr = settings.StackPlan.RawConnectionString;
-
-
-            string fetchSql = $@"
-WITH LayerGrouped AS (
-    SELECT
-        MAX(id) AS id,
-        layer,
-        basket_id,
-        SUM(pcs) AS total_pcs
-    FROM [{sourceServer}].[APEX].[dbo].[LAYER]
-    WHERE saw_job_id = @sawjob
-    GROUP BY layer, basket_id
-),
-Numbered AS (
-    SELECT *,
-           (ROW_NUMBER() OVER (PARTITION BY basket_id ORDER BY layer) -1) AS Ln_basket,
-           @sonum AS sonum,
-           @dienumber AS dienumber
-    FROM LayerGrouped
-)
-SELECT
-    sonum,
-    dienumber,
-    id,
-    layer,
-    basket_id,
-    total_pcs,
-    Ln_basket
-FROM Numbered
-ORDER BY id DESC;
-";
-
-            using (SqlConnection sourceConn = new SqlConnection(sourceConnStr))
-            using (SqlCommand fetchCmd = new SqlCommand(fetchSql, sourceConn))
+        private Task Button35Async() {
+            try
             {
-                _ = fetchCmd.Parameters.AddWithValue("@sawjob", csawjob);
-                _ = fetchCmd.Parameters.AddWithValue("@sonum", currj);
-                _ = fetchCmd.Parameters.AddWithValue("@dienumber", currdie);
+                _logger.Info("Starting layer summary sync for current press rows.");
 
-                sourceConn.Open();
-                using (SqlDataReader reader = fetchCmd.ExecuteReader())
+                if (!string.IsNullOrWhiteSpace(txtLayerIDC1.Text) &&
+                    int.TryParse(txtDie1.Text.Trim(), out int dieNumber1) &&
+                    int.TryParse(txtLayerIDC1.Text.Trim(), out int sawJobId1))
                 {
-                    while (reader.Read())
-                    {
-                        string sonum = reader["sonum"].ToString();
-                        string dienumber = reader["dienumber"].ToString();
-                        int id = Convert.ToInt32(reader["id"]);
-                        int layer = Convert.ToInt32(reader["layer"]);
-                        int basket_id = Convert.ToInt32(reader["basket_id"]);
-                        int total_pcs = Convert.ToInt32(reader["total_pcs"]);
-                        int ln_basket = Convert.ToInt32(reader["Ln_basket"]);
-
-                        using (SqlConnection targetConn = new SqlConnection(targetConnStr))
+                    _layerSummarySyncService.SyncPressData(
+                        new LayerSummarySyncRequest
                         {
-                            string upsertSql = @"
-IF EXISTS (
-    SELECT 1 FROM LayerSummary
-    WHERE sonum = @sonum AND dienumber = @dienumber AND basket_id = @basket_id AND Ln_basket = @ln_basket
-)
-BEGIN
-    UPDATE LayerSummary
-    SET total_pcs = @total_pcs, id = @id, layer = @layer, sawjob = @sawjob, pressnum = @pressnum
-    WHERE sonum = @sonum AND dienumber = @dienumber AND basket_id = @basket_id AND Ln_basket = @ln_basket
-END
-ELSE
-BEGIN
-    INSERT INTO LayerSummary (sonum, dienumber, id, layer, basket_id, total_pcs, Ln_basket, sawjob, pressnum)
-    VALUES (@sonum, @dienumber, @id, @layer, @basket_id, @total_pcs, @ln_basket, @sawjob, @pressnum)
-END";
-
-                            using (SqlCommand upsertCmd = new SqlCommand(upsertSql, targetConn))
-                            {
-                                _ = upsertCmd.Parameters.AddWithValue("@sonum", sonum);
-                                _ = upsertCmd.Parameters.AddWithValue("@dienumber", dienumber);
-                                _ = upsertCmd.Parameters.AddWithValue("@id", id);
-                                _ = upsertCmd.Parameters.AddWithValue("@layer", layer);
-                                _ = upsertCmd.Parameters.AddWithValue("@basket_id", basket_id);
-                                _ = upsertCmd.Parameters.AddWithValue("@total_pcs", total_pcs);
-                                _ = upsertCmd.Parameters.AddWithValue("@ln_basket", ln_basket);
-                                _ = upsertCmd.Parameters.AddWithValue("@sawjob", csawjob);
-                                _ = upsertCmd.Parameters.AddWithValue("@pressnum", pressNum);
-
-                                targetConn.Open();
-                                _ = upsertCmd.ExecuteNonQuery();
-                            }
-                        }
-                    }
+                            PressNum = 1,
+                            CurrentSoNum = txtCurrJ1.Text.Trim(),
+                            CurrentDieNumber = dieNumber1,
+                            SawJobId = sawJobId1
+                        });
                 }
-            }
-        }
 
+                if (!string.IsNullOrWhiteSpace(txtLayerIDC2.Text) &&
+                    int.TryParse(txtDie2.Text.Trim(), out int dieNumber2) &&
+                    int.TryParse(txtLayerIDC2.Text.Trim(), out int sawJobId2))
+                {
+                    _layerSummarySyncService.SyncPressData(
+                        new LayerSummarySyncRequest
+                        {
+                            PressNum = 2,
+                            CurrentSoNum = txtCurrJ2.Text.Trim(),
+                            CurrentDieNumber = dieNumber2,
+                            SawJobId = sawJobId2
+                        });
+                }
+
+                _logger.Info("Finished layer summary sync for current press rows.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while syncing layer summary rows.", ex);
+
+                _ = MessageBox.Show(
+                    "Error syncing press data: " + ex.Message,
+                    "Sync Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            return Task.CompletedTask;
+        }
 
         private void button35_Click(object sender, EventArgs e) {
             try
             {
-                if (!string.IsNullOrWhiteSpace(txtLayerIDC1.Text))
-                {
-                    string sonum1 = txtCurrJ1.Text.Trim();
-                    int dienumber1 = int.Parse(txtDie1.Text.Trim());
-                    int csawjob1 = int.Parse(txtLayerIDC1.Text.Trim());
-
-                    SyncPressData(_settings, 1, sonum1, dienumber1, csawjob1);
-                }
-
-                if (!string.IsNullOrWhiteSpace(txtLayerIDC2.Text))
-                {
-                    string sonum2 = txtCurrJ2.Text.Trim();
-                    int dienumber2 = int.Parse(txtDie2.Text.Trim());
-                    int csawjob2 = int.Parse(txtLayerIDC2.Text.Trim());
-
-                    SyncPressData(_settings, 2, sonum2, dienumber2, csawjob2);
-                }
+                _logger.Info("Starting to sync layer summary for current press rows based on start panel fields.");
+                _ = Button35Async();
+                _logger.Info("Finished starting process to sync layer summary for current press rows based on start panel fields.");
+                _ = MessageBox.Show(
+                    "Process to sync layer summary has been initiated. Please check the log for progress and results.",
+                    "Process Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.Error("Error while starting to sync layer summary for current press rows based on start panel fields.", ex);
+                _ = MessageBox.Show(
+                    "Error starting process to sync layer summary: " + ex.Message,
+                    "Sync Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start syncing layer summary for current press rows based on start panel fields.");
             }
         }
-
         private Task button36Async() {
             try
             {
@@ -4171,37 +4130,47 @@ END";
             }
         }
 
-        private void button37_Click(object sender, EventArgs e) {
-            string sql = @"
-        UPDATE ep
-        SET ep.totalQuantity = ls.sum_total_pcs
-        FROM [StackPlan].[dbo].[epicsProduction2] ep
-        INNER JOIN (
-            SELECT
-                pressnum,
-                dienumber,
-                sonum,
-                SUM(total_pcs) AS sum_total_pcs
-            FROM [StackPlan].[dbo].[LayerSummary]
-            GROUP BY pressnum, dienumber, sonum
-        ) ls
-        ON ep.pressNum = ls.pressnum
-        AND ep.die = ls.dienumber
-        AND ep.soNum = ls.sonum
-        WHERE ls.sum_total_pcs > ep.totalQuantity;
-    ";
-
+        private Task button37Async() {
             try
             {
-                using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    conn.Open();
-                    _ = cmd.ExecuteNonQuery();
-                }
+                _logger.Info("Updating total quantity from LayerSummary.");
+                _productionMaintenanceService.UpdateTotalQuantityFromLayerSummary();
+                _logger.Info("Finished updating total quantity from LayerSummary.");
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.Error("Error while updating total quantity from LayerSummary.", ex);
+
+                _ = MessageBox.Show(
+                    "Error updating total quantity from LayerSummary: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        private void button37_Click(object sender, EventArgs e) {
+            try
+            {
+                _logger.Info("Starting to update total quantity from LayerSummary.");
+                _ = button37Async();
+                _logger.Info("Finished starting process to update total quantity from LayerSummary.");
+
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while starting to update total quantity from LayerSummary.", ex);
+                _ = MessageBox.Show(
+                    "Error starting process to update total quantity from LayerSummary: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start updating total quantity from LayerSummary.");
             }
         }
 

@@ -56,6 +56,7 @@
     <Compile Include="Abstraction\IGridStyleService.cs" />
     <Compile Include="Abstraction\IGridUtilityService.cs" />
     <Compile Include="Abstraction\ILayerLookupService.cs" />
+    <Compile Include="Abstraction\ILayerSummarySyncService.cs" />
     <Compile Include="Abstraction\ILinkedServerLengthSyncService.cs" />
     <Compile Include="Abstraction\IPostLoadProcessor.cs" />
     <Compile Include="Abstraction\IPressWorkorderSyncService.cs" />
@@ -85,6 +86,8 @@
     <Compile Include="Models\InsertCurrentJobResult.cs" />
     <Compile Include="Models\JobNumberResult.cs" />
     <Compile Include="Models\LayerPcsSummary.cs" />
+    <Compile Include="Models\LayerSummaryRow.cs" />
+    <Compile Include="Models\LayerSummarySyncRequest.cs" />
     <Compile Include="Models\ProductionQuantities.cs" />
     <Compile Include="Models\SawJobInfo.cs" />
     <Compile Include="Models\StackPlanJobInsertRequestcs.cs" />
@@ -102,6 +105,7 @@
     <Compile Include="Services\GridStyleService.cs" />
     <Compile Include="Services\GridUtilityService .cs" />
     <Compile Include="Services\LayerLookupService.cs" />
+    <Compile Include="Services\LayerSummarySyncService.cs" />
     <Compile Include="Services\LinkedServerLengthSyncService.cs" />
     <Compile Include="Services\PressWorkorderSyncService.cs" />
     <Compile Include="Services\ProductionMaintenanceService.cs" />

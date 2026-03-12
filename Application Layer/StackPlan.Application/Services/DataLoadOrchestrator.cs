@@ -6,9 +6,8 @@ using System.Data.SqlClient;
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Orchestrates data loading operations from external sources with built-in concurrency control
-    /// and duplicate execution prevention. Ensures that data synchronization tasks run only once per day
-    /// and handles transactional consistency across multiple operations.
+    /// Orchestrates data loading operations with synchronization control to ensure data loads 
+    /// execute only once per day. Manages transactions, deadlock retries, and post-load processing.
     /// </summary>
     public sealed class DataLoadOrchestrator : IDataLoadOrchestrator
     {
@@ -24,14 +23,14 @@ namespace StackPlan.Application.Services
         /// <summary>
         /// Initializes a new instance of the <see cref="DataLoadOrchestrator"/> class.
         /// </summary>
-        /// <param name="stackPlanConnectionString">The connection string for the StackPlan database.</param>
-        /// <param name="clock">Service for retrieving current date/time values.</param>
-        /// <param name="logger">Logger for recording operational events and errors.</param>
-        /// <param name="deadlockRetry">Service for handling deadlock scenarios with retry logic.</param>
-        /// <param name="syncConfigRepository">Repository for managing synchronization configuration and tracking execution history.</param>
-        /// <param name="storedProcedureExecutor">Service for executing stored procedures against external data sources.</param>
-        /// <param name="tableMaintenanceService">Service for performing table maintenance operations such as truncation.</param>
-        /// <param name="postLoadProcessor">Service for executing post-load processing tasks.</param>
+        /// <param name="stackPlanConnectionString">The connection string to the StackPlan database.</param>
+        /// <param name="clock">The clock service for date/time operations.</param>
+        /// <param name="logger">The logger for recording operational messages and errors.</param>
+        /// <param name="deadlockRetry">The service for handling deadlock retry logic.</param>
+        /// <param name="syncConfigRepository">The repository for managing synchronization configuration and state.</param>
+        /// <param name="storedProcedureExecutor">The executor for running stored procedures.</param>
+        /// <param name="tableMaintenanceService">The service for performing table maintenance operations.</param>
+        /// <param name="postLoadProcessor">The processor for executing post-load operations.</param>
         /// <exception cref="ArgumentNullException">Thrown when any parameter is null.</exception>
         public DataLoadOrchestrator(
             string stackPlanConnectionString,
@@ -53,33 +52,27 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Executes a data synchronization operation if it has not already been executed today.
-        /// Uses application-level locking to prevent concurrent execution and maintains execution history
-        /// to ensure once-per-day execution semantics.
+        /// Executes a data load operation if it has not already been executed today.
+        /// Acquires an exclusive application lock, checks the last run date, executes the stored procedure,
+        /// performs table maintenance, updates the sync configuration, and triggers post-load processing.
         /// </summary>
-        /// <param name="syncKey">Unique identifier for the synchronization operation.</param>
-        /// <param name="storedProcedureName">Name of the stored procedure to execute for data loading.</param>
-        /// <param name="sourceConnectionString">Connection string for the source database where the stored procedure resides.</param>
+        /// <param name="syncKey">The unique identifier for this synchronization operation.</param>
+        /// <param name="storedProcedureName">The name of the stored procedure to execute for the data load.</param>
+        /// <param name="sourceConnectionString">The connection string to the source database.</param>
         /// <exception cref="ArgumentException">
         /// Thrown when <paramref name="syncKey"/>, <paramref name="storedProcedureName"/>, 
         /// or <paramref name="sourceConnectionString"/> is null, empty, or whitespace.
         /// </exception>
+        /// <exception cref="Exception">
+        /// Thrown when an error occurs during sync status checking, stored procedure execution, 
+        /// or local transaction processing. The operation is wrapped in deadlock retry logic.
+        /// </exception>
         /// <remarks>
-        /// <para>
-        /// This method performs the following operations in sequence:
-        /// </para>
-        /// <list type="number">
-        /// <item><description>Acquires an exclusive application lock to prevent concurrent execution.</description></item>
-        /// <item><description>Checks if the sync has already executed today; if so, exits early.</description></item>
-        /// <item><description>Executes the specified stored procedure against the source database.</description></item>
-        /// <item><description>Truncates the 'epicsProduction2' table.</description></item>
-        /// <item><description>Updates the last run timestamp in the sync configuration.</description></item>
-        /// <item><description>Triggers asynchronous post-load processing.</description></item>
-        /// </list>
-        /// <para>
-        /// All operations are wrapped in deadlock retry logic and use transactional semantics
-        /// to ensure data consistency. Failed transactions are automatically rolled back.
-        /// </para>
+        /// This method uses a two-phase transaction approach:
+        /// 1. First transaction: Acquires an exclusive lock and checks if the sync should run.
+        /// 2. Executes the stored procedure on the source database.
+        /// 3. Second transaction: Truncates the target table and updates the sync configuration.
+        /// Post-load processing is triggered asynchronously after successful completion.
         /// </remarks>
         public void RunIfNotExecutedToday(string syncKey, string storedProcedureName, string sourceConnectionString) {
             if (string.IsNullOrWhiteSpace(syncKey))
@@ -105,9 +98,9 @@ namespace StackPlan.Application.Services
 
                     using (SqlTransaction tx = conn.BeginTransaction())
                     {
+                        bool shouldRun;
                         try
                         {
-                            bool shouldRun;
                             string resourceKey = $"sync:{syncKey}";
 
                             _syncConfigRepository.AcquireExclusiveAppLock(conn, tx, resourceKey, 10000);
