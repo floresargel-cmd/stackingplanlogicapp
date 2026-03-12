@@ -8,8 +8,9 @@ using System.Windows.Forms;
 namespace StackPlan.Infrasctructure.Configuration
 {
     /// <summary>
-    /// Provides application-level database configuration settings and helper methods for accessing connection strings and app settings.
-    /// This sealed class implements <see cref="IAppDbSettings"/> and loads database configurations from the application configuration file.
+    /// Provides centralized access to database connection settings and application configuration values.
+    /// This sealed class loads and manages connection strings from the app.config file and provides
+    /// utility methods for retrieving typed configuration settings.
     /// </summary>
     public sealed class AppDbSettings : IAppDbSettings
     {
@@ -26,8 +27,11 @@ namespace StackPlan.Infrasctructure.Configuration
 
         /// <summary>
         /// Initializes a new instance of the <see cref="AppDbSettings"/> class.
-        /// Loads the EDW and StackPlan Live connection configurations from the application configuration file.
+        /// Loads the EDW and StackPlanLive connection strings from the app.config file.
         /// </summary>
+        /// <exception cref="ConfigurationErrorsException">
+        /// Thrown when a required connection string is not found or is empty in the app.config.
+        /// </exception>
         public AppDbSettings() {
             Edw = LoadConnection("Edw");
             StackPlan = LoadConnection("StackPlanLive");
@@ -35,12 +39,12 @@ namespace StackPlan.Infrasctructure.Configuration
         }
 
         /// <summary>
-        /// Loads a database connection configuration from the application configuration file by name.
+        /// Loads and parses a connection string from the app.config by name.
         /// </summary>
-        /// <param name="name">The name of the connection string to retrieve from the configuration file.</param>
-        /// <returns>A <see cref="DatabaseConfig"/> object containing the parsed connection string details.</returns>
+        /// <param name="name">The name of the connection string to load.</param>
+        /// <returns>A <see cref="DatabaseConfig"/> object containing the parsed connection details.</returns>
         /// <exception cref="ConfigurationErrorsException">
-        /// Thrown when the connection string is not found in the configuration file or when the connection string is empty.
+        /// Thrown when the connection string with the specified name is not found or is empty.
         /// </exception>
         private static DatabaseConfig LoadConnection(string name) {
             ConnectionStringSettings connection = ConfigurationManager.ConnectionStrings[name];
@@ -75,9 +79,9 @@ namespace StackPlan.Infrasctructure.Configuration
         /// <summary>
         /// Retrieves a boolean value from the application settings.
         /// </summary>
-        /// <param name="key">The key of the application setting to retrieve.</param>
-        /// <param name="defaultValue">The default value to return if the key is not found or cannot be parsed. Default is <c>false</c>.</param>
-        /// <returns>The parsed boolean value if successful; otherwise, the specified default value.</returns>
+        /// <param name="key">The configuration key to retrieve.</param>
+        /// <param name="defaultValue">The default value to return if the key is not found or cannot be parsed. Default is false.</param>
+        /// <returns>The boolean value from the configuration, or the default value if not found or invalid.</returns>
         public static bool GetBool(string key, bool defaultValue = false) {
             string raw = ConfigurationManager.AppSettings[key];
             return bool.TryParse(raw, out bool v) ? v : defaultValue;
@@ -86,21 +90,22 @@ namespace StackPlan.Infrasctructure.Configuration
         /// <summary>
         /// Retrieves a string value from the application settings.
         /// </summary>
-        /// <param name="key">The key of the application setting to retrieve.</param>
+        /// <param name="key">The configuration key to retrieve.</param>
         /// <param name="defaultValue">The default value to return if the key is not found or is empty. Default is an empty string.</param>
-        /// <returns>The trimmed string value if found and not empty; otherwise, the specified default value.</returns>
+        /// <returns>The trimmed string value from the configuration, or the default value if not found or empty.</returns>
         public static string GetString(string key, string defaultValue = "") {
             string v = ConfigurationManager.AppSettings[key];
             return string.IsNullOrWhiteSpace(v) ? defaultValue : v.Trim();
         }
 
         /// <summary>
-        /// Gets the main form start position from the application settings.
+        /// Gets the main form's start position from the application settings.
+        /// Reads the "MainFormStartPosition" key and parses it to a <see cref="FormStartPosition"/> enum value.
         /// </summary>
-        /// <value>
-        /// The <see cref="FormStartPosition"/> value specified in the "MainFormStartPosition" application setting.
-        /// Returns <see cref="FormStartPosition.CenterScreen"/> if the setting is not found or cannot be parsed.
-        /// </value>
+        /// <returns>
+        /// The <see cref="FormStartPosition"/> value specified in the configuration,
+        /// or <see cref="FormStartPosition.CenterScreen"/> if not found or invalid.
+        /// </returns>
         public static FormStartPosition MainFormStartPosition
         {
             get
@@ -116,9 +121,9 @@ namespace StackPlan.Infrasctructure.Configuration
         /// <summary>
         /// Retrieves an integer value from the application settings.
         /// </summary>
-        /// <param name="key">The key of the application setting to retrieve.</param>
-        /// <param name="defaultValue">The default value to return if the key is not found or cannot be parsed. Default is <c>0</c>.</param>
-        /// <returns>The parsed integer value if successful; otherwise, the specified default value.</returns>
+        /// <param name="key">The configuration key to retrieve.</param>
+        /// <param name="defaultValue">The default value to return if the key is not found or cannot be parsed. Default is 0.</param>
+        /// <returns>The integer value from the configuration, or the default value if not found or invalid.</returns>
         public static int GetInt(string key, int defaultValue = 0) {
             string raw = ConfigurationManager.AppSettings[key];
             return int.TryParse(raw, out int v) ? v : defaultValue;

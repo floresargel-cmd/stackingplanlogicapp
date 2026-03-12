@@ -55,6 +55,7 @@
     <Compile Include="Abstraction\IGridDataLoaderService.cs" />
     <Compile Include="Abstraction\IGridStyleService.cs" />
     <Compile Include="Abstraction\IGridUtilityService.cs" />
+    <Compile Include="Abstraction\ILayerLookupService.cs" />
     <Compile Include="Abstraction\ILinkedServerLengthSyncService.cs" />
     <Compile Include="Abstraction\IPostLoadProcessor.cs" />
     <Compile Include="Abstraction\IPressWorkorderSyncService.cs" />
@@ -71,6 +72,7 @@
     <Compile Include="Abstraction\ISqlExecutionStrategy.cs" />
     <Compile Include="Abstraction\IStackPlanLookupService.cs" />
     <Compile Include="Abstraction\IStartPanelOrchestrator.cs" />
+    <Compile Include="Abstraction\IStatusUpdateService.cs" />
     <Compile Include="Abstraction\IStoredProcedureExecutor.cs" />
     <Compile Include="Abstraction\ISyncConfigRepository.cs" />
     <Compile Include="Abstraction\ITableMaintenanceService.cs" />
@@ -82,6 +84,7 @@
     <Compile Include="Models\ExtrusionUpsertRequest.cs" />
     <Compile Include="Models\InsertCurrentJobResult.cs" />
     <Compile Include="Models\JobNumberResult.cs" />
+    <Compile Include="Models\LayerPcsSummary.cs" />
     <Compile Include="Models\ProductionQuantities.cs" />
     <Compile Include="Models\SawJobInfo.cs" />
     <Compile Include="Models\StackPlanJobInsertRequestcs.cs" />
@@ -98,6 +101,7 @@
     <Compile Include="Services\GridDataLoaderService.cs" />
     <Compile Include="Services\GridStyleService.cs" />
     <Compile Include="Services\GridUtilityService .cs" />
+    <Compile Include="Services\LayerLookupService.cs" />
     <Compile Include="Services\LinkedServerLengthSyncService.cs" />
     <Compile Include="Services\PressWorkorderSyncService.cs" />
     <Compile Include="Services\ProductionMaintenanceService.cs" />
@@ -112,6 +116,7 @@
     <Compile Include="Services\SawJobStatusService.cs" />
     <Compile Include="Services\StackPlanLookupService.cs" />
     <Compile Include="Services\StartPanelOrchestrator.cs" />
+    <Compile Include="Services\StatusUpdateService.cs" />
     <Compile Include="Services\UserUpdateService.cs" />
     <Compile Include="Services\WorkOrderLookupService.cs" />
   </ItemGroup>

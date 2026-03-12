@@ -46,6 +46,7 @@
     <Compile Include="Constants\CompletedJobSqlScripts.cs" />
     <Compile Include="Constants\EpicsProductionSqlScripts.cs" />
     <Compile Include="Constants\ExtrusionLookupSqlScripts.cs" />
+    <Compile Include="Constants\LayerLookupSqlScripts.cs" />
     <Compile Include="Constants\LinkedServerSqlScripts.cs" />
     <Compile Include="Constants\PressWorkorderSqlScripts.cs" />
     <Compile Include="Constants\ProductionMaintenanceSqlScripts.cs" />
@@ -58,6 +59,7 @@
     <Compile Include="Constants\SawJobStatusSqlScripts.cs" />
     <Compile Include="Constants\SqlScripts.cs" />
     <Compile Include="Constants\StackPlanLookupSqlScripts.cs" />
+    <Compile Include="Constants\StatusUpdateSqlScripts.cs" />
     <Compile Include="Constants\SyncSqlScripts.cs" />
     <Compile Include="Constants\UserSqlScripts.cs" />
     <Compile Include="Constants\WorkOrderLookupSqlScripts.cs" />

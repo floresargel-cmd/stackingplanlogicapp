@@ -6,8 +6,9 @@ using System.Data.SqlClient;
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Orchestrates data loading operations with synchronization checks to ensure processes run only once per day.
-    /// Provides deadlock-resistant execution with transactional safety and application-level locking.
+    /// Orchestrates data loading operations from external sources with built-in concurrency control
+    /// and duplicate execution prevention. Ensures that data synchronization tasks run only once per day
+    /// and handles transactional consistency across multiple operations.
     /// </summary>
     public sealed class DataLoadOrchestrator : IDataLoadOrchestrator
     {
@@ -23,14 +24,14 @@ namespace StackPlan.Application.Services
         /// <summary>
         /// Initializes a new instance of the <see cref="DataLoadOrchestrator"/> class.
         /// </summary>
-        /// <param name="stackPlanConnectionString">The connection string to the StackPlan database.</param>
-        /// <param name="clock">The clock abstraction for retrieving current date and time.</param>
-        /// <param name="logger">The logger for recording execution information and errors.</param>
-        /// <param name="deadlockRetry">The deadlock retry handler for managing database contention.</param>
-        /// <param name="syncConfigRepository">The repository for managing synchronization configuration and state.</param>
-        /// <param name="storedProcedureExecutor">The executor for running stored procedures on source databases.</param>
-        /// <param name="tableMaintenanceService">The service for performing table maintenance operations.</param>
-        /// <param name="postLoadProcessor">The processor for executing post-load operations asynchronously.</param>
+        /// <param name="stackPlanConnectionString">The connection string for the StackPlan database.</param>
+        /// <param name="clock">Service for retrieving current date/time values.</param>
+        /// <param name="logger">Logger for recording operational events and errors.</param>
+        /// <param name="deadlockRetry">Service for handling deadlock scenarios with retry logic.</param>
+        /// <param name="syncConfigRepository">Repository for managing synchronization configuration and tracking execution history.</param>
+        /// <param name="storedProcedureExecutor">Service for executing stored procedures against external data sources.</param>
+        /// <param name="tableMaintenanceService">Service for performing table maintenance operations such as truncation.</param>
+        /// <param name="postLoadProcessor">Service for executing post-load processing tasks.</param>
         /// <exception cref="ArgumentNullException">Thrown when any parameter is null.</exception>
         public DataLoadOrchestrator(
             string stackPlanConnectionString,
@@ -52,26 +53,33 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Executes a data synchronization process if it has not already been executed today.
-        /// Acquires an exclusive application lock to prevent concurrent execution, checks the last run date,
-        /// executes the specified stored procedure, performs table maintenance, and updates the sync status.
+        /// Executes a data synchronization operation if it has not already been executed today.
+        /// Uses application-level locking to prevent concurrent execution and maintains execution history
+        /// to ensure once-per-day execution semantics.
         /// </summary>
-        /// <param name="syncKey">The unique identifier for this synchronization operation.</param>
-        /// <param name="storedProcedureName">The name of the stored procedure to execute on the source database.</param>
-        /// <param name="sourceConnectionString">The connection string to the source database containing the stored procedure.</param>
-        /// <exception cref="ArgumentException">Thrown when syncKey, storedProcedureName, or sourceConnectionString is null, empty, or whitespace.</exception>
-        /// <exception cref="SqlException">Thrown when database operations fail during execution.</exception>
+        /// <param name="syncKey">Unique identifier for the synchronization operation.</param>
+        /// <param name="storedProcedureName">Name of the stored procedure to execute for data loading.</param>
+        /// <param name="sourceConnectionString">Connection string for the source database where the stored procedure resides.</param>
+        /// <exception cref="ArgumentException">
+        /// Thrown when <paramref name="syncKey"/>, <paramref name="storedProcedureName"/>, 
+        /// or <paramref name="sourceConnectionString"/> is null, empty, or whitespace.
+        /// </exception>
         /// <remarks>
-        /// This method performs the following operations within a deadlock-retry wrapper:
+        /// <para>
+        /// This method performs the following operations in sequence:
+        /// </para>
         /// <list type="number">
-        /// <item><description>Acquires an exclusive application lock using the sync key to prevent concurrent execution.</description></item>
-        /// <item><description>Checks if the sync has already been executed today and skips if so.</description></item>
-        /// <item><description>Executes the specified stored procedure on the source database.</description></item>
-        /// <item><description>Truncates the epicsProduction2 table as part of maintenance.</description></item>
-        /// <item><description>Updates the last run timestamp for the sync operation.</description></item>
-        /// <item><description>Triggers post-load processing asynchronously.</description></item>
+        /// <item><description>Acquires an exclusive application lock to prevent concurrent execution.</description></item>
+        /// <item><description>Checks if the sync has already executed today; if so, exits early.</description></item>
+        /// <item><description>Executes the specified stored procedure against the source database.</description></item>
+        /// <item><description>Truncates the 'epicsProduction2' table.</description></item>
+        /// <item><description>Updates the last run timestamp in the sync configuration.</description></item>
+        /// <item><description>Triggers asynchronous post-load processing.</description></item>
         /// </list>
-        /// All database operations are transactional with automatic rollback on failure.
+        /// <para>
+        /// All operations are wrapped in deadlock retry logic and use transactional semantics
+        /// to ensure data consistency. Failed transactions are automatically rolled back.
+        /// </para>
         /// </remarks>
         public void RunIfNotExecutedToday(string syncKey, string storedProcedureName, string sourceConnectionString) {
             if (string.IsNullOrWhiteSpace(syncKey))

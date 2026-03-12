@@ -6,25 +6,21 @@ using System.Windows.Forms;
 namespace StackPlan.Application.Helper
 {
     /// <summary>
-    /// Provides utility methods for UI operations including TextBox population, 
-    /// saw job field management, and position updates.
+    /// Provides utility methods for UI operations and data manipulation in the StackPlan application.
     /// </summary>
     public static class Helper
     {
         /// <summary>
-        /// Asynchronously loads a value from a lookup function into a TextBox control,
-        /// handling cross-thread invocation and control disposal scenarios.
+        /// Asynchronously loads a basket value into a TextBox control with thread-safe invocation handling.
         /// </summary>
-        /// <param name="lookup">A function that takes a SQL server name and returns the corresponding value.</param>
-        /// <param name="sqlServerName">The SQL server name to look up.</param>
+        /// <param name="lookup">A function delegate that retrieves the value based on the SQL server name.</param>
+        /// <param name="sqlServerName">The SQL server name used as a key for the lookup function.</param>
         /// <param name="targetTextBox">The TextBox control to populate with the retrieved value.</param>
         /// <returns>A task that represents the asynchronous operation.</returns>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="lookup"/> or <paramref name="targetTextBox"/> is null.
-        /// </exception>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="lookup"/> or <paramref name="targetTextBox"/> is null.</exception>
         /// <remarks>
-        /// This method handles thread-safe operations by checking InvokeRequired and using BeginInvoke
-        /// when necessary. It also safely handles disposed or disposing controls.
+        /// This method safely handles cross-thread operations by checking if invocation is required.
+        /// It also checks if the control is disposed before attempting to set its value.
         /// </remarks>
         public static Task LoadBasketValueToTextBoxAsync(
          Func<string, string> lookup,
@@ -76,17 +72,17 @@ namespace StackPlan.Application.Helper
         }
 
         /// <summary>
-        /// Populates saw job related TextBox controls with values from a SawJobInfo object
-        /// if the controls are currently empty.
+        /// Populates saw job-related TextBox controls with values from a <see cref="SawJobInfo"/> object.
+        /// Only populates fields that are currently empty.
         /// </summary>
-        /// <param name="sawJobInfo">The SawJobInfo object containing saw job data.</param>
+        /// <param name="sawJobInfo">The saw job information object containing the data to populate.</param>
         /// <param name="txtDie">The TextBox control for the die value.</param>
         /// <param name="txtSoNum">The TextBox control for the sales order number.</param>
         /// <param name="txtQty">The TextBox control for the quantity/pieces number.</param>
         /// <param name="txtTemper">The TextBox control for the temper value.</param>
         /// <remarks>
-        /// This method only populates TextBox controls that are empty or contain only whitespace.
-        /// If <paramref name="sawJobInfo"/> is null or has no data, the method returns without making changes.
+        /// This method only updates TextBox controls that are currently empty (null or whitespace).
+        /// If <paramref name="sawJobInfo"/> is null or has no data, no fields are populated.
         /// </remarks>
         public static void PopulateSawJobFields(
            SawJobInfo sawJobInfo,
@@ -124,15 +120,13 @@ namespace StackPlan.Application.Helper
         /// Determines whether a saw job should be loaded based on the current state of related TextBox controls.
         /// </summary>
         /// <param name="txtLayerId">The TextBox control containing the layer ID.</param>
-        /// <param name="txtLastBasket">The TextBox control containing the last basket value.</param>
-        /// <param name="txtDie">The TextBox control containing the die value.</param>
+        /// <param name="txtLastBasket">The TextBox control containing the last basket information.</param>
+        /// <param name="txtDie">The TextBox control for the die value.</param>
         /// <returns>
-        /// <c>true</c> if both layer ID and last basket contain values and die is empty; 
-        /// otherwise, <c>false</c>.
+        /// <c>true</c> if the layer ID and last basket have values and the die field is empty; otherwise, <c>false</c>.
         /// </returns>
         /// <remarks>
-        /// This method enforces the business rule that a saw job should only be loaded when
-        /// there is a layer ID and last basket value present, but no die value has been set yet.
+        /// A saw job should be loaded when there is a layer ID and last basket specified, but no die information yet.
         /// </remarks>
         public static bool ShouldLoadSawJob(TextBox txtLayerId, TextBox txtLastBasket, TextBox txtDie) {
             return !string.IsNullOrWhiteSpace(txtLayerId.Text) &&
@@ -141,23 +135,18 @@ namespace StackPlan.Application.Helper
         }
 
         /// <summary>
-        /// Updates the extrusion position (Epos) TextBox based on comparison of current and extended job values.
+        /// Updates the Epos TextBox based on comparison of current and extension job values.
         /// </summary>
-        /// <param name="txtCurrJ">The TextBox control containing the current job value.</param>
-        /// <param name="txtExtJ">The TextBox control containing the extended job value.</param>
-        /// <param name="txtDie">The TextBox control containing the current die value.</param>
-        /// <param name="txtDieE">The TextBox control containing the extended die value.</param>
-        /// <param name="txtEpos">The TextBox control to update with the calculated extrusion position.</param>
-        /// <param name="txtCpos">The TextBox control containing the current position value.</param>
+        /// <param name="txtCurrJ">The TextBox containing the current job value.</param>
+        /// <param name="txtExtJ">The TextBox containing the extension job value.</param>
+        /// <param name="txtDie">The TextBox containing the current die value.</param>
+        /// <param name="txtDieE">The TextBox containing the extension die value.</param>
+        /// <param name="txtEpos">The TextBox to update with the calculated Epos value.</param>
+        /// <param name="txtCpos">The TextBox containing the current position value.</param>
         /// <remarks>
-        /// <para>
-        /// If the extended job exists and both the current job matches the extended job 
-        /// and the die matches the extended die, the Epos is set to the current position value.
-        /// </para>
-        /// <para>
-        /// Otherwise, if the current position is a valid integer, Epos is set to current position + 1.
-        /// If the current position is not a valid integer, Epos is set to an empty string.
-        /// </para>
+        /// If the current job matches the extension job and the dies match, the Epos is set to the current position.
+        /// Otherwise, the Epos is set to the current position plus one. If the current position is not a valid integer,
+        /// an empty string is set.
         /// </remarks>
         public static void UpdateEpos(
             TextBox txtCurrJ,
@@ -172,6 +161,7 @@ namespace StackPlan.Application.Helper
                 ? txtCpos.Text.Trim()
                 : int.TryParse(txtCpos.Text.Trim(), out int cpos) ? (cpos + 1).ToString() : string.Empty;
         }
+
 
 
     }

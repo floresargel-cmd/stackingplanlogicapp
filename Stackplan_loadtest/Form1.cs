@@ -56,6 +56,8 @@ namespace Stackplan_loadtest
         private IExtrusionLookupService _extrusionLookupService;
         private IProfileCodeUpdateService _profileCodeUpdateService;
         private IProductionMaintenanceService _productionMaintenanceService;
+        private IStatusUpdateService _statusUpdateService;
+        private ILayerLookupService _layerLookupService;
         #endregion
 
         private Task RunOnUiThreadAsync(Action action) {
@@ -162,12 +164,12 @@ namespace Stackplan_loadtest
             () => ExecuteUiStepAsync(() => button28Async(), 18, cancellationToken),
             () => ExecuteUiStepAsync(() => button31Async(), 19, cancellationToken),
             () => ExecuteUiStepAsync(() => RunLoadStepButton32(), 20, cancellationToken),
-            () => ExecuteUiStepAsync(() => button36Async(), 21, cancellationToken)//,
-            //() => ExecuteUiStepAsync(() => button29Async(), 22, cancellationToken),
-            //() => ExecuteUiStepAsync(() => button34Async(), 23, cancellationToken)//,
-            //() => ExecuteUiStepAsync(() => RunLoadStep17Async(), 24, cancellationToken),
-            //() => ExecuteUiStepAsync(() => UpdateStatusesAsync(), 25, cancellationToken),
-            //() => ExecuteUiStepAsync(() => RefreshPressListsAsync(), 26, cancellationToken),
+            () => ExecuteUiStepAsync(() => button36Async(), 21, cancellationToken),
+            () => ExecuteUiStepAsync(() => button29Async(), 22, cancellationToken),
+            () => ExecuteUiStepAsync(() => button34Async(), 23, cancellationToken),
+            () => ExecuteUiStepAsync(() => button35Async(), 24, cancellationToken),
+            () => ExecuteUiStepAsync(() => button32Async(), 25, cancellationToken),
+            () => ExecuteUiStepAsync(() => button37Async(), 26, cancellationToken)//,
             //() => ExecuteUiStepAsync(() => SyncPressDataAsync(), 27, cancellationToken),
             //() => ExecuteUiStepAsync(() => RunLoadStep32AsyncWrapper(), 28, cancellationToken),
             //() => ExecuteUiStepAsync(() => UpdateLayerTotalsAsync(), 29, cancellationToken),
@@ -520,6 +522,16 @@ namespace Stackplan_loadtest
                     _settings.StackPlan.RawConnectionString,
                     sqlExecutionStrategy,
                     _logger);
+
+                _statusUpdateService = new StatusUpdateService(
+                    _settings.StackPlan.RawConnectionString,
+                    sqlExecutionStrategy,
+                    _logger);
+                _layerLookupService = new LayerLookupService(
+                    _settings.Edw.RawConnectionString,
+                    sqlExecutionStrategy,
+                    _logger);
+
             }
             catch (Exception ex)
             {
@@ -3620,69 +3632,109 @@ namespace Stackplan_loadtest
         }
 
 
-
-        private void UpdateStatusIfNeeded(int presNum, string txtPposValue) {
-            if (int.TryParse(txtPposValue, out int ppos))
+        private void UpdateStatusIfNeeded(int pressNum, string txtPposValue) {
+            try
             {
-                if (ppos != 1)
-                {
-                    string sql = "UPDATE epicsproduction2 SET status = 5 WHERE productionOrder < @ppos AND pressnum = @pressnum";
-
-                    using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
-                    using (SqlCommand cmd = new SqlCommand(sql, conn))
-                    {
-                        _ = cmd.Parameters.AddWithValue("@ppos", ppos);
-                        _ = cmd.Parameters.AddWithValue("@pressnum", presNum);
-                        conn.Open();
-                        _ = cmd.ExecuteNonQuery();
-                    }
-                }
+                _statusUpdateService.UpdateStatusIfNeeded(pressNum, txtPposValue);
+            }
+            catch (Exception ex)
+            {
+                _ = MessageBox.Show(
+                    "Error updating previous statuses: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
         }
-        private void UpdateStatusIfLbEmpty(int pressnum, string sonum, string die, string lbasket) {
-            if (string.IsNullOrEmpty(lbasket?.Trim()))
+
+        private void UpdateStatusIfLbEmpty(int pressNum, string soNum, string die, string lbasket) {
+            try
             {
-                string sql = "UPDATE epicsproduction2 SET status = 5 WHERE sonum = @sonum AND die = @die AND pressnum = @pressnum";
-
-                using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    _ = cmd.Parameters.AddWithValue("@sonum", sonum.Trim());
-                    _ = cmd.Parameters.AddWithValue("@die", die.Trim());
-                    _ = cmd.Parameters.AddWithValue("@pressnum", pressnum);
-
-                    conn.Open();
-                    _ = cmd.ExecuteNonQuery();
-                }
+                _statusUpdateService.UpdateStatusIfLastBasketEmpty(pressNum, soNum, die, lbasket);
+            }
+            catch (Exception ex)
+            {
+                _ = MessageBox.Show(
+                    "Error updating status for empty basket: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
         }
-        private void UpdateStatusForProductionOrder(int presNum, string txtPposValue) {
-            if (int.TryParse(txtPposValue, out int ppos))
-            {
-                if (ppos != 1)
-                {
-                    string sql = "UPDATE epicsproduction2 SET status = 0 WHERE productionOrder > @ppos AND pressnum = @pressnum";  // Adjusted comparison
 
-                    using (SqlConnection conn = new SqlConnection(_settings.StackPlan.RawConnectionString))
-                    using (SqlCommand cmd = new SqlCommand(sql, conn))
-                    {
-                        _ = cmd.Parameters.AddWithValue("@ppos", ppos);
-                        _ = cmd.Parameters.AddWithValue("@pressnum", presNum);
-                        conn.Open();
-                        _ = cmd.ExecuteNonQuery();
-                    }
-                }
+        private void UpdateStatusForProductionOrder(int pressNum, string txtPposValue) {
+            try
+            {
+                _statusUpdateService.UpdateStatusForProductionOrder(pressNum, txtPposValue);
             }
+            catch (Exception ex)
+            {
+                _ = MessageBox.Show(
+                    "Error updating future statuses: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+        }
+
+        private Task button29Async() {
+
+            try
+            {
+                _logger.Info("Updating production statuses from start panel values.");
+
+                _statusUpdateService.UpdateStatusIfNeeded(1, txtPpos1.Text);
+                _statusUpdateService.UpdateStatusIfNeeded(2, txtPpos2.Text);
+
+                _statusUpdateService.UpdateStatusForProductionOrder(1, txtCpos1.Text);
+                _statusUpdateService.UpdateStatusForProductionOrder(2, txtCpos2.Text);
+
+                _statusUpdateService.UpdateStatusIfLastBasketEmpty(1, txtPrevJ1.Text, txtdieP1.Text, txtLbasketP1.Text);
+                _statusUpdateService.UpdateStatusIfLastBasketEmpty(2, txtPrevJ2.Text, txtdieP2.Text, txtLbasketP2.Text);
+
+                _logger.Info("Finished updating production statuses from start panel values.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while updating production statuses from start panel values.", ex);
+
+                _ = MessageBox.Show(
+                    "Error updating statuses: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+
+            return Task.CompletedTask;
         }
 
         private void button29_Click(object sender, EventArgs e) {
-            UpdateStatusIfNeeded(1, txtPpos1.Text);
-            UpdateStatusIfNeeded(2, txtPpos2.Text);
-            UpdateStatusForProductionOrder(1, txtCpos1.Text);
-            UpdateStatusForProductionOrder(2, txtCpos2.Text);
-            UpdateStatusIfLbEmpty(1, txtPrevJ1.Text, txtdieP1.Text, txtLbasketP1.Text);
-            UpdateStatusIfLbEmpty(2, txtPrevJ2.Text, txtdieP2.Text, txtLbasketP2.Text);
+            try
+            {
+                _logger.Info("Starting to update production statuses based on start panel values.");
+                _ = button29Async();
+                _logger.Info("Finished starting process to update production statuses based on start panel values.");
+                _ = MessageBox.Show(
+                    "Process to update production statuses has been initiated. Please check the log for progress and results.",
+                    "Process Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while starting to update production statuses based on start panel values.", ex);
+                _ = MessageBox.Show(
+                    "Error starting process to update production statuses: " + ex.Message,
+                    "Update Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start updating production statuses based on start panel values.");
+            }
         }
+
         private void UpdateProductionOrders(int pressNum, string productionOrder, string soNum, string die) {
             try
             {
@@ -3840,90 +3892,114 @@ namespace Stackplan_loadtest
                 UpdateLengthForSoNum("SAE01PRESS01", txtCurrJ1);
             }
         }
-        private void ClearPressListBox(int pressNum) {
-            if (pressNum == 1)
+        private async Task ClearPressListBoxAsync(int pressNum) {
+            await RunOnUiThreadAsync(() =>
             {
-                Lbpress1.Items.Clear();
-            }
-            else if (pressNum == 2)
-            {
-                Lbpress2.Items.Clear();
-            }
+                if (pressNum == 1)
+                {
+                    Lbpress1.Items.Clear();
+                }
+                else if (pressNum == 2)
+                {
+                    Lbpress2.Items.Clear();
+                }
+            });
         }
-        private void UpdatePressListBoxWithSumPCSByLayer(
-    string pressServerName,
-    TextBox txtBasketCurrent,
-    TextBox txtLayerId,
-    ListBox targetListBox) {
-            string basketCurrent = txtBasketCurrent.Text.Trim();
-            if (string.IsNullOrEmpty(basketCurrent))
+
+        private async Task UpdatePressListBoxWithSumPCSByLayerAsync(
+            string pressServerName,
+            TextBox txtBasketCurrent,
+            TextBox txtLayerId,
+            ListBox targetListBox) {
+            await RunOnUiThreadAsync(() =>
             {
-                return;
-            }
-
-            if (!int.TryParse(txtLayerId.Text.Trim(), out int layerId))
-            {
-                return;
-            }
-
-            string pcsSumQuery = $@"
-        SELECT layer, SUM(ISNULL(PCS, 0)) AS SumPCS
-        FROM [{pressServerName}].[APEX].[dbo].[LAYER]
-        WHERE BASKET_ID = @basketId AND SAW_JOB_ID = @layerID
-        GROUP BY layer
-        ORDER BY layer DESC;
-    ";
-
-            List<(int Layer, int SumPCS)> pcsByLayer = new List<(int Layer, int SumPCS)>();
-
-            using (SqlConnection connEDW = new SqlConnection(_settings.Edw.RawConnectionString))
-            using (SqlCommand cmdPCS = new SqlCommand(pcsSumQuery, connEDW))
-            {
-                _ = cmdPCS.Parameters.AddWithValue("@basketId", basketCurrent);
-                _ = cmdPCS.Parameters.AddWithValue("@layerID", layerId);
-
                 try
                 {
-                    connEDW.Open();
-                    using (SqlDataReader reader = cmdPCS.ExecuteReader())
+                    IReadOnlyList<LayerPcsSummary> pcsByLayer = _layerLookupService.GetLayerPcsSums(
+                        pressServerName,
+                        txtBasketCurrent.Text,
+                        txtLayerId.Text);
+
+                    targetListBox.Items.Clear();
+
+                    if (pcsByLayer.Count == 0)
                     {
-                        while (reader.Read())
-                        {
-                            int layer = reader.GetInt32(0);
-                            int sumPCS = reader.GetInt32(1);
-                            pcsByLayer.Add((layer, sumPCS));
-                        }
+                        _ = targetListBox.Items.Add("No PCS data found.");
+                        return;
+                    }
+
+                    foreach (LayerPcsSummary item in pcsByLayer)
+                    {
+                        _ = targetListBox.Items.Add($"L={item.Layer}: T= {item.SumPcs}");
                     }
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
-                    return;
+                    _logger.Error("Error while updating press list box with PCS sums by layer", ex);
+                    _ = MessageBox.Show(
+                        "Error loading layer PCS data: " + ex.Message,
+                        "Load Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
                 }
-            }
-
-            targetListBox.Items.Clear();
-
-            if (pcsByLayer.Count == 0)
-            {
-                _ = targetListBox.Items.Add("No PCS data found.");
-                return;
-            }
-
-            foreach ((int layer, int sumPCS) in pcsByLayer)
-            {
-                _ = targetListBox.Items.Add($"L={layer}: T= {sumPCS}");
-            }
+            });
         }
 
+        private Task button34Async() {
+
+            try
+            {
+                _logger.Info("Refreshing press list boxes with PCS totals by layer.");
+
+                _ = ClearPressListBoxAsync(1);
+                _ = ClearPressListBoxAsync(2);
+
+                _ = UpdatePressListBoxWithSumPCSByLayerAsync("SAE01PRESS01", txtLbasketC1, txtLayerIDC1, Lbpress1);
+                _ = UpdatePressListBoxWithSumPCSByLayerAsync("SAE01PRESS02", txtLbasketC2, txtLayerIDC2, Lbpress2);
+
+                _logger.Info("Finished refreshing press list boxes with PCS totals by layer.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while refreshing press list boxes with PCS totals by layer.", ex);
+
+                _ = MessageBox.Show(
+                    "Error refreshing press lists: " + ex.Message,
+                    "Load Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+
+            return Task.CompletedTask;
+        }
 
         private void button34_Click(object sender, EventArgs e) {
-            ClearPressListBox(1);  // Clears Lbpress1
-            ClearPressListBox(2);  // Clears Lbpress2
-
-
-            UpdatePressListBoxWithSumPCSByLayer("SAE01PRESS01", txtLbasketC1, txtLayerIDC1, Lbpress1);
-            UpdatePressListBoxWithSumPCSByLayer("SAE01PRESS02", txtLbasketC2, txtLayerIDC2, Lbpress2);
+            try
+            {
+                _logger.Info("Starting to update layer PCS summaries in list boxes based on start panel fields.");
+                _ = button34Async();
+                _logger.Info("Finished starting process to update layer PCS summaries in list boxes based on start panel fields.");
+                _ = MessageBox.Show(
+                    "Process to update layer PCS summaries has been initiated. Please check the log for progress and results.",
+                    "Process Initiated",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error while starting to update layer PCS summaries in list boxes based on start panel fields.", ex);
+                _ = MessageBox.Show(
+                    "Error starting process to update layer PCS summaries: " + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _logger.Info("Finished attempt to start updating layer PCS summaries in list boxes based on start panel fields.");
+            }
         }
+
         public static void SyncPressData(IAppDbSettings settings, int pressNum, string currj, int currdie, int csawjob) {
             string sourceServer = pressNum == 1 ? "SAE01PRESS01" : "SAE01PRESS02";
 
