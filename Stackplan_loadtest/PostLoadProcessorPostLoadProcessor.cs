@@ -5,12 +5,8 @@ using System.Threading.Tasks;
 namespace StackPlan_LoadTest
 {
     /// <summary>
-    /// Executes a sequence of post-load processing operations in a defined order.
+    /// Executes a sequence of post-load processing operations in a specific order.
     /// </summary>
-    /// <remarks>
-    /// This processor orchestrates four distinct processing steps, executing them sequentially.
-    /// Synchronous and asynchronous operations are properly awaited to ensure correct execution order.
-    /// </remarks>
     public sealed class PostLoadProcessor : IPostLoadProcessor
     {
         private readonly Action _process1;
@@ -21,12 +17,12 @@ namespace StackPlan_LoadTest
         /// <summary>
         /// Initializes a new instance of the <see cref="PostLoadProcessor"/> class.
         /// </summary>
-        /// <param name="process1">The first synchronous processing operation to execute.</param>
-        /// <param name="process2">The second asynchronous processing operation to execute.</param>
-        /// <param name="process3">The third synchronous processing operation to execute.</param>
-        /// <param name="process4">The fourth asynchronous processing operation to execute.</param>
+        /// <param name="process1">The first synchronous process to execute.</param>
+        /// <param name="process2">The second asynchronous process to execute.</param>
+        /// <param name="process3">The third synchronous process to execute.</param>
+        /// <param name="process4">The fourth asynchronous process to execute.</param>
         /// <exception cref="ArgumentNullException">
-        /// Thrown when any of the parameters is <c>null</c>.
+        /// Thrown when any of the process parameters is null.
         /// </exception>
         public PostLoadProcessor(
             Action process1,
@@ -42,18 +38,9 @@ namespace StackPlan_LoadTest
 
 
         /// <summary>
-        /// Executes all configured post-load processing operations sequentially.
+        /// Runs all configured processes sequentially in the order they were provided.
         /// </summary>
-        /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
-        /// <remarks>
-        /// The processing steps are executed in the following order:
-        /// <list type="number">
-        /// <item><description>First synchronous process</description></item>
-        /// <item><description>Second asynchronous process (awaited)</description></item>
-        /// <item><description>Third synchronous process</description></item>
-        /// <item><description>Fourth asynchronous process (awaited)</description></item>
-        /// </list>
-        /// </remarks>
+        /// <returns>A task representing the asynchronous operation.</returns>
         public async Task RunAsync() {
             _process1();
             await _process2();

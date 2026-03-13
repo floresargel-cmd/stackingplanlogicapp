@@ -8,8 +8,8 @@ using System.Data;
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Provides services for adjusting production orders and managing job positions within the stacking plan system.
-    /// This service handles reordering of production jobs, gap adjustments, and production order shifting operations.
+    /// Provides services for adjusting production order sequences for jobs on manufacturing presses.
+    /// This service handles reordering jobs, managing production order gaps, and shifting orders up when necessary.
     /// </summary>
     public sealed class ProductionOrderAdjustmentService : IProductionOrderAdjustmentService
     {
@@ -20,9 +20,9 @@ namespace StackPlan.Application.Services
         /// <summary>
         /// Initializes a new instance of the <see cref="ProductionOrderAdjustmentService"/> class.
         /// </summary>
-        /// <param name="stackPlanConnectionString">The connection string for the StackPlan database.</param>
-        /// <param name="sqlExecutionStrategy">The SQL execution strategy for database operations.</param>
-        /// <param name="logger">The logger for recording operational information.</param>
+        /// <param name="stackPlanConnectionString">The database connection string for the StackPlan database.</param>
+        /// <param name="sqlExecutionStrategy">The strategy for executing SQL commands and transactions.</param>
+        /// <param name="logger">The logger for recording service operations.</param>
         /// <exception cref="ArgumentNullException">Thrown when any parameter is null.</exception>
         public ProductionOrderAdjustmentService(
             string stackPlanConnectionString,
@@ -34,18 +34,24 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Adjusts the production order when a job is moved from a previous position to a current position.
-        /// The previous job is assigned the previous position value, and the current job is assigned the next sequential position.
-        /// This operation only executes when the previous position is greater than the current position.
+        /// Adjusts the production order for two jobs when the previous job needs to be moved ahead of the current job.
+        /// This method updates both jobs in a single transaction, setting the previous job to the previous position
+        /// and the current job to the next sequential position.
         /// </summary>
-        /// <param name="previousPosition">The position of the previous job in the production sequence.</param>
-        /// <param name="currentPosition">The position of the current job in the production sequence.</param>
+        /// <param name="previousPosition">The position of the previous job. Must be greater than 0 and greater than currentPosition.</param>
+        /// <param name="currentPosition">The position of the current job. Must be greater than 0.</param>
         /// <param name="previousSoNum">The sales order number of the previous job.</param>
         /// <param name="previousDie">The die identifier of the previous job.</param>
         /// <param name="currentSoNum">The sales order number of the current job.</param>
         /// <param name="currentDie">The die identifier of the current job.</param>
-        /// <param name="pressNum">The press number where the jobs are scheduled.</param>
+        /// <param name="pressNum">The press number where the jobs are located.</param>
         /// <exception cref="InvalidOperationException">Thrown when one or both jobs cannot be found in the database.</exception>
+        /// <remarks>
+        /// The method will skip adjustment if:
+        /// - Either position is less than or equal to 0
+        /// - Previous position is not greater than current position
+        /// - Any required string parameter is null or whitespace
+        /// </remarks>
         public void AdjustProductionOrder(
             int previousPosition,
             int currentPosition,
@@ -119,16 +125,21 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Adjusts the production order of the previous job if a gap exists between the current and previous positions.
-        /// The previous job's production order is set to one less than the current position to close the gap.
-        /// This operation only executes when the gap between positions is greater than 1.
+        /// Adjusts the production order of the previous job to close gaps in the production sequence.
+        /// This method moves the previous job to be immediately before the current job when a gap exists.
         /// </summary>
-        /// <param name="currentPosition">The current position in the production sequence.</param>
-        /// <param name="previousPosition">The previous position in the production sequence.</param>
+        /// <param name="currentPosition">The position of the current job. Must be greater than 0.</param>
+        /// <param name="previousPosition">The position of the previous job. Must be greater than or equal to 0.</param>
         /// <param name="previousSoNum">The sales order number of the previous job.</param>
         /// <param name="previousDie">The die identifier of the previous job.</param>
-        /// <param name="pressNum">The press number where the job is scheduled.</param>
+        /// <param name="pressNum">The press number where the jobs are located.</param>
         /// <exception cref="InvalidOperationException">Thrown when the previous job cannot be found in the database.</exception>
+        /// <remarks>
+        /// The method will skip adjustment if:
+        /// - Current position is less than or equal to 0 or previous position is less than 0
+        /// - The gap between positions is 1 or less (no adjustment needed)
+        /// - Previous job identifiers are null or whitespace
+        /// </remarks>
         public void AdjustPreviousJobIfNeeded(
             int currentPosition,
             int previousPosition,
@@ -184,17 +195,21 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Adjusts the production order of the previous job when moving backward in the sequence.
-        /// This handles the reverse scenario where the previous position is greater than the current position,
-        /// and a gap exists that needs to be closed. The previous job's production order is set to one less than the current position.
-        /// This operation only executes when the reverse gap between positions is greater than 1.
+        /// Adjusts the production order of the previous job when it needs to move backward in the sequence.
+        /// This method handles cases where the previous position is greater than the current position and a gap exists.
         /// </summary>
-        /// <param name="currentPosition">The current position in the production sequence.</param>
-        /// <param name="previousPosition">The previous position in the production sequence.</param>
+        /// <param name="currentPosition">The position of the current job. Must be greater than 0.</param>
+        /// <param name="previousPosition">The position of the previous job. Must be greater than 0.</param>
         /// <param name="previousSoNum">The sales order number of the previous job.</param>
         /// <param name="previousDie">The die identifier of the previous job.</param>
-        /// <param name="pressNum">The press number where the job is scheduled.</param>
+        /// <param name="pressNum">The press number where the jobs are located.</param>
         /// <exception cref="InvalidOperationException">Thrown when the previous job cannot be found in the database.</exception>
+        /// <remarks>
+        /// The method will skip adjustment if:
+        /// - Either position is less than or equal to 0
+        /// - The reverse gap between positions is 1 or less (no adjustment needed)
+        /// - Previous job identifiers are null or whitespace
+        /// </remarks>
         public void AdjustPreviousJobIfNeededNegative(
           int currentPosition,
           int previousPosition,
@@ -250,14 +265,20 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Shifts production orders upward for all jobs on a specific press that have a production order 
-        /// greater than or equal to the specified production order, excluding the specified job.
-        /// This creates space in the production sequence for job insertion or reordering.
+        /// Shifts all production orders up by one for jobs on a specific press that have a production order 
+        /// greater than or equal to the specified value, excluding the job identified by the provided sales order and die.
         /// </summary>
-        /// <param name="pressNum">The press number to shift production orders for.</param>
-        /// <param name="productionOrderText">The production order value as text, which will be parsed to an integer.</param>
+        /// <param name="pressNum">The press number where the jobs are located. Must be greater than 0.</param>
+        /// <param name="productionOrderText">The production order threshold as a string. Must be parseable as an integer.</param>
         /// <param name="soNum">The sales order number of the job to exclude from the shift.</param>
         /// <param name="die">The die identifier of the job to exclude from the shift.</param>
+        /// <remarks>
+        /// The method will skip the shift if:
+        /// - Press number is less than or equal to 0
+        /// - Production order text cannot be parsed as an integer
+        /// - Sales order number or die identifier is null or whitespace
+        /// This operation is useful when inserting a job into the production sequence.
+        /// </remarks>
         public void ShiftMatchingProductionOrdersUp(
               int pressNum,
               string productionOrderText,

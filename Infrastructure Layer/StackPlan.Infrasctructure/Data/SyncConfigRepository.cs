@@ -6,8 +6,21 @@ using System.Data.SqlClient;
 
 namespace StackPlan.Infrasctructure.Data
 {
+    /// <summary>
+    /// Repository for managing synchronization configuration operations including application locks and last run timestamps.
+    /// </summary>
     public sealed class SyncConfigRepository : ISyncConfigRepository
     {
+        /// <summary>
+        /// Acquires an exclusive application-level lock for the specified resource to prevent concurrent access.
+        /// </summary>
+        /// <param name="conn">The SQL connection to use for the lock operation.</param>
+        /// <param name="tx">The SQL transaction within which the lock will be held.</param>
+        /// <param name="resourceKey">The unique identifier for the resource to lock. Maximum length is 255 characters.</param>
+        /// <param name="lockTimeoutMs">The maximum time in milliseconds to wait for the lock before timing out.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="conn"/> or <paramref name="tx"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="resourceKey"/> is null, empty, or whitespace.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when unable to acquire the application lock for the specified resource.</exception>
         public void AcquireExclusiveAppLock(SqlConnection conn, SqlTransaction tx, string resourceKey, int lockTimeoutMs) {
             if (conn == null)
             {
@@ -39,6 +52,17 @@ namespace StackPlan.Infrasctructure.Data
             }
         }
 
+        /// <summary>
+        /// Retrieves the last run date for a synchronization process identified by the specified key.
+        /// </summary>
+        /// <param name="conn">The SQL connection to use for the query.</param>
+        /// <param name="tx">The SQL transaction within which the query will execute.</param>
+        /// <param name="syncKey">The unique identifier for the synchronization process. Maximum length is 100 characters.</param>
+        /// <returns>
+        /// The last run date if found; otherwise, null if no record exists or the value is null in the database.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="conn"/> or <paramref name="tx"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="syncKey"/> is null, empty, or whitespace.</exception>
         public DateTime? GetLastRunDate(SqlConnection conn, SqlTransaction tx, string syncKey) {
             if (conn == null)
             {
@@ -66,6 +90,15 @@ namespace StackPlan.Infrasctructure.Data
             }
         }
 
+        /// <summary>
+        /// Updates or inserts the last run date for a synchronization process identified by the specified key.
+        /// </summary>
+        /// <param name="conn">The SQL connection to use for the operation.</param>
+        /// <param name="tx">The SQL transaction within which the operation will execute.</param>
+        /// <param name="syncKey">The unique identifier for the synchronization process. Maximum length is 100 characters.</param>
+        /// <param name="lastRun">The timestamp to record as the last run date.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="conn"/> or <paramref name="tx"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="syncKey"/> is null, empty, or whitespace.</exception>
         public void UpsertLastRun(SqlConnection conn, SqlTransaction tx, string syncKey, DateTime lastRun) {
             if (conn == null)
             {

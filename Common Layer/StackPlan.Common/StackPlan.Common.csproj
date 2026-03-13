@@ -44,6 +44,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Application\Interfaces\IAppDbSettings.cs" />
+    <Compile Include="Data\DataIsolationLevel.cs" />
     <Compile Include="Data\SqlCommandHelper.cs" />
     <Compile Include="Data\SqlParameterMapper.cs" />
     <Compile Include="Infrasctructure\Configuration\AppDbSettings.cs" />

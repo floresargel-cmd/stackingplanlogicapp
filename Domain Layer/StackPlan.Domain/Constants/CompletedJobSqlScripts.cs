@@ -1,134 +1,88 @@
 ﻿namespace StackPlan.Domain.Constants
 {
     /// <summary>
-    /// Contains SQL script constants for managing completed job operations.
-    /// Provides queries for retrieving, checking existence, and updating completed job records
-    /// from APEX press job databases and EPICS production systems.
+    /// Contains SQL script constants for querying and processing completed production jobs.
     /// </summary>
     public static class CompletedJobSqlScripts
     {
         /// <summary>
-        /// Retrieves all completed jobs for the current date from both press systems (SAE01PRESS01 and SAE01PRESS02).
-        /// Joins Press_Job, Saw_Job, and WorkOrder tables to gather comprehensive job information.
-        /// Results are ordered by completion date in descending order.
+        /// SQL query to retrieve completed jobs for the current date from both press database servers.
+        /// Combines results from SAE01PRESS02 and SAE01PRESS01 APEX databases, joining Press_Job, 
+        /// Saw_Job, and EPICS WorkOrder tables. Returns jobs that started today and have a completed date.
         /// </summary>
         /// <remarks>
-        /// Returns the following columns:
-        /// <list type="bullet">
-        /// <item><description>SONum - Sales Order Number</description></item>
-        /// <item><description>SOItemNum - Sales Order Item Number</description></item>
-        /// <item><description>Lot - Lot Number</description></item>
-        /// <item><description>Start_Time - Job start timestamp</description></item>
-        /// <item><description>Completed_Dt - Job completion timestamp</description></item>
-        /// <item><description>SchedDt - Scheduled date</description></item>
-        /// <item><description>DieNum - Die number</description></item>
-        /// <item><description>CopyNum - Copy number</description></item>
-        /// <item><description>neSoNum - Concatenated SO identifier (SONum-SOItemNum-Lot)</description></item>
-        /// <item><description>Press - Press identifier</description></item>
-        /// </list>
-        /// Filters:
-        /// <list type="bullet">
-        /// <item><description>Only jobs started today (compared by date)</description></item>
-        /// <item><description>Only jobs with a completed date (non-null Completed_Dt)</description></item>
-        /// </list>
+        /// Returns columns:
+        /// - NeSoNum: Concatenated string of SONum, SOItemNum, and Lot separated by hyphens
+        /// - DieNum: The die number associated with the job
+        /// - Press: The press number where the job was executed
         /// </remarks>
-        public const string SelectCompletedJobsToday = @"
-            SELECT 
-                ewo.SONum,
-                ewo.SOItemNum,
-                ewo.Lot,
-                pj.Start_Time,
-                sj.Completed_Dt,
-                ewo.SchedDt,
-                ewo.DieNum,
-                ewo.CopyNum,
-                CONCAT(
-                    CAST(ewo.SONum AS VARCHAR(100)) COLLATE Latin1_General_CI_AS,
-                    '-',
-                    CAST(ewo.SOItemNum AS VARCHAR(100)) COLLATE Latin1_General_CI_AS,
-                    '-',
-                    CAST(ewo.Lot AS VARCHAR(100)) COLLATE Latin1_General_CI_AS
-                ) AS neSoNum,
-                ewo.Press
-            FROM SAE01PRESS02.APEX.dbo.Press_Job pj
-            INNER JOIN SAE01PRESS02.APEX.dbo.Saw_Job sj
-                ON pj.ID = sj.Press_Job_ID
-            INNER JOIN EPICS.foy.WorkOrder ewo
-                ON ewo.SONum = sj.SONum
-               AND ewo.SOItemNum = sj.SOItemNum
-               AND ewo.Lot = sj.Lot
-            WHERE CAST(pj.Start_Time AS DATE) = CAST(GETDATE() AS DATE)
-              AND sj.Completed_Dt IS NOT NULL
+        public const string SelectCompletedJobsForToday = @"
+SELECT 
+    CONCAT(
+        CAST(ewo.SONum AS VARCHAR(100)) COLLATE Latin1_General_CI_AS,
+        '-',
+        CAST(ewo.SOItemNum AS VARCHAR(100)) COLLATE Latin1_General_CI_AS,
+        '-',
+        CAST(ewo.Lot AS VARCHAR(100)) COLLATE Latin1_General_CI_AS
+    ) AS NeSoNum,
+    CAST(ewo.DieNum AS VARCHAR(50)) AS DieNum,
+    CAST(ewo.Press AS INT) AS Press
+FROM SAE01PRESS02.APEX.dbo.Press_Job pj
+INNER JOIN SAE01PRESS02.APEX.dbo.Saw_Job sj
+    ON pj.ID = sj.Press_Job_ID
+INNER JOIN EPICS.foy.WorkOrder ewo
+    ON ewo.SONum = sj.SONum
+   AND ewo.SOItemNum = sj.SOItemNum
+   AND ewo.Lot = sj.Lot
+WHERE CAST(pj.Start_Time AS DATE) = CAST(GETDATE() AS DATE)
+  AND sj.Completed_Dt IS NOT NULL
 
-            UNION
+UNION
 
-            SELECT 
-                ewo.SONum,
-                ewo.SOItemNum,
-                ewo.Lot,
-                pj.Start_Time,
-                sj.Completed_Dt,
-                ewo.SchedDt,
-                ewo.DieNum,
-                ewo.CopyNum,
-                CONCAT(
-                    CAST(ewo.SONum AS VARCHAR(100)) COLLATE Latin1_General_CI_AS,
-                    '-',
-                    CAST(ewo.SOItemNum AS VARCHAR(100)) COLLATE Latin1_General_CI_AS,
-                    '-',
-                    CAST(ewo.Lot AS VARCHAR(100)) COLLATE Latin1_General_CI_AS
-                ) AS neSoNum,
-                ewo.Press
-            FROM SAE01PRESS01.APEX.dbo.Press_Job pj
-            INNER JOIN SAE01PRESS01.APEX.dbo.Saw_Job sj
-                ON pj.ID = sj.Press_Job_ID
-            INNER JOIN EPICS.foy.WorkOrder ewo
-                ON ewo.SONum = sj.SONum
-               AND ewo.SOItemNum = sj.SOItemNum
-               AND ewo.Lot = sj.Lot
-            WHERE CAST(pj.Start_Time AS DATE) = CAST(GETDATE() AS DATE)
-              AND sj.Completed_Dt IS NOT NULL
-
-            ORDER BY Completed_Dt DESC;";
+SELECT 
+    CONCAT(
+        CAST(ewo.SONum AS VARCHAR(100)) COLLATE Latin1_General_CI_AS,
+        '-',
+        CAST(ewo.SOItemNum AS VARCHAR(100)) COLLATE Latin1_General_CI_AS,
+        '-',
+        CAST(ewo.Lot AS VARCHAR(100)) COLLATE Latin1_General_CI_AS
+    ) AS NeSoNum,
+    CAST(ewo.DieNum AS VARCHAR(50)) AS DieNum,
+    CAST(ewo.Press AS INT) AS Press
+FROM SAE01PRESS01.APEX.dbo.Press_Job pj
+INNER JOIN SAE01PRESS01.APEX.dbo.Saw_Job sj
+    ON pj.ID = sj.Press_Job_ID
+INNER JOIN EPICS.foy.WorkOrder ewo
+    ON ewo.SONum = sj.SONum
+   AND ewo.SOItemNum = sj.SOItemNum
+   AND ewo.Lot = sj.Lot
+WHERE CAST(pj.Start_Time AS DATE) = CAST(GETDATE() AS DATE)
+  AND sj.Completed_Dt IS NOT NULL;";
 
         /// <summary>
-        /// Checks if a completed job record exists in the epicsproduction2 table
-        /// based on the combination of die number, press number, and sales order number.
-        /// Returns the count of matching records (0 or 1 expected).
+        /// SQL script to create a temporary table for storing completed job information.
+        /// The table structure matches the output of <see cref="SelectCompletedJobsForToday"/>.
         /// </summary>
-        /// <remarks>
-        /// Parameters:
-        /// <list type="bullet">
-        /// <item><description>@DieNum - Die number to search for</description></item>
-        /// <item><description>@Press - Press number to search for</description></item>
-        /// <item><description>@NeSoNum - Concatenated sales order identifier (format: SONum-SOItemNum-Lot)</description></item>
-        /// </list>
-        /// </remarks>
-        public const string CheckEpicsProduction2ExistsByCompletedKey = @"
-            SELECT COUNT(1)
-            FROM dbo.epicsproduction2
-            WHERE die = @DieNum
-              AND pressnum = @Press
-              AND sonum = @NeSoNum;";
+        public const string CreateTempCompletedJobsTable = @"
+CREATE TABLE #CompletedJobs
+(
+    NeSoNum NVARCHAR(100) NOT NULL,
+    DieNum NVARCHAR(50) NOT NULL,
+    Press INT NOT NULL
+);";
 
         /// <summary>
-        /// Updates the status of a completed job in the epicsproduction2 table.
-        /// Identifies the record by die number, press number, and sales order number.
+        /// SQL script to update production order status to completed (status = 5) in the 
+        /// epicsProduction2 table based on matching records in the #CompletedJobs temporary table.
+        /// Matches are determined by sales order number (sonum), die number (die), and press number (pressnum).
         /// </summary>
-        /// <remarks>
-        /// Parameters:
-        /// <list type="bullet">
-        /// <item><description>@Status - New status value to set</description></item>
-        /// <item><description>@DieNum - Die number identifying the record</description></item>
-        /// <item><description>@Press - Press number identifying the record</description></item>
-        /// <item><description>@NeSoNum - Concatenated sales order identifier (format: SONum-SOItemNum-Lot)</description></item>
-        /// </list>
-        /// </remarks>
-        public const string UpdateEpicsProduction2CompletedStatus = @"
-            UPDATE dbo.epicsproduction2
-            SET status = @Status
-            WHERE die = @DieNum
-              AND pressnum = @Press
-              AND sonum = @NeSoNum;";
+        public const string UpdateTargetRowsFromTempTable = @"
+UPDATE ep
+SET ep.status = 5
+FROM [StackPlan].[dbo].[epicsProduction2] ep
+INNER JOIN #CompletedJobs cj
+    ON ep.sonum = cj.NeSoNum
+   AND ep.die = cj.DieNum
+   AND ep.pressnum = cj.Press;";
     }
 }

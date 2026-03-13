@@ -1,23 +1,20 @@
 ﻿namespace StackPlan.Application.Abstraction
 {
     /// <summary>
-    /// Service interface for managing production order adjustments and position changes.
-    /// Handles the logic for adjusting production orders when positions change on a press,
-    /// including shifting and reordering operations.
+    /// Defines service operations for adjusting production orders and managing job positions within a press schedule.
     /// </summary>
     public interface IProductionOrderAdjustmentService
     {
         /// <summary>
-        /// Adjusts a production order when it moves from one position to another.
-        /// Handles both the previous and current production order information.
+        /// Adjusts a production order by updating its position and related information based on previous and current states.
         /// </summary>
-        /// <param name="previousPosition">The original position of the production order.</param>
-        /// <param name="currentPosition">The new position of the production order.</param>
-        /// <param name="previousSoNum">The sales order number from the previous position.</param>
-        /// <param name="previousDie">The die identifier from the previous position.</param>
-        /// <param name="currentSoNum">The sales order number for the current position.</param>
-        /// <param name="currentDie">The die identifier for the current position.</param>
-        /// <param name="pressNum">The press number where the adjustment is being made.</param>
+        /// <param name="previousPosition">The previous position of the production order in the schedule.</param>
+        /// <param name="currentPosition">The current position of the production order in the schedule.</param>
+        /// <param name="previousSoNum">The previous sales order number associated with the production order.</param>
+        /// <param name="previousDie">The previous die identifier associated with the production order.</param>
+        /// <param name="currentSoNum">The current sales order number associated with the production order.</param>
+        /// <param name="currentDie">The current die identifier associated with the production order.</param>
+        /// <param name="pressNum">The press number where the production order is scheduled.</param>
         void AdjustProductionOrder(
             int previousPosition,
             int currentPosition,
@@ -28,14 +25,13 @@
             int pressNum);
 
         /// <summary>
-        /// Conditionally adjusts a previous job when a production order position changes.
-        /// This method handles upward position movements (positive direction).
+        /// Adjusts the previous job if needed when a position change occurs (positive position shift).
         /// </summary>
-        /// <param name="currentPosition">The new position of the production order.</param>
-        /// <param name="previousPosition">The original position of the production order.</param>
+        /// <param name="currentPosition">The current position in the schedule.</param>
+        /// <param name="previousPosition">The previous position in the schedule.</param>
         /// <param name="previousSoNum">The sales order number of the previous job.</param>
         /// <param name="previousDie">The die identifier of the previous job.</param>
-        /// <param name="pressNum">The press number where the adjustment is being made.</param>
+        /// <param name="pressNum">The press number where the job is scheduled.</param>
         void AdjustPreviousJobIfNeeded(
            int currentPosition,
            int previousPosition,
@@ -44,14 +40,13 @@
            int pressNum);
 
         /// <summary>
-        /// Conditionally adjusts a previous job when a production order position changes.
-        /// This method handles downward position movements (negative direction).
+        /// Adjusts the previous job if needed when a position change occurs (negative position shift).
         /// </summary>
-        /// <param name="currentPosition">The new position of the production order.</param>
-        /// <param name="previousPosition">The original position of the production order.</param>
+        /// <param name="currentPosition">The current position in the schedule.</param>
+        /// <param name="previousPosition">The previous position in the schedule.</param>
         /// <param name="previousSoNum">The sales order number of the previous job.</param>
         /// <param name="previousDie">The die identifier of the previous job.</param>
-        /// <param name="pressNum">The press number where the adjustment is being made.</param>
+        /// <param name="pressNum">The press number where the job is scheduled.</param>
         void AdjustPreviousJobIfNeededNegative(
           int currentPosition,
           int previousPosition,
@@ -60,11 +55,10 @@
           int pressNum);
 
         /// <summary>
-        /// Shifts all matching production orders up by one position on the specified press.
-        /// This is typically used when a production order is removed or repositioned.
+        /// Shifts all matching production orders up in the schedule based on the specified criteria.
         /// </summary>
-        /// <param name="pressNum">The press number where the shift operation occurs.</param>
-        /// <param name="productionOrderText">The production order text to match against.</param>
+        /// <param name="pressNum">The press number to filter production orders.</param>
+        /// <param name="productionOrderText">The production order text identifier to match.</param>
         /// <param name="soNum">The sales order number to match.</param>
         /// <param name="die">The die identifier to match.</param>
         void ShiftMatchingProductionOrdersUp(

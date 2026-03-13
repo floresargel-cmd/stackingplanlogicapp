@@ -26,24 +26,5 @@ namespace StackPlan.Application.Abstraction
         /// </list>
         /// </remarks>
         void UpdateCurrentBasketShiftStatus(CurrentBasketShiftStatusRequest request);
-
-        /// <summary>
-        /// Updates production data from basket information, including total quantity and basket quantities.
-        /// Processes previous basket data and updates the corresponding production records, marking prior jobs as completed.
-        /// </summary>
-        /// <param name="request">The request containing production data from basket including press server details, basket identifiers, and previous job information.</param>
-        /// <exception cref="System.ArgumentNullException">Thrown when <paramref name="request"/> is null.</exception>
-        /// <exception cref="System.InvalidOperationException">Thrown when no previous job row was updated.</exception>
-        /// <remarks>
-        /// The update is skipped if:
-        /// <list type="bullet">
-        /// <item><description>Current basket matches the previous basket</description></item>
-        /// <item><description>Previous basket or layer ID is invalid</description></item>
-        /// <item><description>Previous die or position is invalid</description></item>
-        /// <item><description>Previous sales order number is missing</description></item>
-        /// </list>
-        /// </remarks>
-        void UpdateProductionFromBasket(ProductionFromBasketRequest request);
-
     }
 }
