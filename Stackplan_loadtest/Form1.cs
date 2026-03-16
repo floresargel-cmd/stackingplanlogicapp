@@ -12,6 +12,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
+using System.Diagnostics;
 using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,49 +31,76 @@ public partial class Form1 : Form
     }
 
     private Task RunOnUiThreadAsync(Action action) {
-        if (action == null)
+        if (InvokeRequired)
         {
-            throw new ArgumentNullException(nameof(action));
-        }
+            TaskCompletionSource<bool> tcs = new();
 
-        if (IsDisposed || Disposing)
-        {
-            return Task.CompletedTask;
-        }
-
-        if (!InvokeRequired)
-        {
-            action();
-            return Task.CompletedTask;
-        }
-
-        TaskCompletionSource<bool> tcs = new();
-
-        _ = BeginInvoke(new Action(() =>
-        {
-            try
+            _ = BeginInvoke(new Action(() =>
             {
-                if (!IsDisposed && !Disposing)
+                try
                 {
                     action();
+                    tcs.SetResult(true);
                 }
+                catch (Exception ex)
+                {
+                    tcs.SetException(ex);
+                }
+            }));
 
-                tcs.SetResult(true);
-            }
-            catch (Exception ex)
-            {
-                tcs.SetException(ex);
-            }
-        }));
+            return tcs.Task;
+        }
 
-        return tcs.Task;
-    }
-
-    private Task RunMasterLoadAsync() {
-        _ = RunBtnLoadDataAsync();
+        action();
         return Task.CompletedTask;
     }
 
+    private async Task RunMasterLoadAsync() {
+        await RunBtnLoadDataAsync();
+
+    }
+
+    private async Task ExecuteWorkflowStepAsync(
+        string stepName,
+        int stepIndex,
+        Func<CancellationToken, Task> stepAction,
+        CancellationToken cancellationToken) {
+        if (stepAction == null)
+        {
+            throw new ArgumentNullException(nameof(stepAction));
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        Stopwatch stopwatch = Stopwatch.StartNew();
+
+        _logger.Info($"[WORKFLOW] STEP {stepIndex:D2} STARTED -> {stepName}");
+
+        try
+        {
+            // Update UI progress
+            await RunOnUiThreadAsync(() =>
+            {
+                progressBar1.Value = Math.Min(stepIndex, progressBar1.Maximum);
+                label43.Text = $"Running Step {stepIndex}";
+
+            });
+
+            // Execute the actual step
+            await stepAction(cancellationToken);
+
+            stopwatch.Stop();
+
+            _logger.Info($"[WORKFLOW] STEP {stepIndex:D2} COMPLETED -> {stepName} (Duration: {stopwatch.Elapsed})");
+        }
+        catch (Exception ex)
+        {
+            stopwatch.Stop();
+
+            _logger.Error($"[WORKFLOW] STEP {stepIndex:D2} FAILED -> {stepName} after {stopwatch.Elapsed}", ex);
+            throw;
+        }
+    }
 
     private Task SetWorkflowStatusAsync(string status, int min, int max, int value) {
         return RunOnUiThreadAsync(() =>
@@ -87,6 +115,7 @@ public partial class Form1 : Form
 
     private async Task RunAutoWorkflowAsync(CancellationToken cancellationToken = default) {
         _logger.Info("****************************** Starting auto-run workflow ******************************");
+
         if (_isAutoRunInProgress)
         {
             _logger.Info("Auto-run skipped because a run is already in progress.");
@@ -99,78 +128,91 @@ public partial class Form1 : Form
 
             if (!await AreAllDatabasesAvailableAsync())
             {
-                await SetWorkflowStatusAsync("Database available.", 0, 34, 0);
+                await SetWorkflowStatusAsync("Database unavailable.", 0, 34, 0);
                 return;
             }
 
-            await RunOnUiThreadAsync(async () => { await SetWorkflowStatusAsync("Database available.", 0, 34, 0); });
+            await SetWorkflowStatusAsync("Database available.", 0, 34, 0);
 
-            await ExecuteUiStepAsync(RunMasterLoadAsync, 0, cancellationToken);
+            // Step 0
+            await ExecuteWorkflowStepAsync(
+                stepName: "RunMasterLoadAsync",
+                stepIndex: 0,
+                stepAction: _ => RunMasterLoadAsync(),
+                cancellationToken: cancellationToken);
 
-            List<Func<Task>> steps =
+            WorkflowStep[] steps =
             [
-                () => ExecuteUiStepAsync(RunLoadButton17Async, 1, cancellationToken),
-                () => ExecuteUiStepAsync(BtnStartP2Async, 2, cancellationToken),
-                () => ExecuteUiStepAsync(Button18Async, 3, cancellationToken),
-                () => ExecuteUiStepAsync(Button40Async, 4, cancellationToken),
-                () => ExecuteUiStepAsync(Button6Async, 5, cancellationToken),
-                () => ExecuteUiStepAsync(Button7Async, 6, cancellationToken),
-                () => ExecuteUiStepAsync(Button8Async, 7, cancellationToken),
-                () => ExecuteUiStepAsync(Button9Async, 8, cancellationToken),
-                () => ExecuteUiStepAsync(Button10Async, 9, cancellationToken),
-                () => ExecuteUiStepAsync(Button11Async, 10, cancellationToken),
-                () => ExecuteUiStepAsync(Button12Async, 11, cancellationToken),
-                () => ExecuteUiStepAsync(Button15Async, 12, cancellationToken),
-                () => ExecuteUiStepAsync(Button16Async, 13, cancellationToken),
-                () => ExecuteUiStepAsync(Button21Async, 14, cancellationToken),
-                () => ExecuteUiStepAsync(Button24Async, 15, cancellationToken),
-                () => ExecuteUiStepAsync(Button25Async, 16, cancellationToken),
-                () => ExecuteUiStepAsync(Button26Async, 17, cancellationToken),
-                () => ExecuteUiStepAsync(Button28Async, 18, cancellationToken),
-                () => ExecuteUiStepAsync(Button31Async, 19, cancellationToken),
-                () => ExecuteUiStepAsync(Button33Async, 20, cancellationToken),
-                () => ExecuteUiStepAsync(Button36Async, 21, cancellationToken),
-                () => ExecuteUiStepAsync(Button29Async, 22, cancellationToken),
-                () => ExecuteUiStepAsync(Button34Async, 23, cancellationToken),
-                () => ExecuteUiStepAsync(Button35Async, 24, cancellationToken),
-                () => ExecuteUiStepAsync(RunLoadStepButton32, 25, cancellationToken),
-                () => ExecuteUiStepAsync(Button37Async, 26, cancellationToken),
-                () => ExecuteUiStepAsync(Button38Async, 27, cancellationToken),
-                () => ExecuteUiStepAsync(Button39Async, 28, cancellationToken),
-                () => ExecuteUiStepAsync(Button14Async, 29, cancellationToken),
-                () => ExecuteUiStepAsync(Button23Async, 30, cancellationToken)
+                new("RunLoadButton17Async", 1, _ => RunLoadButton17Async()),
+            new("BtnStartP2Async",       2, _ => BtnStartP2Async()),
+            new("Button18Async",         3, _ => Button18Async()),
+            new("Button40Async",         4, _ => Button40Async()),
+            new("Button6Async",          5, _ => Button6Async()),
+            new("Button7Async",          6, _ => Button7Async()),
+            new("Button8Async",          7, _ => Button8Async()),
+            new("Button9Async",          8, _ => Button9Async()),
+            new("Button10Async",         9, _ => Button10Async()),
+            new("Button11Async",        10, _ => Button11Async()),
+            new("Button12Async",        11, _ => Button12Async()),
+            new("Button15Async",        12, _ => Button15Async()),
+            new("Button16Async",        13, _ => Button16Async()),
+            new("Button18Async",        14, _ => Button18Async()),
+            new("Button21Async",        15, _ => Button21Async()),
+            new("Button24Async",        16, _ => Button24Async()),
+            new("Button25Async",        17, _ => Button25Async()),
+            new("Button26Async",        18, _ => Button26Async()),
+            new("Button28Async",        19, _ => Button28Async()),
+            new("Button31Async",        20, _ => Button31Async()),
+            new("Button33Async",        21, _ => Button33Async()),
+            new("Button36Async",        22, _ => Button36Async()),
+            new("Button16Async",        23, _ => Button16Async()),
+            new("RunLoadButton17Async", 24, _ => RunLoadButton17Async()),
+            new("Button29Async",        25, _ => Button29Async()),
+            new("Button34Async",        26, _ => Button34Async()),
+            new("Button35Async",        27, _ => Button35Async()),
+            new("RunLoadStepButton32",  28, _ => RunLoadStepButton32()),
+            new("Button37Async",        29, _ => Button37Async()),
+            new("Button38Async",        30, _ => Button38Async()),
+            new("Button39Async",        31, _ => Button39Async()),
+            new("Button14Async",        32, _ => Button14Async()),
+            new("Button23Async",        33, _ => Button23Async()),
+            new("Button16Async",        34, _ => Button16Async())
             ];
 
-            foreach (Func<Task> step in steps)
+            foreach (WorkflowStep step in steps)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await step();
+
+                await ExecuteWorkflowStepAsync(
+                    stepName: step.Name,
+                    stepIndex: step.Index,
+                    stepAction: step.Action,
+                    cancellationToken: cancellationToken);
+
                 await Task.Delay(100, cancellationToken);
             }
 
-            await RunOnUiThreadAsync(() => { progressBar1.Value = 0; });
+            await RunOnUiThreadAsync(() =>
+            {
+                progressBar1.Value = 0;
+
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.Info("Auto-run workflow was cancelled.");
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Auto-run workflow failed.", ex);
+            throw;
         }
         finally
         {
             _isAutoRunInProgress = false;
+            _logger.Info("****************************** Auto-run workflow completed ******************************");
         }
-
-        _logger.Info("****************************** Auto-run workflow completed ******************************");
-    }
-
-    private async Task ExecuteUiStepAsync(Func<Task> action, int stepNumber, CancellationToken cancellationToken) {
-        if (action == null)
-        {
-            throw new ArgumentNullException(nameof(action));
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        await RunOnUiThreadAsync(() => { label43.Text = stepNumber.ToString(); });
-
-        await action();
-
-        await RunOnUiThreadAsync(() => { progressBar1.Value = Math.Min(stepNumber, progressBar1.Maximum); });
     }
 
     private async Task ClearStartPanelFieldsAsync() {
@@ -675,6 +717,8 @@ public partial class Form1 : Form
     private Task RunLoadButton17Async() {
         try
         {
+
+
             _logger.Info("Starting reorder of production orders and reset of baskets.");
             Cursor.Current = Cursors.WaitCursor;
             _productionOrderService.ReorderProductionOrdersAndResetBaskets();
@@ -693,6 +737,7 @@ public partial class Form1 : Form
         {
             _logger.Info("RunLoadStepButton17 process ended.");
             Cursor.Current = Cursors.Default;
+
         }
 
         return Task.CompletedTask;
@@ -768,11 +813,11 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void btnLoadData_Click(object sender, EventArgs e) {
+    private async void btnLoadData_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Manual load initiated by user.");
-            _ = RunBtnLoadDataAsync();
+            await RunBtnLoadDataAsync();
             _logger.Info("Manual load completed successfully.");
         }
         catch (Exception ex)
@@ -1344,12 +1389,12 @@ public partial class Form1 : Form
         }
     }
 
-    private Task BtnStartP2Async() {
+    private async Task BtnStartP2Async() {
         try
         {
             _logger.Info(
                 "Starting load of current and previous job information into start panel fields as requested by user.");
-            _ = RefreshStartPanelAsync();
+            await RefreshStartPanelAsync();
             _logger.Info("Finished loading current and previous job information into start panel fields successfully.");
         }
         catch (Exception ex)
@@ -1364,16 +1409,17 @@ public partial class Form1 : Form
         finally
         {
             _logger.Info("Load current and previous job information into start panel fields process ended.");
+
         }
 
-        return Task.CompletedTask;
+
     }
 
-    private void btnStartP2_Click(object sender, EventArgs e) {
+    private async void btnStartP2_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Start button clicked to load current and previous job information into start panel fields.");
-            _ = BtnStartP2Async();
+            await BtnStartP2Async();
             _logger.Info("Start button process completed successfully.");
             _ = MessageBox.Show(
                 "Start panel fields loaded successfully.",
@@ -1400,11 +1446,11 @@ public partial class Form1 : Form
         }
     }
 
-    private void button4_Click(object sender, EventArgs e) {
+    private async void button4_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Clearing start panel fields as requested by user.");
-            _ = ClearStartPanelFieldsAsync();
+            await ClearStartPanelFieldsAsync();
             _logger.Info("Start panel fields cleared successfully.");
         }
         catch (Exception ex)
@@ -1547,12 +1593,12 @@ public partial class Form1 : Form
     }
 
 
-    private void btnStartP1_Click(object sender, EventArgs e) {
+    private async void btnStartP1_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info(
                 "Start button 1 clicked to update production orders based on current and previous job information from start panel fields.");
-            _ = BtnStartP1Async();
+            await BtnStartP1Async();
             _logger.Info("Start button 1 process to update production orders completed successfully.");
         }
         catch (Exception ex)
@@ -1602,12 +1648,12 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button5_Click(object sender, EventArgs e) {
+    private async void button5_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info(
                 "Button 5 clicked to update quantities based on current and previous job information from start panel fields.");
-            _ = Button5Async();
+            await Button5Async();
             _ = MessageBox.Show(
                 "Quantities updated successfully.",
                 "Update Complete",
@@ -1676,6 +1722,7 @@ public partial class Form1 : Form
     private Task Button6Async() {
         try
         {
+
             _logger.Info(
                 "Adjusting production orders based on current and previous job positions from start panel fields.");
             AdjustProductionOrder(txtPpos1, txtCpos1, txtPrevJ1, txtdieP1, txtCurrJ1, txtDie1, 1);
@@ -1694,17 +1741,18 @@ public partial class Form1 : Form
         finally
         {
             _logger.Info("Finished attempt to adjust production orders based on current and previous job positions.");
+
         }
 
         return Task.CompletedTask;
     }
 
-    private void button6_Click(object sender, EventArgs e) {
+    private async void button6_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info(
                 "Button 6 clicked to adjust production orders based on current and previous job positions from start panel fields.");
-            _ = Button6Async();
+            await Button6Async();
             _ = MessageBox.Show(
                 "Production orders adjusted successfully if needed.",
                 "Adjustment Complete",
@@ -1839,12 +1887,12 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button7_Click(object sender, EventArgs e) {
+    private async void button7_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info(
                 "Button 7 clicked to adjust previous job production orders if needed based on current and previous job positions from start panel fields.");
-            _ = Button7Async();
+            await Button7Async();
             _ = MessageBox.Show(
                 "Previous job production orders adjusted successfully if needed.",
                 "Adjustment Complete",
@@ -1871,7 +1919,7 @@ public partial class Form1 : Form
         }
     }
 
-    private void LoadSawPanelData() {
+    private async void LoadSawPanelData() {
         if (Helper.ShouldLoadSawJob(txtLayerIDC2, txtLbasketC2, txtDie2))
         {
             Helper.PopulateSawJobFields(
@@ -1912,9 +1960,9 @@ public partial class Form1 : Form
                 txtTemperP1);
         }
 
-        _ = BtnStartP1Async();
-        _ = Button5Async();
-        _ = Button13Async();
+        await BtnStartP1Async();
+        await Button5Async();
+        await Button13Async();
     }
 
     private Task Button8Async() {
@@ -1950,12 +1998,12 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button8_Click(object sender, EventArgs e) {
+    private async void button8_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info(
                 "Button 8 clicked to adjust previous job production orders (negative adjustment) if needed based on current and previous job positions from start panel fields.");
-            _ = Button8Async();
+            await Button8Async();
             _logger.Info(
                 "Button 8 process to adjust previous job production orders (negative adjustment) based on current and previous job positions from start panel fields completed successfully.");
             _ = MessageBox.Show(
@@ -2062,12 +2110,12 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button9_Click(object sender, EventArgs e) {
+    private async void button9_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info(
                 "Button 9 clicked to update total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields.");
-            _ = Button9Async();
+            await Button9Async();
             _ = MessageBox.Show(
                 "Total quantities updated successfully where applicable.",
                 "Update Complete",
@@ -2143,13 +2191,13 @@ public partial class Form1 : Form
     private async Task RefreshStartPanelAsync() {
         _logger.Info("Loading current and previous job information into start panel fields.");
 
-        _ = ClearStartPanelFieldsAsync();
+        await ClearStartPanelFieldsAsync();
 
         StartPanelSnapshot snapshot = _startPanelOrchestrator.BuildSnapshot();
 
-        await RunOnUiThreadAsync(() =>
+        await RunOnUiThreadAsync(async () =>
         {
-            _ = ClearStartPanelFieldsAsync();
+            await ClearStartPanelFieldsAsync();
 
             txtCurrJ1.Text = snapshot.CurrentJob1 ?? string.Empty;
             txtPrevJ1.Text = snapshot.PreviousJob1 ?? string.Empty;
@@ -2176,7 +2224,7 @@ public partial class Form1 : Form
         _logger.Info("Successfully loaded current and previous job information into start panel fields.");
     }
 
-    private Task Button10Async() {
+    private async Task Button10Async() {
         try
         {
             try
@@ -2201,7 +2249,7 @@ public partial class Form1 : Form
                     txtPsawQTY2,
                     2);
 
-                _ = RefreshStartPanelAsync();
+                await RefreshStartPanelAsync();
 
                 _logger.Info("Finished inserting previous jobs if missing.");
             }
@@ -2232,14 +2280,13 @@ public partial class Form1 : Form
                 "Finished attempt to insert previous jobs if missing based on current and previous job information.");
         }
 
-        return Task.CompletedTask;
     }
 
-    private void button10_Click(object sender, EventArgs e) {
+    private async void button10_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Button 10 clicked to insert previous jobs if missing based on current start panel state.");
-            _ = Button10Async();
+            await Button10Async();
             _logger.Info(
                 "Button 10 process to insert previous jobs if missing based on current start panel state completed successfully.");
             _ = MessageBox.Show(
@@ -2302,7 +2349,7 @@ public partial class Form1 : Form
         }
     }
 
-    private Task Button11Async() {
+    private async Task Button11Async() {
         try
         {
             _logger.Info("Inserting missing current jobs if previous jobs exist based on start panel fields.");
@@ -2327,7 +2374,7 @@ public partial class Form1 : Form
                 txtCsawQTY2,
                 2);
 
-            _ = RefreshStartPanelAsync();
+            await RefreshStartPanelAsync();
         }
         catch (Exception ex)
         {
@@ -2346,16 +2393,16 @@ public partial class Form1 : Form
                 "Finished attempt to insert missing current jobs if previous jobs exist based on start panel fields.");
         }
 
-        return Task.CompletedTask;
+
     }
 
 
-    private void button11_Click(object sender, EventArgs e) {
+    private async void button11_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info(
                 "Button 11 clicked to insert missing current jobs if previous jobs exist based on start panel fields.");
-            _ = Button11Async();
+            await Button11Async();
             _logger.Info(
                 "Button 11 process to insert missing current jobs if previous jobs exist based on start panel fields completed successfully.");
             _ = MessageBox.Show(
@@ -2487,12 +2534,12 @@ public partial class Form1 : Form
         }
     }
 
-    private void button12_Click(object sender, EventArgs e) {
+    private async void button12_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info(
                 "Button 12 clicked to insert both current and previous jobs if both are missing based on start panel fields.");
-            _ = Button12Async();
+            await Button12Async();
             _logger.Info(
                 "Button 12 process to insert both current and previous jobs if both are missing based on start panel fields completed successfully.");
             _ = MessageBox.Show(
@@ -2562,11 +2609,11 @@ public partial class Form1 : Form
         }
     }
 
-    private void button13_Click(object sender, EventArgs e) {
+    private async void button13_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Button 13 clicked to load basket and layer identifiers for both presses.");
-            _ = Button13Async();
+            await Button13Async();
             _ = MessageBox.Show(
                 "Basket and layer information loaded successfully.",
                 "Load Complete",
@@ -2667,11 +2714,11 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button14_Click(object sender, EventArgs e) {
+    private async void button14_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Button 14 clicked to update previous production rows from basket information.");
-            _ = Button14Async();
+            await Button14Async();
             _ = MessageBox.Show(
                 "Previous production rows updated successfully from basket information where applicable.",
                 "Update Complete",
@@ -2732,7 +2779,7 @@ public partial class Form1 : Form
         }
     }
 
-    private Task Button15Async() {
+    private async Task Button15Async() {
 
         try
         {
@@ -2759,7 +2806,7 @@ public partial class Form1 : Form
                 txtLayerIDC2);
 
 
-            _ = BtnStartP2Async();
+            await BtnStartP2Async();
 
             _logger.Info("Finished current basket shift status update.");
         }
@@ -2773,15 +2820,15 @@ public partial class Form1 : Form
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
         }
-        return Task.CompletedTask;
+
     }
 
-    private void button15_Click(object sender, EventArgs e) {
+    private async void button15_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info(
                 "Button 15 clicked to update current job statuses based on current basket information from start panel fields.");
-            _ = Button15Async();
+            await Button15Async();
             _logger.Info(
                 "Button 15 process to update current job statuses based on current basket information from start panel fields completed successfully.");
             _ = MessageBox.Show(
@@ -2832,11 +2879,11 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button16_Click(object sender, EventArgs e) {
+    private async void button16_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Button 16 clicked to mark user for update.");
-            _ = Button16Async();
+            await Button16Async();
             _logger.Info("Button 16 process to mark user for update completed successfully.");
             _ = MessageBox.Show(
                 "User marked for update successfully.",
@@ -2854,11 +2901,11 @@ public partial class Form1 : Form
         }
     }
 
-    private void button17_Click(object sender, EventArgs e) {
+    private async void button17_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Running load button 17 async process.");
-            _ = RunLoadButton17Async();
+            await RunLoadButton17Async();
             _logger.Info("Finished starting load button 17 async process.");
             _ = MessageBox.Show(
                 "Load process started. Please wait a few moments and check the log for progress.",
@@ -2884,6 +2931,7 @@ public partial class Form1 : Form
     private Task Button18Async() {
         try
         {
+
             _logger.Info("Loading SAW job data for both presses based on start panel fields.");
             LoadSawPanelData();
             _logger.Info("Finished loading SAW job data for both presses based on start panel fields.");
@@ -2901,16 +2949,17 @@ public partial class Form1 : Form
         finally
         {
             _logger.Info("Finished attempt to load SAW job data for both presses based on start panel fields.");
+
         }
 
         return Task.CompletedTask;
     }
 
-    private void button18_Click(object sender, EventArgs e) {
+    private async void button18_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Button 18 clicked to load SAW job data for both presses based on start panel fields.");
-            _ = Button18Async();
+            await Button18Async();
             _ = MessageBox.Show(
                 "SAW job data load process started. Please wait a few moments and check the log for progress.",
                 "Process Started",
@@ -3077,11 +3126,11 @@ public partial class Form1 : Form
         }
     }
 
-    private void button20_Click(object sender, EventArgs e) {
+    private async void button20_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Starting to load temper information from epicsProduction for current jobs of both presses.");
-            _ = Button20Async();
+            await Button20Async();
             _ = MessageBox.Show(
                 "Temper information load initiated. Please check the log for progress and results.",
                 "Load Initiated",
@@ -3190,12 +3239,12 @@ public partial class Form1 : Form
     }
 
 
-    private void button22_Click(object sender, EventArgs e) {
+    private async void button22_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info(
                 "Starting to update temper information for current jobs of both presses based on start panel fields.");
-            _ = Button20Async();
+            await Button20Async();
             _ = MessageBox.Show(
                 "Temper information update initiated. Please check the log for progress and results.",
                 "Update Initiated",
@@ -3294,12 +3343,12 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button21_Click(object sender, EventArgs e) {
+    private async void button21_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info(
                 "Starting to update onNextBasket values based on temper groups for current jobs of both presses.");
-            _ = Button21Async();
+            await Button21Async();
             _logger.Info(
                 "Finished starting update of onNextBasket values based on temper groups for current jobs of both presses.");
             _ = MessageBox.Show(
@@ -3359,11 +3408,11 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button23_Click(object sender, EventArgs e) {
+    private async void button23_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Starting to reset current job statuses if needed based on start panel fields.");
-            _ = Button23Async();
+            await Button23Async();
             _logger.Info(
                 "Finished starting process to reset current job statuses if needed based on start panel fields.");
             _ = MessageBox.Show(
@@ -3457,12 +3506,12 @@ public partial class Form1 : Form
         }
     }
 
-    private void button24_Click(object sender, EventArgs e) {
+    private async void button24_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info(
                 "Starting to load extrusion data for both presses and update production orders based on start panel fields.");
-            _ = Button24Async();
+            await Button24Async();
             _logger.Info(
                 "Finished starting process to load extrusion data for both presses and update production orders based on start panel fields.");
         }
@@ -3562,12 +3611,12 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button25_Click(object sender, EventArgs e) {
+    private async void button25_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info(
                 "Starting to update or insert records into epicsProduction2 for both presses based on extrusion data from start panel fields.");
-            _ = Button25Async();
+            await Button25Async();
             _logger.Info(
                 "Finished starting process to update or insert records into epicsProduction2 for both presses based on extrusion data from start panel fields.");
             _ = MessageBox.Show(
@@ -3649,12 +3698,12 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button26_Click(object sender, EventArgs e) {
+    private async void button26_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info(
                 "Starting to update total quantity in epicsProduction2 if less than SAW quantity for current jobs of both presses based on start panel fields.");
-            _ = Button26Async();
+            await Button26Async();
             _logger.Info(
                 "Finished starting process to update total quantity in epicsProduction2 based on start panel fields.");
             _ = MessageBox.Show(
@@ -3713,11 +3762,11 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button28_Click(object sender, EventArgs e) {
+    private async void button28_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Starting to apply die updates to profileCode based on start panel fields.");
-            _ = Button28Async();
+            await Button28Async();
             _logger.Info("Finished starting process to apply die updates to profileCode based on start panel fields.");
             _ = MessageBox.Show(
                 "Process to apply die updates has been initiated. Please check the log for progress and results.",
@@ -3771,11 +3820,11 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button29_Click(object sender, EventArgs e) {
+    private async void button29_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Starting to update production statuses based on start panel values.");
-            _ = Button29Async();
+            await Button29Async();
             _logger.Info("Finished starting process to update production statuses based on start panel values.");
             _ = MessageBox.Show(
                 "Process to update production statuses has been initiated. Please check the log for progress and results.",
@@ -3850,11 +3899,11 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button31_Click(object sender, EventArgs e) {
+    private async void button31_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Starting to update production orders for extrusion rows based on start panel fields.");
-            _ = Button31Async();
+            await Button31Async();
             _logger.Info(
                 "Finished starting process to update production orders for extrusion rows based on start panel fields.");
             _ = MessageBox.Show(
@@ -3878,11 +3927,11 @@ public partial class Form1 : Form
         }
     }
 
-    private void button32_Click(object sender, EventArgs e) {
+    private async void button32_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Starting to run load step for current jobs based on start panel fields.");
-            _ = RunLoadStepButton32();
+            await RunLoadStepButton32();
             _logger.Info("Finished starting load step for current jobs based on start panel fields.");
             _ = MessageBox.Show(
                 "Load step for current jobs has been initiated. Please check the log for progress and results.",
@@ -3953,11 +4002,11 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button33_Click(object sender, EventArgs e) {
+    private async void button33_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Starting to update lengths for current StackPlan jobs based on start panel fields.");
-            _ = Button33Async();
+            await Button33Async();
             _ = MessageBox.Show(
                 "Process to update lengths has been initiated. Please check the log for progress and results.",
                 "Process Initiated",
@@ -4036,16 +4085,16 @@ public partial class Form1 : Form
         });
     }
 
-    private Task Button34Async() {
+    private async Task Button34Async() {
         try
         {
             _logger.Info("Refreshing press list boxes with PCS totals by layer.");
 
-            _ = ClearPressListBoxAsync(1);
-            _ = ClearPressListBoxAsync(2);
+            await ClearPressListBoxAsync(1);
+            await ClearPressListBoxAsync(2);
 
-            _ = UpdatePressListBoxWithSumPcsByLayerAsync("SAE01PRESS01", txtLbasketC1, txtLayerIDC1, Lbpress1);
-            _ = UpdatePressListBoxWithSumPcsByLayerAsync("SAE01PRESS02", txtLbasketC2, txtLayerIDC2, Lbpress2);
+            await UpdatePressListBoxWithSumPcsByLayerAsync("SAE01PRESS01", txtLbasketC1, txtLayerIDC1, Lbpress1);
+            await UpdatePressListBoxWithSumPcsByLayerAsync("SAE01PRESS02", txtLbasketC2, txtLayerIDC2, Lbpress2);
 
             _logger.Info("Finished refreshing press list boxes with PCS totals by layer.");
         }
@@ -4060,14 +4109,13 @@ public partial class Form1 : Form
                MessageBoxIcon.Error);
         }
 
-        return Task.CompletedTask;
     }
 
-    private void button34_Click(object sender, EventArgs e) {
+    private async void button34_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Starting to update layer PCS summaries in list boxes based on start panel fields.");
-            _ = Button34Async();
+            await Button34Async();
             _logger.Info(
                 "Finished starting process to update layer PCS summaries in list boxes based on start panel fields.");
             _ = MessageBox.Show(
@@ -4142,11 +4190,11 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button35_Click(object sender, EventArgs e) {
+    private async void button35_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Starting to sync layer summary for current press rows based on start panel fields.");
-            _ = Button35Async();
+            await Button35Async();
             _logger.Info(
                 "Finished starting process to sync layer summary for current press rows based on start panel fields.");
             _ = MessageBox.Show(
@@ -4193,11 +4241,11 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button36_Click(object sender, EventArgs e) {
+    private async void button36_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Starting to update linear density from die weights.");
-            _ = Button36Async();
+            await Button36Async();
             _logger.Info("Finished starting process to update linear density from die weights.");
             _ = MessageBox.Show(
                 "Process to update linear density has been initiated. Please check the log for progress and results.",
@@ -4241,11 +4289,11 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button37_Click(object sender, EventArgs e) {
+    private async void button37_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Starting to update total quantity from LayerSummary.");
-            _ = Button37Async();
+            await Button37Async();
             _logger.Info("Finished starting process to update total quantity from LayerSummary.");
         }
         catch (Exception ex)
@@ -4284,11 +4332,11 @@ public partial class Form1 : Form
         return Task.CompletedTask;
     }
 
-    private void button38_Click(object sender, EventArgs e) {
+    private async void button38_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Starting to update profile code spacers.");
-            _ = Button38Async();
+            await Button38Async();
             _logger.Info("Finished starting process to update profile code spacers.");
             _ = MessageBox.Show(
                 "Process to update profile code spacers has been initiated. Please check the log for progress and results.",
@@ -4367,6 +4415,7 @@ public partial class Form1 : Form
     private Task Button40Async() {
         try
         {
+
             _logger.Info("Starting sync of press workorders for all configured press servers.");
             SyncPressWorkordersForAllConfiguredServers();
             _logger.Info("Finished sync of press workorders for all configured press servers.");
@@ -4382,14 +4431,16 @@ public partial class Form1 : Form
                MessageBoxIcon.Error);
         }
 
+
+
         return Task.CompletedTask;
     }
 
-    private void button40_Click(object sender, EventArgs e) {
+    private async void button40_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Starting async sync of press workorders for all configured press servers.");
-            _ = Button40Async();
+            await Button40Async();
             _ = MessageBox.Show(
                 "Press workorder sync initiated. Please check logs for completion status.",
                 "Sync Initiated",

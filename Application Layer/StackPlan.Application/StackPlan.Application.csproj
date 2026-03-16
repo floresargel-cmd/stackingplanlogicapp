@@ -81,6 +81,7 @@
     <Compile Include="Abstraction\IUserUpdateService.cs" />
     <Compile Include="Abstraction\IWorkOrderLookupService.cs" />
     <Compile Include="Helper\Helper.cs" />
+    <Compile Include="Helper\WorkflowStep.cs" />
     <Compile Include="Models\BasketProductionUpdateRequest.cs" />
     <Compile Include="Models\CurrentBasketShiftStatusRequest.cs" />
     <Compile Include="Models\CurrentJobTemperUpdateRequest.cs" />
