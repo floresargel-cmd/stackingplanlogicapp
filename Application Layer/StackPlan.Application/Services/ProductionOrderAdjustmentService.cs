@@ -8,8 +8,23 @@ using System.Data;
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Provides services for adjusting production order sequences for jobs on manufacturing presses.
-    /// This service handles reordering jobs, managing production order gaps, and shifting orders up when necessary.
+    /// Provides services to adjust production order sequences for jobs on manufacturing presses.
+    /// 
+    /// Responsibilities:
+    /// - Reorder two jobs when one must be moved ahead of another.
+    /// - Close gaps in a production sequence by moving the previous job immediately before the current job.
+    /// - Handle negative adjustments when a job must move backward in the sequence.
+    /// - Shift production order values up when inserting a job into the sequence.
+    /// 
+    /// Implementation notes:
+    /// - All database updates are executed inside transactions via <see cref="ISqlExecutionStrategy.ExecuteInTransaction"/>.
+    /// - SQL command text is provided by <see cref="ProductionOrderSqlScripts"/> constants.
+    /// - The service logs start/finish and skipped conditions using the injected <see cref="ILogger"/>.
+    /// - Methods perform basic parameter validation and will no-op (return) when input is invalid.
+    /// 
+    /// Thread-safety:
+    /// - The class is stateless except for readonly dependencies and is safe for concurrent use from multiple threads,
+    ///   provided the underlying <see cref="ISqlExecutionStrategy"/> and <see cref="ILogger"/> implementations are thread-safe.
     /// </summary>
     public sealed class ProductionOrderAdjustmentService : IProductionOrderAdjustmentService
     {
@@ -20,10 +35,10 @@ namespace StackPlan.Application.Services
         /// <summary>
         /// Initializes a new instance of the <see cref="ProductionOrderAdjustmentService"/> class.
         /// </summary>
-        /// <param name="stackPlanConnectionString">The database connection string for the StackPlan database.</param>
-        /// <param name="sqlExecutionStrategy">The strategy for executing SQL commands and transactions.</param>
-        /// <param name="logger">The logger for recording service operations.</param>
-        /// <exception cref="ArgumentNullException">Thrown when any parameter is null.</exception>
+        /// <param name="stackPlanConnectionString">The database connection string for the StackPlan database. Required.</param>
+        /// <param name="sqlExecutionStrategy">Strategy used to execute SQL commands and transactions. Required.</param>
+        /// <param name="logger">Logger used to record informational and error events. Required.</param>
+        /// <exception cref="ArgumentNullException">Thrown when any argument is null.</exception>
         public ProductionOrderAdjustmentService(
             string stackPlanConnectionString,
             ISqlExecutionStrategy sqlExecutionStrategy,
@@ -35,23 +50,41 @@ namespace StackPlan.Application.Services
 
         /// <summary>
         /// Adjusts the production order for two jobs when the previous job needs to be moved ahead of the current job.
-        /// This method updates both jobs in a single transaction, setting the previous job to the previous position
-        /// and the current job to the next sequential position.
         /// </summary>
-        /// <param name="previousPosition">The position of the previous job. Must be greater than 0 and greater than currentPosition.</param>
-        /// <param name="currentPosition">The position of the current job. Must be greater than 0.</param>
-        /// <param name="previousSoNum">The sales order number of the previous job.</param>
-        /// <param name="previousDie">The die identifier of the previous job.</param>
-        /// <param name="currentSoNum">The sales order number of the current job.</param>
-        /// <param name="currentDie">The die identifier of the current job.</param>
-        /// <param name="pressNum">The press number where the jobs are located.</param>
-        /// <exception cref="InvalidOperationException">Thrown when one or both jobs cannot be found in the database.</exception>
+        /// <param name="previousPosition">
+        /// The current position of the previous job in the production sequence.
+        /// Must be greater than 0 and strictly greater than <paramref name="currentPosition"/>.
+        /// </param>
+        /// <param name="currentPosition">The current position of the current job. Must be greater than 0.</param>
+        /// <param name="previousSoNum">Sales order number of the previous job. Required, non-empty.</param>
+        /// <param name="previousDie">Die identifier of the previous job. Required, non-empty.</param>
+        /// <param name="currentSoNum">Sales order number of the current job. Required, non-empty.</param>
+        /// <param name="currentDie">Die identifier of the current job. Required, non-empty.</param>
+        /// <param name="pressNum">Press number where the jobs are located.</param>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when one or both jobs could not be located or updated by the SQL scripts executed in the transaction.
+        /// </exception>
         /// <remarks>
-        /// The method will skip adjustment if:
-        /// - Either position is less than or equal to 0
-        /// - Previous position is not greater than current position
-        /// - Any required string parameter is null or whitespace
+        /// Behavior:
+        /// - Validates inputs and logs a skip when inputs are invalid.
+        /// - Sets the previous job's production order to <paramref name="previousPosition"/> and the current job's production
+        ///   order to <c>previousPosition + 1</c>.
+        /// - Executes two update statements in a single transaction:
+        ///     - <see cref="ProductionOrderSqlScripts.UpdatePreviousJobProductionOrder"/>
+        ///     - <see cref="ProductionOrderSqlScripts.UpdateCurrentJobProductionOrder"/>
+        /// - If either update affects 0 rows, the transaction rolls back and an <see cref="InvalidOperationException"/> is thrown.
+        /// - Uses a 120 second command timeout for each statement.
+        /// 
+        /// Side effects:
+        /// - Alters rows in the StackPlan database. Caller should ensure concurrent callers won't create inconsistent state.
         /// </remarks>
+        /// <example>
+        /// Example usage:
+        /// <code>
+        /// var svc = new ProductionOrderAdjustmentService(conn, sqlStrategy, logger);
+        /// svc.AdjustProductionOrder(previousPosition: 5, currentPosition: 3, previousSoNum: "SO123", previousDie: "D1", currentSoNum: "SO124", currentDie: "D2", pressNum: 2);
+        /// </code>
+        /// </example>
         public void AdjustProductionOrder(
             int previousPosition,
             int currentPosition,
@@ -125,20 +158,20 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Adjusts the production order of the previous job to close gaps in the production sequence.
-        /// This method moves the previous job to be immediately before the current job when a gap exists.
+        /// Moves the previous job to be immediately before the current job to close a positive gap in the sequence.
         /// </summary>
-        /// <param name="currentPosition">The position of the current job. Must be greater than 0.</param>
-        /// <param name="previousPosition">The position of the previous job. Must be greater than or equal to 0.</param>
-        /// <param name="previousSoNum">The sales order number of the previous job.</param>
-        /// <param name="previousDie">The die identifier of the previous job.</param>
-        /// <param name="pressNum">The press number where the jobs are located.</param>
-        /// <exception cref="InvalidOperationException">Thrown when the previous job cannot be found in the database.</exception>
+        /// <param name="currentPosition">The current job position. Must be greater than 0.</param>
+        /// <param name="previousPosition">The previous job position. Must be greater than or equal to 0.</param>
+        /// <param name="previousSoNum">Sales order number of the previous job. Required, non-empty.</param>
+        /// <param name="previousDie">Die identifier of the previous job. Required, non-empty.</param>
+        /// <param name="pressNum">Press number where the job resides.</param>
+        /// <exception cref="InvalidOperationException">Thrown when the SQL update did not affect any rows for the specified job.</exception>
         /// <remarks>
-        /// The method will skip adjustment if:
-        /// - Current position is less than or equal to 0 or previous position is less than 0
-        /// - The gap between positions is 1 or less (no adjustment needed)
-        /// - Previous job identifiers are null or whitespace
+        /// Behavior:
+        /// - Validates input and returns when invalid.
+        /// - If the gap (currentPosition - previousPosition) is greater than 1, sets the previous job's production order to <c>currentPosition - 1</c>.
+        /// - Executes <see cref="ProductionOrderSqlScripts.AdjustPreviousJobProductionOrder"/> inside a transaction with a 120s timeout.
+        /// - Throws <see cref="InvalidOperationException"/> when no rows are updated (indicating the specified job was not found).
         /// </remarks>
         public void AdjustPreviousJobIfNeeded(
             int currentPosition,
@@ -195,20 +228,20 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Adjusts the production order of the previous job when it needs to move backward in the sequence.
-        /// This method handles cases where the previous position is greater than the current position and a gap exists.
+        /// Adjusts the previous job when it must move backward in the sequence (negative adjustment).
         /// </summary>
-        /// <param name="currentPosition">The position of the current job. Must be greater than 0.</param>
-        /// <param name="previousPosition">The position of the previous job. Must be greater than 0.</param>
-        /// <param name="previousSoNum">The sales order number of the previous job.</param>
-        /// <param name="previousDie">The die identifier of the previous job.</param>
-        /// <param name="pressNum">The press number where the jobs are located.</param>
-        /// <exception cref="InvalidOperationException">Thrown when the previous job cannot be found in the database.</exception>
+        /// <param name="currentPosition">The current job position. Must be greater than 0.</param>
+        /// <param name="previousPosition">The previous job position. Must be greater than 0.</param>
+        /// <param name="previousSoNum">Sales order number of the previous job. Required, non-empty.</param>
+        /// <param name="previousDie">Die identifier of the previous job. Required, non-empty.</param>
+        /// <param name="pressNum">Press number where the job resides.</param>
+        /// <exception cref="InvalidOperationException">Thrown when the SQL update did not affect any rows for the specified job.</exception>
         /// <remarks>
-        /// The method will skip adjustment if:
-        /// - Either position is less than or equal to 0
-        /// - The reverse gap between positions is 1 or less (no adjustment needed)
-        /// - Previous job identifiers are null or whitespace
+        /// Behavior:
+        /// - Validates input and returns when invalid.
+        /// - If (previousPosition - currentPosition) &gt; 1, sets the previous job's production order to <c>currentPosition - 1</c>.
+        /// - Executes <see cref="ProductionOrderSqlScripts.AdjustPreviousJobProductionOrderNegative"/> inside a transaction.
+        /// - Throws <see cref="InvalidOperationException"/> when no rows are updated.
         /// </remarks>
         public void AdjustPreviousJobIfNeededNegative(
           int currentPosition,
@@ -265,19 +298,24 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Shifts all production orders up by one for jobs on a specific press that have a production order 
-        /// greater than or equal to the specified value, excluding the job identified by the provided sales order and die.
+        /// Shifts all production orders up by one for jobs on a specified press whose production order is
+        /// greater than or equal to the provided threshold, excluding the job identified by <paramref name="soNum"/> and <paramref name="die"/>.
         /// </summary>
-        /// <param name="pressNum">The press number where the jobs are located. Must be greater than 0.</param>
-        /// <param name="productionOrderText">The production order threshold as a string. Must be parseable as an integer.</param>
-        /// <param name="soNum">The sales order number of the job to exclude from the shift.</param>
-        /// <param name="die">The die identifier of the job to exclude from the shift.</param>
+        /// <param name="pressNum">Press number where the jobs are located. Must be greater than 0.</param>
+        /// <param name="productionOrderText">Production order threshold as text; parsed with <see cref="int.TryParse(string,out int)"/>. Required.</param>
+        /// <param name="soNum">Sales order number of the job to exclude from shifting. Required, non-empty.</param>
+        /// <param name="die">Die identifier of the job to exclude from shifting. Required, non-empty.</param>
         /// <remarks>
-        /// The method will skip the shift if:
-        /// - Press number is less than or equal to 0
-        /// - Production order text cannot be parsed as an integer
-        /// - Sales order number or die identifier is null or whitespace
-        /// This operation is useful when inserting a job into the production sequence.
+        /// Behavior:
+        /// - Validates inputs and returns when invalid.
+        /// - Parses <paramref name="productionOrderText"/> to an integer and executes
+        ///   <see cref="ProductionOrderSqlScripts.ShiftMatchingProductionOrdersUp"/> inside a transaction to increment
+        ///   production order values (>= parsed value) by 1, excluding the specified job.
+        /// - Uses a 120s timeout for the command.
+        /// 
+        /// Usage notes:
+        /// - Useful when inserting a job into a sequence to make room at the given production order.
+        /// - Caller should ensure concurrency control to avoid race conditions with concurrent inserts/updates.
         /// </remarks>
         public void ShiftMatchingProductionOrdersUp(
               int pressNum,

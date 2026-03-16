@@ -352,11 +352,7 @@ public partial class Form1 : Form
             _gridUtilityService = new GridUtilityService();
             _gridStyleService = new GridStyleService();
 
-            _basketStatusService = new BasketStatusService(
-                _settings.Edw.RawConnectionString,
-                _settings.StackPlanSourceDb.RawConnectionString,
-                sqlExecutionStrategy,
-                _logger);
+
 
             _sawJobStatusService = new SawJobStatusService(
                 _settings.StackPlanSourceDb.RawConnectionString,
@@ -498,6 +494,12 @@ public partial class Form1 : Form
                 _logger);
 
             _basketProductionService = new BasketProductionService(
+                _settings.StackPlanSourceDb.RawConnectionString,
+                _settings.StackPlanTargetDb.RawConnectionString,
+                sqlExecutionStrategy,
+                _logger);
+
+            _currentBasketStatusService = new CurrentBasketStatusService(
                 _settings.StackPlanSourceDb.RawConnectionString,
                 _settings.StackPlanTargetDb.RawConnectionString,
                 sqlExecutionStrategy,
@@ -2680,24 +2682,24 @@ public partial class Form1 : Form
     }
 
     private void UpdateCurrentBasketShiftStatus(
-       TextBox txtLbasketC,
-       TextBox txtLbasketP,
-       TextBox txtCurrJ,
-       TextBox txtDie,
-       TextBox txtCpos,
+        string pressServerName,
+        TextBox txtLbasketC,
+        TextBox txtLbasketP,
+        TextBox txtCurrJ,
+        TextBox txtDie,
+        TextBox txtCpos,
         int pressNum,
-       TextBox txtLayerId,
-        string pressServerName) {
+        TextBox txtLayerId) {
         try
         {
-            _basketStatusService.UpdateCurrentBasketShiftStatus(
+            _currentBasketStatusService.UpdateCurrentBasketShiftStatus(
                 new CurrentBasketShiftStatusRequest
                 {
                     PressServerName = pressServerName,
                     CurrentBasketText = txtLbasketC.Text,
                     PreviousBasketText = txtLbasketP.Text,
                     CurrentSoNum = txtCurrJ.Text,
-                    DieText = txtDie.Text,
+                    CurrentDieText = txtDie.Text,
                     CurrentPositionText = txtCpos.Text,
                     LayerIdText = txtLayerId.Text,
                     PressNum = pressNum
@@ -2705,61 +2707,57 @@ public partial class Form1 : Form
         }
         catch (Exception ex)
         {
+            _logger.Error("Error while updating current basket shift status.", ex);
+
             _ = MessageBox.Show(
-                "Error updating basket shift status: " + ex.Message,
+                "Error updating current basket shift status:\n" + ex.Message,
                 "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
         }
     }
 
     private Task Button15Async() {
+
         try
         {
-            _logger.Info("Updating current job statuses based on current basket information from start panel fields.");
-            Cursor.Current = Cursors.WaitCursor;
+            _logger.Info("Starting current basket shift status update.");
 
             UpdateCurrentBasketShiftStatus(
+                "SAE01PRESS01",
                 txtLbasketC1,
                 txtLbasketP1,
                 txtCurrJ1,
                 txtDie1,
                 txtCpos1,
                 1,
-                txtLayerIDC1,
-                "SAE01PRESS01");
+                txtLayerIDC1);
 
             UpdateCurrentBasketShiftStatus(
+                "SAE01PRESS02",
                 txtLbasketC2,
                 txtLbasketP2,
                 txtCurrJ2,
                 txtDie2,
                 txtCpos2,
                 2,
-                txtLayerIDC2,
-                "SAE01PRESS02");
+                txtLayerIDC2);
 
-            _ = RefreshStartPanelAsync();
+
+            _ = BtnStartP2Async();
+
+            _logger.Info("Finished current basket shift status update.");
         }
         catch (Exception ex)
         {
-            _logger.Error(
-                "Error while updating current job statuses based on current basket information from start panel fields",
-                ex);
+            _logger.Error("Error in button15_Click.", ex);
 
             _ = MessageBox.Show(
-                "Error updating current job statuses: " + ex.Message,
+                "An error occurred while updating basket shift statuses:\n" + ex.Message,
                 "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
         }
-        finally
-        {
-            _logger.Info(
-                "Finished attempt to update current job statuses based on current basket information from start panel fields.");
-            Cursor.Current = Cursors.Default;
-        }
-
         return Task.CompletedTask;
     }
 
@@ -4419,7 +4417,6 @@ public partial class Form1 : Form
     private CancellationTokenSource _autoRunCts;
     private ISawJobLookupService _sawJobLookupService;
     private IPressWorkorderSyncService _pressWorkOrderSyncService;
-    private IBasketStatusService _basketStatusService;
     private IUserUpdateService _userUpdateService;
     private IExtrusionLookupService _extrusionLookupService;
     private IProfileCodeUpdateService _profileCodeUpdateService;
@@ -4430,6 +4427,8 @@ public partial class Form1 : Form
     private ILengthUpdateService _lengthUpdateService;
     private ICompletedJobStatusService _completedJobStatusService;
     private IBasketProductionService _basketProductionService;
+    private ICurrentBasketStatusService _currentBasketStatusService;
+
 
     #endregion
 }

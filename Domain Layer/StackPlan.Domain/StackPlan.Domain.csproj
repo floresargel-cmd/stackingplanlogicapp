@@ -43,8 +43,8 @@
   <ItemGroup>
     <Compile Include="Constants\BasketLookupSqlScripts.cs" />
     <Compile Include="Constants\BasketProductionSqlScripts.cs" />
-    <Compile Include="Constants\BasketStatusSqlScripts.cs" />
     <Compile Include="Constants\CompletedJobSqlScripts.cs" />
+    <Compile Include="Constants\CurrentBasketStatusSqlScripts.cs" />
     <Compile Include="Constants\EpicsProductionSqlScripts.cs" />
     <Compile Include="Constants\ExtrusionLookupSqlScripts.cs" />
     <Compile Include="Constants\LayerLookupSqlScripts.cs" />
