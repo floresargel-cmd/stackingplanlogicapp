@@ -51,6 +51,7 @@
     <Compile Include="Abstraction\ICurrentBasketStatusService.cs" />
     <Compile Include="Abstraction\IDataLoadOrchestrator.cs" />
     <Compile Include="Abstraction\IDeadlockRetry.cs" />
+    <Compile Include="Abstraction\IEpicsProductionSyncService.cs" />
     <Compile Include="Abstraction\IEpicsProductionUpsertService.cs" />
     <Compile Include="Abstraction\IExtrusionLookupService.cs" />
     <Compile Include="Abstraction\IGridDataLoaderService.cs" />
@@ -65,7 +66,6 @@
     <Compile Include="Abstraction\IProductionMaintenanceService.cs" />
     <Compile Include="Abstraction\IProductionOrderAdjustmentService.cs" />
     <Compile Include="Abstraction\IProductionOrderService.cs" />
-    <Compile Include="Abstraction\IProductionSyncService.cs" />
     <Compile Include="Abstraction\IProfileCodeSyncService.cs" />
     <Compile Include="Abstraction\IProfileCodeUpdateService.cs" />
     <Compile Include="Abstraction\ISawJobLookupService.cs" />
@@ -100,6 +100,7 @@
     <Compile Include="Services\DatabaseValidationService.cs" />
     <Compile Include="Services\DataLoadOrchestrator.cs" />
     <Compile Include="Services\DeadlockRetryService.cs" />
+    <Compile Include="Services\EpicsProductionSyncService.cs" />
     <Compile Include="Services\EpicsProductionUpsertService .cs" />
     <Compile Include="Services\ExtrusionLookupService.cs" />
     <Compile Include="Services\GridDataLoaderService.cs" />
@@ -113,7 +114,6 @@
     <Compile Include="Services\ProductionMaintenanceService.cs" />
     <Compile Include="Services\ProductionOrderAdjustmentService.cs" />
     <Compile Include="Services\ProductionOrderService.cs" />
-    <Compile Include="Services\ProductionSyncService.cs" />
     <Compile Include="Services\ProfileCodeSyncService.cs" />
     <Compile Include="Services\ProfileCodeUpdateService.cs" />
     <Compile Include="Services\SawJobLookupService.cs" />

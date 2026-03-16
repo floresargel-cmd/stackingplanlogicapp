@@ -414,10 +414,7 @@ public partial class Form1 : Form
                 sqlExecutionStrategy,
                 _logger);
 
-            _productionSyncService = new ProductionSyncService(
-                _settings.StackPlanSourceDb.RawConnectionString,
-                sqlExecutionStrategy,
-                _logger);
+
 
             _productionOrderService = new ProductionOrderService(
                 _settings.StackPlanSourceDb.RawConnectionString,
@@ -500,6 +497,12 @@ public partial class Form1 : Form
                 _logger);
 
             _currentBasketStatusService = new CurrentBasketStatusService(
+                _settings.StackPlanSourceDb.RawConnectionString,
+                _settings.StackPlanTargetDb.RawConnectionString,
+                sqlExecutionStrategy,
+                _logger);
+
+            _epicsProductionSyncService = new EpicsProductionSyncService(
                 _settings.StackPlanSourceDb.RawConnectionString,
                 _settings.StackPlanTargetDb.RawConnectionString,
                 sqlExecutionStrategy,
@@ -615,19 +618,26 @@ public partial class Form1 : Form
     private void RunLoadStepButton2() {
         try
         {
-            _logger.Info("Starting production sync from epicsProduction_Test to epicsProduction2.");
             Cursor.Current = Cursors.WaitCursor;
-            _productionSyncService.SyncEpicsProductionTestToEpicsProduction2();
-            _logger.Info("Completed production sync from epicsProduction_Test to epicsProduction2.");
+            _logger.Info("Starting epics production sync.");
+
+            _epicsProductionSyncService.SyncIncompleteProductionRows();
+
+            _logger.Info("Finished epics production sync.");
         }
         catch (Exception ex)
         {
-            _logger.Error("Error during production sync", ex);
+            _logger.Error("Error while syncing epics production rows.", ex);
+
+            _ = MessageBox.Show(
+                "Error syncing epics production rows:\n" + ex.Message,
+                "Sync Error",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
         }
         finally
         {
             Cursor.Current = Cursors.Default;
-            _logger.Info("RunLoadStepButton2 process ended.");
         }
     }
 
@@ -4397,7 +4407,6 @@ public partial class Form1 : Form
     private FileLogger _logger;
     private DatabaseValidationService _validationService;
     private IDataLoadOrchestrator _dataLoadOrchestrator;
-    private IProductionSyncService _productionSyncService;
     private IProductionOrderService _productionOrderService;
     private IProfileCodeSyncService _profileCodeSyncService;
     private ILinkedServerLengthSyncService _linkedServerLengthSyncService;
@@ -4428,6 +4437,7 @@ public partial class Form1 : Form
     private ICompletedJobStatusService _completedJobStatusService;
     private IBasketProductionService _basketProductionService;
     private ICurrentBasketStatusService _currentBasketStatusService;
+    private IEpicsProductionSyncService _epicsProductionSyncService;
 
 
     #endregion
