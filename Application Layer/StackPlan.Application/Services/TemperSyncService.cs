@@ -151,7 +151,7 @@ namespace StackPlan.Application.Services
                     int updatedRows = _sqlExecutionStrategy.ExecuteNonQuery(
                         connection,
                         transaction,
-                        TemperSyncSqlScripts.UpdateTemperForCurrentJob,
+                        TemperSyncSqlScripts.UpsertTemperForCurrentJob,
                         120,
                         parameters =>
                         {

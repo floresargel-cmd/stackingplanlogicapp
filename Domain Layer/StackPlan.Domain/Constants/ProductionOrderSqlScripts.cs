@@ -47,11 +47,30 @@
         /// </code>
         /// </remarks>
         public const string UpdatePreviousJobProductionOrder = @"
-            UPDATE [StackPlan].[dbo].[epicsProduction2]
-            SET productionOrder = @newProductionOrder
-            WHERE sonum = @prevSonum
-              AND DIE = @prevDie
-              AND pressNum = @pressNum;";
+UPDATE [StackPlan].[dbo].[epicsProduction2]
+SET productionOrder = @newProductionOrder
+WHERE sonum = @prevSonum
+  AND die = @prevDie
+  AND pressNum = @pressNum;
+
+IF @@ROWCOUNT = 0
+BEGIN
+    INSERT INTO [StackPlan].[dbo].[epicsProduction2]
+    (
+        sonum,
+        die,
+        pressNum,
+        productionOrder
+    )
+    VALUES
+    (
+        @prevSonum,
+        @prevDie,
+        @pressNum,
+        @newProductionOrder
+    );
+END
+";
 
         /// <summary>
         /// Updates the production order for the current job identified by SO number, die, and press number.

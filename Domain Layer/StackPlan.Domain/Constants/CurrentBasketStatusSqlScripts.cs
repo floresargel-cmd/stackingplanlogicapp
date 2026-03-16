@@ -48,8 +48,29 @@ UPDATE [StackPlan].[dbo].[epicsProduction2]
 SET quantityInBaskets = @sumPCS,
     status = 0
 WHERE sonum = @sonum
-  AND DIE = @die
-  AND pressNum = @pressNum;";
+  AND die = @die
+  AND pressNum = @pressNum;
+
+IF @@ROWCOUNT = 0
+BEGIN
+    INSERT INTO [StackPlan].[dbo].[epicsProduction2]
+    (
+        sonum,
+        die,
+        pressNum,
+        quantityInBaskets,
+        status
+    )
+    VALUES
+    (
+        @sonum,
+        @die,
+        @pressNum,
+        @sumPCS,
+        0
+    );
+END
+";
 
         /// <summary>
         /// SQL statement that marks prior production orders (those with a lower
