@@ -9,8 +9,10 @@ using System.Data;
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Provides services for managing stack plan data, including production orders, quantities, 
-    /// temper values, and job management operations.
+    /// Provides lookup and upsert operations against the StackPlan data store.
+    /// This service uses an <see cref="ISqlExecutionStrategy"/> to execute parameterized
+    /// SQL scripts defined in <see cref="StackPlanLookupSqlScripts"/> and performs
+    /// simple validation and conversion of incoming values.
     /// </summary>
     public sealed class StackPlanLookupService : IStackPlanLookupService
     {
@@ -20,23 +22,23 @@ namespace StackPlan.Application.Services
         /// <summary>
         /// Initializes a new instance of the <see cref="StackPlanLookupService"/> class.
         /// </summary>
-        /// <param name="stackPlanConnectionString">The connection string for the stack plan database.</param>
-        /// <param name="sqlExecutionStrategy">The SQL execution strategy for database operations.</param>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="stackPlanConnectionString"/> or <paramref name="sqlExecutionStrategy"/> is null.
-        /// </exception>
+        /// <param name="stackPlanConnectionString">Connection string used to access the StackPlan database.</param>
+        /// <param name="sqlExecutionStrategy">Strategy used to execute SQL commands and queries.</param>
+        /// <exception cref="ArgumentNullException">Thrown when either parameter is null.</exception>
         public StackPlanLookupService(string stackPlanConnectionString, ISqlExecutionStrategy sqlExecutionStrategy) {
             _stackPlanConnectionString = stackPlanConnectionString ?? throw new ArgumentNullException(nameof(stackPlanConnectionString));
             _sqlExecutionStrategy = sqlExecutionStrategy ?? throw new ArgumentNullException(nameof(sqlExecutionStrategy));
         }
 
         /// <summary>
-        /// Retrieves the production order for a specified die, sales order number, and press number.
+        /// Retrieves the production order for a job identified by die, sales order number and press number.
         /// </summary>
-        /// <param name="die">The die identifier.</param>
-        /// <param name="soNum">The sales order number.</param>
-        /// <param name="pressNum">The press number.</param>
-        /// <returns>The production order as a string, or null if not found.</returns>
+        /// <param name="die">Die identifier (can be null/empty, will be passed to SQL as-is).</param>
+        /// <param name="soNum">Sales order number.</param>
+        /// <param name="pressNum">Press number.</param>
+        /// <returns>
+        /// The production order as a string if a matching row exists; otherwise null.
+        /// </returns>
         public string GetProductionOrder(string die, string soNum, int pressNum) {
             DataTable table = _sqlExecutionStrategy.FillDataTable(
                 _stackPlanConnectionString,
@@ -53,15 +55,14 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Retrieves production quantities including quantities in baskets and total quantity 
-        /// for a specified die, sales order number, and press number.
+        /// Retrieves production quantities (quantity in baskets and total quantity) for the specified job.
         /// </summary>
-        /// <param name="die">The die identifier.</param>
-        /// <param name="soNum">The sales order number.</param>
-        /// <param name="pressNum">The press number.</param>
+        /// <param name="die">Die identifier (integer overload used by the SQL script).</param>
+        /// <param name="soNum">Sales order number.</param>
+        /// <param name="pressNum">Press number.</param>
         /// <returns>
-        /// A <see cref="ProductionQuantities"/> object containing the quantities, 
-        /// or an empty object if no data is found.
+        /// A <see cref="ProductionQuantities"/> instance populated with values from the database.
+        /// If no matching row is found, an empty <see cref="ProductionQuantities"/> (zeros) is returned.
         /// </returns>
         public ProductionQuantities GetProductionQuantities(int die, string soNum, int pressNum) {
             DataTable table = _sqlExecutionStrategy.FillDataTable(
@@ -90,12 +91,12 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Retrieves the temper value for a specified die, sales order number, and press number.
+        /// Retrieves the temper value for a job identified by die, sales order number and press number.
         /// </summary>
-        /// <param name="die">The die identifier.</param>
-        /// <param name="soNum">The sales order number.</param>
-        /// <param name="pressNum">The press number.</param>
-        /// <returns>The temper value as a string, or an empty string if not found.</returns>
+        /// <param name="die">Die identifier.</param>
+        /// <param name="soNum">Sales order number.</param>
+        /// <param name="pressNum">Press number.</param>
+        /// <returns>The temper string if found; otherwise an empty string.</returns>
         public string GetTemper(string die, string soNum, int pressNum) {
             DataTable table = _sqlExecutionStrategy.FillDataTable(
                 _stackPlanConnectionString,
@@ -112,42 +113,12 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Updates the temper value for a specified sales order number, die, and press number.
+        /// Inserts a job row into the StackPlan table if it does not already exist.
+        /// The check and insert are executed inside a transaction.
         /// </summary>
-        /// <param name="temper">The new temper value to set.</param>
-        /// <param name="soNum">The sales order number.</param>
-        /// <param name="die">The die identifier.</param>
-        /// <param name="pressNum">The press number.</param>
-        public void UpdateTemper(string temper, string soNum, string die, int pressNum) {
-            _sqlExecutionStrategy.ExecuteInTransaction(
-                _stackPlanConnectionString,
-                (connection, transaction) =>
-                {
-                    _ = _sqlExecutionStrategy.ExecuteNonQuery(
-                        connection,
-                        transaction,
-                        StackPlanLookupSqlScripts.UpdateTemper,
-                        120,
-                        parameters =>
-                        {
-                            SqlParameterMapper.Add(parameters, "@temper", SqlDbType.VarChar, temper, 50);
-                            SqlParameterMapper.Add(parameters, "@sonum", SqlDbType.VarChar, soNum, 100);
-                            SqlParameterMapper.Add(parameters, "@die", SqlDbType.VarChar, die, 50);
-                            SqlParameterMapper.Add(parameters, "@pressNum", SqlDbType.Int, pressNum);
-                        });
-                });
-        }
-
-        /// <summary>
-        /// Inserts a new job into the stack plan if it does not already exist.
-        /// </summary>
-        /// <param name="request">The job insert request containing job details.</param>
-        /// <returns>
-        /// <c>true</c> if the job was inserted; <c>false</c> if the job already exists.
-        /// </returns>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="request"/> is null.
-        /// </exception>
+        /// <param name="request">Request containing job data to insert.</param>
+        /// <returns>True if a new row was inserted; false if the job already exists.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="request"/> is null.</exception>
         public bool InsertJobIfMissing(StackPlanJobInsertRequest request) {
             return request == null
                 ? throw new ArgumentNullException(nameof(request))
@@ -191,16 +162,18 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Updates the total quantity to the saw quantity if the current total quantity is exactly 1.
+        /// If the current total quantity text equals "1", attempts to update the total quantity
+        /// to the parsed <paramref name="sawQuantityText"/> value. The update is only performed
+        /// when <paramref name="soNum"/> and <paramref name="die"/> are provided.
         /// </summary>
-        /// <param name="currentTotalQuantityText">The current total quantity as text.</param>
-        /// <param name="sawQuantityText">The saw quantity as text to set as the new total.</param>
-        /// <param name="soNum">The sales order number.</param>
-        /// <param name="die">The die identifier.</param>
-        /// <param name="pressNum">The press number.</param>
-        /// <exception cref="InvalidOperationException">
-        /// Thrown when no matching production row is found to update.
-        /// </exception>
+        /// <param name="currentTotalQuantityText">Current total quantity value as text (expected "1").</param>
+        /// <param name="sawQuantityText">Saw quantity text to parse and use as the new total quantity.</param>
+        /// <param name="soNum">Sales order number identifying the row to update.</param>
+        /// <param name="die">Die identifying the row to update.</param>
+        /// <param name="pressNum">Press number identifying the row to update.</param>
+        /// <remarks>
+        /// If the database update affects zero rows an <see cref="InvalidOperationException"/> is thrown.
+        /// </remarks>
         public void UpdateTotalQuantityIfSingle(
             string currentTotalQuantityText,
             string sawQuantityText,
@@ -247,22 +220,19 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Inserts a previous job into the stack plan if the current job exists, 
-        /// the previous job does not exist, and the current position is greater than 1.
+        /// Inserts a previous job row when the current job exists in StackPlan but the previous job does not.
+        /// Performs validation on inputs and uses database checks to avoid duplicates. The check and insert
+        /// are executed in a single transaction.
         /// </summary>
-        /// <param name="currentJobExistsInStackPlan">Indicates whether the current job exists in the stack plan.</param>
-        /// <param name="previousJobExistsInStackPlan">Indicates whether the previous job exists in the stack plan.</param>
-        /// <param name="currentPositionText">The current position as text.</param>
-        /// <param name="previousSoNum">The previous job's sales order number.</param>
-        /// <param name="previousDie">The previous job's die identifier.</param>
-        /// <param name="previousSawQtyText">The previous job's saw quantity as text.</param>
-        /// <param name="pressNum">The press number.</param>
-        /// <returns>
-        /// <c>true</c> if the previous job was successfully inserted; otherwise, <c>false</c>.
-        /// </returns>
-        /// <exception cref="InvalidOperationException">
-        /// Thrown when the insertion fails.
-        /// </exception>
+        /// <param name="currentJobExistsInStackPlan">Indicates whether the current job already exists in StackPlan.</param>
+        /// <param name="previousJobExistsInStackPlan">Indicates whether the previous job already exists in StackPlan.</param>
+        /// <param name="currentPositionText">Current job position as text. Required to compute previous position.</param>
+        /// <param name="previousSoNum">Sales order number of the previous job.</param>
+        /// <param name="previousDie">Die of the previous job.</param>
+        /// <param name="previousSawQtyText">Saw quantity text for the previous job (parsed as total quantity).</param>
+        /// <param name="pressNum">Press number.</param>
+        /// <returns>True if a previous job row was inserted; false otherwise.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when insertion fails unexpectedly (rows == 0).</exception>
         public bool InsertPreviousJobIfMissing(
            bool currentJobExistsInStackPlan,
            bool previousJobExistsInStackPlan,
@@ -338,22 +308,23 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Inserts the current job into the stack plan if the previous job exists 
-        /// and the current job does not exist. The new position is calculated as previous position + 1.
+        /// Inserts the current job when the previous job exists but the current job does not.
+        /// Returns an <see cref="InsertCurrentJobResult"/> that indicates whether an insert occurred
+        /// and the new computed position for the current job.
         /// </summary>
-        /// <param name="previousJobExistsInStackPlan">Indicates whether the previous job exists in the stack plan.</param>
-        /// <param name="currentJobExistsInStackPlan">Indicates whether the current job exists in the stack plan.</param>
-        /// <param name="previousPositionText">The previous job's position as text.</param>
-        /// <param name="currentSoNum">The current job's sales order number.</param>
-        /// <param name="currentDie">The current job's die identifier.</param>
-        /// <param name="currentSawQtyText">The current job's saw quantity as text.</param>
-        /// <param name="pressNum">The press number.</param>
+        /// <param name="previousJobExistsInStackPlan">Indicates whether the previous job exists in StackPlan.</param>
+        /// <param name="currentJobExistsInStackPlan">Indicates whether the current job already exists in StackPlan.</param>
+        /// <param name="previousPositionText">Previous job position as text, used to compute current position.</param>
+        /// <param name="currentSoNum">Sales order number for the current job.</param>
+        /// <param name="currentDie">Die for the current job.</param>
+        /// <param name="currentSawQtyText">Saw quantity text for the current job (parsed as total quantity).</param>
+        /// <param name="pressNum">Press number.</param>
         /// <returns>
-        /// An <see cref="InsertCurrentJobResult"/> indicating whether the job was inserted and the new position.
+        /// An <see cref="InsertCurrentJobResult"/> where <see cref="InsertCurrentJobResult.Inserted"/>
+        /// is true when an insert occurred and <see cref="InsertCurrentJobResult.NewCurrentPosition"/>
+        /// contains the computed position.
         /// </returns>
-        /// <exception cref="InvalidOperationException">
-        /// Thrown when the insertion fails.
-        /// </exception>
+        /// <exception cref="InvalidOperationException">Thrown when insertion fails unexpectedly (rows == 0).</exception>
         public InsertCurrentJobResult InsertMissingCurrentJobIfPreviousExists(
              bool previousJobExistsInStackPlan,
              bool currentJobExistsInStackPlan,
@@ -440,19 +411,18 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Updates the "onNextBasket" flag based on whether the current and previous temper values 
-        /// belong to the same temper group. Sets to 0 if in the same group, 1 if in different groups.
-        /// Temper groups: Group 1 (F, T1, T4), Group 2 (T52), Group 3 (T54, T5, T6, T61, T6511).
+        /// Updates the <c>onNextBasket</c> flag for the current job based on temper grouping.
+        /// Jobs that belong to the same temper group will have <c>onNextBasket</c> set to 0,
+        /// otherwise it will be set to 1. The method validates input and executes the update
+        /// inside a transaction.
         /// </summary>
-        /// <param name="currentSoNum">The current job's sales order number.</param>
-        /// <param name="previousSoNum">The previous job's sales order number (not used in current implementation).</param>
-        /// <param name="die">The die identifier.</param>
-        /// <param name="pressNum">The press number.</param>
-        /// <param name="currentTemper">The current temper value.</param>
-        /// <param name="previousTemper">The previous temper value.</param>
-        /// <exception cref="InvalidOperationException">
-        /// Thrown when no matching production row is found to update.
-        /// </exception>
+        /// <param name="currentSoNum">Sales order number of the current job.</param>
+        /// <param name="previousSoNum">Sales order number of the previous job (unused in grouping logic but kept for symmetry).</param>
+        /// <param name="die">Die of the current job.</param>
+        /// <param name="pressNum">Press number.</param>
+        /// <param name="currentTemper">Temper value for the current job.</param>
+        /// <param name="previousTemper">Temper value for the previous job.</param>
+        /// <exception cref="InvalidOperationException">Thrown when the update affects zero rows.</exception>
         public void UpdateOnNextBasketBasedOnTemperGroup(
            string currentSoNum,
            string previousSoNum,
@@ -506,15 +476,14 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Updates an existing extrusion job's production order if it exists, 
-        /// or inserts a new extrusion job if it does not exist.
+        /// Updates an existing extrusion job's production order if it exists, otherwise inserts a new extrusion job row.
+        /// The routine validates the request, uses the existence check to determine whether to update or insert,
+        /// and executes the operations in a transaction.
         /// </summary>
-        /// <param name="request">The extrusion upsert request containing job details.</param>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="request"/> is null.
-        /// </exception>
+        /// <param name="request">Request containing extrusion job data.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="request"/> is null.</exception>
         /// <exception cref="InvalidOperationException">
-        /// Thrown when the update or insert operation fails.
+        /// Thrown when an expected update or insert affects zero rows (indicates operation failure).
         /// </exception>
         public void UpdateOrInsertExtrusionJob(ExtrusionUpsertRequest request) {
             if (request == null)
@@ -591,21 +560,16 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Updates the total quantity to the saw quantity if the current total quantity 
-        /// is less than the saw quantity.
+        /// Updates the total quantity for a job when the parsed current total quantity is less than the saw quantity.
+        /// Validates inputs and executes the update in a transaction.
         /// </summary>
-        /// <param name="currentTotalQuantityText">The current total quantity as text.</param>
-        /// <param name="sawQuantityText">The saw quantity as text.</param>
-        /// <param name="soNum">The sales order number.</param>
-        /// <param name="die">The die identifier.</param>
-        /// <param name="pressNum">The press number.</param>
-        /// <returns>
-        /// <c>true</c> if the quantity was updated; <c>false</c> if no update was necessary 
-        /// or input validation failed.
-        /// </returns>
-        /// <exception cref="InvalidOperationException">
-        /// Thrown when no matching production row is found to update.
-        /// </exception>
+        /// <param name="currentTotalQuantityText">Current total quantity as text.</param>
+        /// <param name="sawQuantityText">Saw quantity as text (used as the new total quantity when greater).</param>
+        /// <param name="soNum">Sales order number of the job to update.</param>
+        /// <param name="die">Die of the job to update.</param>
+        /// <param name="pressNum">Press number.</param>
+        /// <returns>True if an update was performed; false for validation failures or when no update is needed.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when the database update affects zero rows.</exception>
         public bool UpdateTotalQuantityIfLessThanSaw(
             string currentTotalQuantityText,
             string sawQuantityText,

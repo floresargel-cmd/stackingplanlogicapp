@@ -372,7 +372,6 @@ public partial class Form1 : Form
 
             _workOrderLookupService = new WorkOrderLookupService(
                 _settings.StackPlanSourceDb.RawConnectionString,
-                _settings.Edw.RawConnectionString,
                 sqlExecutionStrategy);
 
             _stackPlanLookupService = new StackPlanLookupService(
@@ -503,6 +502,12 @@ public partial class Form1 : Form
                 _logger);
 
             _epicsProductionSyncService = new EpicsProductionSyncService(
+                _settings.StackPlanSourceDb.RawConnectionString,
+                _settings.StackPlanTargetDb.RawConnectionString,
+                sqlExecutionStrategy,
+                _logger);
+
+            _temperSyncService = new TemperSyncService(
                 _settings.StackPlanSourceDb.RawConnectionString,
                 _settings.StackPlanTargetDb.RawConnectionString,
                 sqlExecutionStrategy,
@@ -3106,24 +3111,32 @@ public partial class Form1 : Form
     private void UpdateTemperForCurrentJob(
         string pressServerName,
         int pressNum,
-       TextBox txtSonum,
-       TextBox txtDie,
-       TextBox txtTemperOutput) {
-        string soNum = txtSonum.Text.Trim();
-        string die = txtDie.Text.Trim();
-
-        if (string.IsNullOrWhiteSpace(soNum) || string.IsNullOrWhiteSpace(die))
+        TextBox txtSonum,
+        TextBox txtDie,
+        TextBox txtTemperOutput) {
+        try
         {
-            txtTemperOutput.Text = string.Empty;
-            return;
+            CurrentJobTemperUpdateResult result = _temperSyncService.UpdateTemperForCurrentJob(
+                new CurrentJobTemperUpdateRequest
+                {
+                    PressServerName = pressServerName,
+                    PressNum = pressNum,
+                    SoNum = txtSonum.Text,
+                    Die = txtDie.Text
+                });
+
+            txtTemperOutput.Text = result.TemperName ?? string.Empty;
         }
-
-        string temperName = _workOrderLookupService.GetTemperName(soNum, pressServerName) ?? string.Empty;
-        txtTemperOutput.Text = temperName;
-
-        if (!string.IsNullOrWhiteSpace(temperName))
+        catch (Exception ex)
         {
-            _stackPlanLookupService.UpdateTemper(temperName, soNum, die, pressNum);
+            _logger.Error("Error while updating temper for current job.", ex);
+            txtTemperOutput.Text = string.Empty;
+
+            _ = MessageBox.Show(
+                "Error updating temper:\n" + ex.Message,
+                "Update Error",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
         }
     }
 
@@ -4438,6 +4451,7 @@ public partial class Form1 : Form
     private IBasketProductionService _basketProductionService;
     private ICurrentBasketStatusService _currentBasketStatusService;
     private IEpicsProductionSyncService _epicsProductionSyncService;
+    private ITemperSyncService _temperSyncService;
 
 
     #endregion

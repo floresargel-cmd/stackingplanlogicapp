@@ -77,11 +77,14 @@
     <Compile Include="Abstraction\IStoredProcedureExecutor.cs" />
     <Compile Include="Abstraction\ISyncConfigRepository.cs" />
     <Compile Include="Abstraction\ITableMaintenanceService.cs" />
+    <Compile Include="Abstraction\ITemperSyncService.cs" />
     <Compile Include="Abstraction\IUserUpdateService.cs" />
     <Compile Include="Abstraction\IWorkOrderLookupService.cs" />
     <Compile Include="Helper\Helper.cs" />
     <Compile Include="Models\BasketProductionUpdateRequest.cs" />
     <Compile Include="Models\CurrentBasketShiftStatusRequest.cs" />
+    <Compile Include="Models\CurrentJobTemperUpdateRequest.cs" />
+    <Compile Include="Models\CurrentJobTemperUpdateResult.cs" />
     <Compile Include="Models\ExtrusionJobInfo.cs" />
     <Compile Include="Models\ExtrusionUpsertRequest.cs" />
     <Compile Include="Models\InsertCurrentJobResult.cs" />
@@ -121,6 +124,7 @@
     <Compile Include="Services\StackPlanLookupService.cs" />
     <Compile Include="Services\StartPanelOrchestrator.cs" />
     <Compile Include="Services\StatusUpdateService.cs" />
+    <Compile Include="Services\TemperSyncService.cs" />
     <Compile Include="Services\UserUpdateService.cs" />
     <Compile Include="Services\WorkOrderLookupService.cs" />
   </ItemGroup>
