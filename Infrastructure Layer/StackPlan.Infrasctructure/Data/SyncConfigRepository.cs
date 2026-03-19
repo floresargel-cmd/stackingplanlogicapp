@@ -4,7 +4,7 @@ using System;
 using System.Data;
 using System.Data.SqlClient;
 
-namespace StackPlan.Infrasctructure.Data
+namespace StackPlan.Infrastructure.Data
 {
     /// <summary>
     /// Repository for managing synchronization configuration operations including application locks and last run timestamps.

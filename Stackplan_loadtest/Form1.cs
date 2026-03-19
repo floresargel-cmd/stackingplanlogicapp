@@ -6,7 +6,7 @@ using StackPlan.Common.Data;
 using StackPlan.Common.Infrasctructure.Configuration;
 using StackPlan.Common.Infrasctructure.Logging;
 using StackPlan.Domain.Constants;
-using StackPlan.Infrasctructure.Data;
+using StackPlan.Infrastructure.Data;
 using StackPlan.Infrasctructure.Utilities;
 using System;
 using System.Collections.Generic;

@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Data.SqlClient;
 
-namespace StackPlan.Infrasctructure.Data
+namespace StackPlan.Infrastructure.Data
 {
     /// <summary>
     /// Provides database table maintenance operations with built-in security controls.

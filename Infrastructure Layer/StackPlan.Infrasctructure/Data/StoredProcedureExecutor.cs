@@ -3,7 +3,7 @@ using System;
 using System.Data;
 using System.Data.SqlClient;
 
-namespace StackPlan.Infrasctructure.Data
+namespace StackPlan.Infrastructure.Data
 {
     public sealed class StoredProcedureExecutor : IStoredProcedureExecutor
     {
