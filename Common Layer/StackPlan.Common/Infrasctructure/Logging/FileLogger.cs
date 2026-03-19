@@ -5,37 +5,48 @@ using System.Text;
 namespace StackPlan.Common.Infrasctructure.Logging
 {
     /// <summary>
-    /// Provides file-based logging functionality with thread-safe write operations.
-    /// Logs are written to daily rotating text files in a specified directory.
+    /// A thread-safe, file-based implementation of <see cref="ILogger"/> that writes
+    /// log entries to daily rotating text files.
     /// </summary>
+    /// <remarks>
+    /// Log files are created in the configured directory with the naming pattern
+    /// <c>log_yyyy-MM-dd.txt</c>. Each entry is timestamped to millisecond precision.
+    /// When <c>errorOnly</c> mode is enabled, only error-level messages are written.
+    /// This class implements <see cref="IDisposable"/> to support deterministic cleanup.
+    /// </remarks>
     public sealed class FileLogger : ILogger, IDisposable
     {
         /// <summary>
-        /// Object used for thread synchronization during log write operations.
+        /// Synchronization object used to ensure thread-safe writes to the log file.
         /// </summary>
         private readonly object _lock = new object();
 
         /// <summary>
-        /// Indicates whether only error messages should be logged, ignoring informational messages.
+        /// When <see langword="true"/>, only error-level messages are written; informational messages are suppressed.
         /// </summary>
         private readonly bool _errorOnly;
 
         /// <summary>
-        /// The directory path where log files will be stored.
+        /// The directory path where log files are stored.
         /// </summary>
         private readonly string _dir;
 
         /// <summary>
-        /// Indicates whether the logger has been disposed.
+        /// Indicates whether this instance has already been disposed.
         /// </summary>
         private bool _disposed;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="FileLogger"/> class.
-        /// Creates the log directory if it does not exist.
         /// </summary>
-        /// <param name="errorOnly">If true, only error messages will be logged; informational messages will be ignored.</param>
-        /// <param name="logDirectory">The directory where log files will be stored. Defaults to "Logs" if null or whitespace.</param>
+        /// <param name="errorOnly">
+        /// If <see langword="true"/>, only error-level messages are logged;
+        /// informational messages are ignored.
+        /// </param>
+        /// <param name="logDirectory">
+        /// The directory in which log files are created.
+        /// If <see langword="null"/> or whitespace, defaults to <c>"Logs"</c>.
+        /// </param>
         public FileLogger(bool errorOnly, string logDirectory) {
             _errorOnly = errorOnly;
 
@@ -48,20 +59,21 @@ namespace StackPlan.Common.Infrasctructure.Logging
         }
 
         /// <summary>
-        /// Generates the log file path based on the current date.
-        /// Log files are named in the format "log_yyyy-MM-dd.txt".
+        /// Builds the full file path for today's log file.
         /// </summary>
-        /// <returns>The full path to the current day's log file.</returns>
+        /// <returns>
+        /// The absolute or relative path to the log file named <c>log_yyyy-MM-dd.txt</c>
+        /// inside the configured log directory.
+        /// </returns>
         private string GetLogFilePath() {
             string date = DateTime.Now.ToString("yyyy-MM-dd");
             return Path.Combine(_dir, $"log_{date}.txt");
         }
 
-        /// <summary>
-        /// Logs an informational message to the log file.
-        /// This message is ignored if the logger is configured for error-only mode.
-        /// </summary>
-        /// <param name="message">The informational message to log.</param>
+        /// <inheritdoc />
+        /// <remarks>
+        /// This method is a no-op when the logger is configured in error-only mode.
+        /// </remarks>
         public void Info(string message) {
             if (_errorOnly)
             {
@@ -71,11 +83,18 @@ namespace StackPlan.Common.Infrasctructure.Logging
             WriteLog("INFO", message);
         }
 
-        /// <summary>
-        /// Logs an error message to the log file, optionally including exception details.
-        /// </summary>
-        /// <param name="message">The error message to log.</param>
-        /// <param name="ex">Optional exception to include in the log entry. If provided, exception details will be appended to the message.</param>
+        /// <inheritdoc />
+        public void Warn(string message) {
+
+
+            WriteLog("WARNING", message);
+        }
+
+        /// <inheritdoc />
+        /// <remarks>
+        /// When an <see cref="Exception"/> is provided, its full details (including stack trace)
+        /// are appended to the log message separated by a pipe character.
+        /// </remarks>
         public void Error(string message, Exception ex = null) {
             if (ex != null)
             {
@@ -86,12 +105,15 @@ namespace StackPlan.Common.Infrasctructure.Logging
         }
 
         /// <summary>
-        /// Writes a log entry to the file with the specified level and message.
-        /// Thread-safe operation using file locking to support concurrent writes.
-        /// Log entries are formatted as "yyyy-MM-dd HH:mm:ss.fff [LEVEL] message".
+        /// Writes a single formatted log line to the current day's log file.
         /// </summary>
-        /// <param name="level">The log level (e.g., "INFO", "ERROR").</param>
-        /// <param name="message">The message to log.</param>
+        /// <param name="level">The severity level label (e.g., <c>INFO</c>, <c>WARNING</c>, <c>ERROR</c>).</param>
+        /// <param name="message">The message content to write.</param>
+        /// <remarks>
+        /// The method is thread-safe; concurrent callers are serialized via a lock.
+        /// The file is opened in append mode with <see cref="FileShare.ReadWrite"/> so
+        /// external tools can read the log while it is being written.
+        /// </remarks>
         private void WriteLog(string level, string message) {
             string logLine =
                 $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{level}] {message}";
@@ -115,16 +137,17 @@ namespace StackPlan.Common.Infrasctructure.Logging
         }
 
         /// <summary>
-        /// Releases all resources used by the <see cref="FileLogger"/>.
-        /// Implements the IDisposable pattern.
+        /// Releases resources used by this <see cref="FileLogger"/> instance.
         /// </summary>
+        /// <remarks>
+        /// Subsequent calls after the first invocation are ignored.
+        /// </remarks>
         public void Dispose() {
             if (_disposed)
             {
                 return;
             }
 
-            // nothing to release currently
             _disposed = true;
         }
     }

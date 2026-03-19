@@ -9,40 +9,68 @@ using System.Data;
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Service responsible for synchronizing temper information for the current job
-    /// from a source database to a target database.
+    /// Synchronizes temper information for the currently running job on a press by
+    /// reading the temper name from a source database and upserting it into a target database.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This service implements <see cref="ITemperSyncService"/> and follows a two-phase approach:
+    /// <list type="number">
+    ///   <item>
+    ///     <description>
+    ///       Query the source (press server) database using the work-order item and lot
+    ///       parsed from the sales order number to resolve the temper name.
+    ///     </description>
+    ///   </item>
+    ///   <item>
+    ///     <description>
+    ///       Upsert the resolved temper name into the target database within a transaction,
+    ///       keyed by sales order number, die, and press number.
+    ///     </description>
+    ///   </item>
+    /// </list>
+    /// </para>
+    /// <para>
+    /// All database operations are delegated to an <see cref="ISqlExecutionStrategy"/>
+    /// instance, making the class testable and decoupled from concrete ADO.NET logic.
+    /// </para>
+    /// </remarks>
     public sealed class TemperSyncService : ITemperSyncService
     {
-        /// <summary>
-        /// Connection string for the source database (where temper names are read from).
-        /// </summary>
         private readonly string _sourceConnectionString;
 
-        /// <summary>
-        /// Connection string for the target database (where current job records are updated).
-        /// </summary>
         private readonly string _targetConnectionString;
 
-        /// <summary>
-        /// Strategy used to execute SQL commands and queries against the databases.
-        /// </summary>
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
 
-        /// <summary>
-        /// Logger instance used to record informational messages and errors.
-        /// </summary>
         private readonly ILogger _logger;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="TemperSyncService"/> class.
         /// </summary>
-        /// <param name="sourceConnectionString">Connection string to the source database. Required.</param>
-        /// <param name="targetConnectionString">Connection string to the target database. Required.</param>
-        /// <param name="sqlExecutionStrategy">SQL execution strategy used for queries and transactions. Required.</param>
-        /// <param name="logger">Logger used to record messages. Required.</param>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="sourceConnectionString"/> or <paramref name="targetConnectionString"/> is null or whitespace.</exception>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="sqlExecutionStrategy"/> or <paramref name="logger"/> is null.</exception>
+        /// <param name="sourceConnectionString">
+        /// The connection string for the source database (press server) from which the
+        /// temper name is read. Must not be <c>null</c>, empty, or whitespace.
+        /// </param>
+        /// <param name="targetConnectionString">
+        /// The connection string for the target database where the temper information
+        /// is upserted. Must not be <c>null</c>, empty, or whitespace.
+        /// </param>
+        /// <param name="sqlExecutionStrategy">
+        /// An <see cref="ISqlExecutionStrategy"/> used to execute all SQL commands and queries.
+        /// Must not be <c>null</c>.
+        /// </param>
+        /// <param name="logger">
+        /// An <see cref="ILogger"/> instance used to record informational messages
+        /// during the sync process. Must not be <c>null</c>.
+        /// </param>
+        /// <exception cref="ArgumentException">
+        /// Thrown when <paramref name="sourceConnectionString"/> or
+        /// <paramref name="targetConnectionString"/> is <c>null</c>, empty, or whitespace.
+        /// </exception>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="sqlExecutionStrategy"/> or <paramref name="logger"/> is <c>null</c>.
+        /// </exception>
         public TemperSyncService(
             string sourceConnectionString,
             string targetConnectionString,
@@ -65,19 +93,63 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Attempts to update the temper name for the current job on the target system.
-        /// The method:
-        /// - Validates the request and the SONum/die values.
-        /// - Parses the WO item and lot from SONum.
-        /// - Queries the source database for the matching temper name.
-        /// - If a valid temper is found, updates the current job record on the target database within a transaction.
+        /// Looks up the temper name from the source press-server database and upserts it
+        /// into the target database for the current job identified by the given request.
         /// </summary>
-        /// <param name="request">Request containing SONum, die, press information and other metadata. Must not be null.</param>
+        /// <param name="request">
+        /// A <see cref="CurrentJobTemperUpdateRequest"/> that contains the press server name,
+        /// press number, sales order number (<c>SoNum</c>), and die identifier needed to
+        /// resolve and apply the temper.
+        /// </param>
         /// <returns>
-        /// A <see cref="CurrentJobTemperUpdateResult"/> containing the temper name that was read from the source
-        /// and a flag indicating whether the target update was performed.
+        /// A <see cref="CurrentJobTemperUpdateResult"/> where
+        /// <see cref="CurrentJobTemperUpdateResult.TemperName"/> is the resolved temper name
+        /// (or <see cref="string.Empty"/> if the temper could not be determined) and
+        /// <see cref="CurrentJobTemperUpdateResult.WasUpdated"/> indicates whether the target
+        /// database was modified.
         /// </returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="request"/> is null.</exception>
+        /// <remarks>
+        /// <para>The method performs the following steps:</para>
+        /// <list type="number">
+        ///   <item>
+        ///     <description>
+        ///       Validates the request; returns an empty result early if <c>SoNum</c> or
+        ///       <c>Die</c> is blank.
+        ///     </description>
+        ///   </item>
+        ///   <item>
+        ///     <description>
+        ///       Parses <c>SoNum</c> into a work-order item (<c>parts[0]-parts[1]</c>) and
+        ///       a numeric work-order lot (<c>parts[2]</c>). Returns early if the format is
+        ///       invalid or the lot is not an integer.
+        ///     </description>
+        ///   </item>
+        ///   <item>
+        ///     <description>
+        ///       Queries the source database for the temper name using
+        ///       <see cref="TemperSyncSqlScripts.SelectTemperNameTemplate"/>.
+        ///     </description>
+        ///   </item>
+        ///   <item>
+        ///     <description>
+        ///       If a non-empty temper name is found, upserts it into the target database
+        ///       within a transaction using
+        ///       <see cref="TemperSyncSqlScripts.UpsertTemperForCurrentJob"/>.
+        ///     </description>
+        ///   </item>
+        /// </list>
+        /// <para>
+        /// All SQL commands use a 120-second timeout. The press server name is sanitized
+        /// before being interpolated into the SQL statement to mitigate SQL-injection risk.
+        /// </para>
+        /// </remarks>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="request"/> is <c>null</c>.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Thrown when <see cref="CurrentJobTemperUpdateRequest.PressServerName"/> is
+        /// <c>null</c>, empty, or whitespace (via <see cref="SanitizeSqlIdentifier"/>).
+        /// </exception>
         public CurrentJobTemperUpdateResult UpdateTemperForCurrentJob(CurrentJobTemperUpdateRequest request) {
             if (request == null)
             {
@@ -177,12 +249,14 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Escapes a SQL identifier fragment by doubling closing bracket characters.
-        /// Used to safely inject the press server name into templated SQL.
+        /// Escapes closing square-bracket characters in a SQL identifier to help prevent
+        /// SQL-injection when the value is interpolated into a dynamic SQL statement.
         /// </summary>
-        /// <param name="value">Identifier value to sanitize. Must not be null or whitespace.</param>
-        /// <returns>The sanitized identifier with ']' characters escaped as ']]'.</returns>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="value"/> is null or whitespace.</exception>
+        /// <param name="value">The raw identifier value to sanitize (e.g., a press server name).</param>
+        /// <returns>The sanitized identifier with <c>]</c> characters doubled as <c>]]</c>.</returns>
+        /// <exception cref="ArgumentException">
+        /// Thrown when <paramref name="value"/> is <c>null</c>, empty, or whitespace.
+        /// </exception>
         private static string SanitizeSqlIdentifier(string value) {
             return string.IsNullOrWhiteSpace(value)
                 ? throw new ArgumentException("Press server name is required.", nameof(value))
