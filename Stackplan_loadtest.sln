@@ -17,7 +17,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StackPlan.Application", "Ap
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Infrastructure Layer", "Infrastructure Layer", "{6B6CEDCE-E284-4412-8339-1033C459AB65}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StackPlan.Infrasctructure", "Infrastructure Layer\StackPlan.Infrasctructure\StackPlan.Infrasctructure.csproj", "{55A0D6DB-48CD-4D67-8413-406F89B1CA85}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StackPlan.Infrastructure", "Infrastructure Layer\StackPlan.Infrasctructure\StackPlan.Infrastructure.csproj", "{55A0D6DB-48CD-4D67-8413-406F89B1CA85}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Common Layer", "Common Layer", "{1A895A12-3E80-4717-8CAC-25CBEAC868C1}"
 EndProject

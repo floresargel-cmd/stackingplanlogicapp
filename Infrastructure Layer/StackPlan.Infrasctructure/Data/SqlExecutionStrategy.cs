@@ -2,6 +2,7 @@
 using StackPlan.Common.Data;
 using StackPlan.Common.Infrasctructure.Logging;
 using System;
+using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
 using System.Threading;
@@ -10,39 +11,44 @@ using System.Threading.Tasks;
 namespace StackPlan.Infrasctructure.Data
 {
     /// <summary>
-    /// Provides a resilient SQL command execution strategy with built-in deadlock retry logic and transaction management.
-    /// Implements <see cref="ISqlExecutionStrategy"/> to execute queries, scalar commands, non-query statements,
-    /// and transactional operations against a SQL Server database. All operations are protected against
-    /// SQL Server deadlocks (error 1205) via configurable retry policies with exponential back-off.
+    /// Provides a robust SQL execution strategy with built-in deadlock retry logic for executing commands and queries
+    /// against SQL Server. Supports both synchronous and asynchronous operations, as well as transactional execution.
     /// </summary>
+    /// <remarks>
+    /// This class is designed for use in .NET Framework 4.7.2 applications and is compatible with dependency injection.
+    /// It handles deadlocks (SQL error 1205) by retrying failed operations up to a configurable maximum number of attempts,
+    /// with exponential backoff delays. Logging is performed for each attempt and on errors.
+    /// </remarks>
     public sealed class SqlExecutionStrategy : ISqlExecutionStrategy
     {
-        private readonly IDeadlockRetry _deadlockRetry;
+        private const int DefaultMaxRetries = 3;
+        private const int MaxDelayMilliseconds = 5000;
+
         private readonly ILogger _logger;
+        private readonly int _maxRetries;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="SqlExecutionStrategy"/> class.
         /// </summary>
-        /// <param name="deadlockRetry">The deadlock retry handler used to wrap operations with retry logic.</param>
-        /// <param name="logger">The logger used to record errors, warnings, and retry information.</param>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="deadlockRetry"/> or <paramref name="logger"/> is <c>null</c>.
-        /// </exception>
+        /// <param name="deadlockRetry">Unused, kept for DI compatibility.</param>
+        /// <param name="logger">Logger for error and warning messages.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="deadlockRetry"/> or <paramref name="logger"/> is null.</exception>
         public SqlExecutionStrategy(IDeadlockRetry deadlockRetry, ILogger logger) {
-            _deadlockRetry = deadlockRetry ?? throw new ArgumentNullException(nameof(deadlockRetry));
+            _ = deadlockRetry ?? throw new ArgumentNullException(nameof(deadlockRetry)); // kept for DI compatibility
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _maxRetries = GetMaxRetriesFromConfig();
         }
 
         /// <summary>
-        /// Executes a SQL command and returns the results as a <see cref="DataTable"/>.
-        /// The operation is wrapped in deadlock retry logic via <see cref="IDeadlockRetry"/>.
+        /// Executes a SQL query and returns the results as a <see cref="DataTable"/>.
+        /// Retries on deadlock errors.
         /// </summary>
-        /// <param name="connection">The SQL connection to use for executing the command.</param>
-        /// <param name="transaction">The SQL transaction to execute the command within, or <c>null</c> for no transaction.</param>
-        /// <param name="sql">The SQL command text to execute.</param>
-        /// <param name="commandTimeoutSeconds">The command timeout in seconds.</param>
-        /// <param name="parameterize">Optional action to add parameters to the command.</param>
-        /// <param name="commandType">The type of command (Text or StoredProcedure). Defaults to <see cref="CommandType.Text"/>.</param>
+        /// <param name="connection">The SQL connection to use.</param>
+        /// <param name="transaction">Optional SQL transaction.</param>
+        /// <param name="sql">The SQL query to execute.</param>
+        /// <param name="commandTimeoutSeconds">Command timeout in seconds.</param>
+        /// <param name="parameterize">Optional parameterization delegate.</param>
+        /// <param name="commandType">Type of SQL command (Text or StoredProcedure).</param>
         /// <returns>A <see cref="DataTable"/> containing the query results.</returns>
         public DataTable ExecuteDataTable(
             SqlConnection connection,
@@ -51,7 +57,10 @@ namespace StackPlan.Infrasctructure.Data
             int commandTimeoutSeconds,
             Action<SqlParameterCollection> parameterize = null,
             CommandType commandType = CommandType.Text) {
-            return _deadlockRetry.Execute(() =>
+            ValidateConnection(connection);
+            ValidateSql(sql);
+
+            return ExecuteWithDeadlockRetry(() =>
                 SqlCommandHelper.ExecuteDataTable(
                     connection,
                     transaction,
@@ -62,20 +71,17 @@ namespace StackPlan.Infrasctructure.Data
         }
 
         /// <summary>
-        /// Executes a SQL command and returns a single scalar value of type <typeparamref name="T"/>.
-        /// Returns <c>default</c> if the result is <c>null</c> or <see cref="DBNull.Value"/>.
-        /// The operation is protected by internal deadlock retry logic with up to 3 attempts.
+        /// Executes a SQL scalar query and returns the result as type <typeparamref name="T"/>.
+        /// Retries on deadlock errors.
         /// </summary>
-        /// <typeparam name="T">The type of the scalar value to return.</typeparam>
-        /// <param name="connection">The SQL connection to use for executing the command.</param>
-        /// <param name="transaction">The SQL transaction to execute the command within, or <c>null</c> for no transaction.</param>
-        /// <param name="sql">The SQL command text to execute.</param>
-        /// <param name="commandTimeoutSeconds">The command timeout in seconds.</param>
-        /// <param name="parameters">Optional action to add parameters to the command.</param>
-        /// <param name="commandType">The type of command (Text or StoredProcedure). Defaults to <see cref="CommandType.Text"/>.</param>
-        /// <returns>The scalar value of type <typeparamref name="T"/> returned by the query, or <c>default</c> if the result is <c>null</c> or <see cref="DBNull"/>.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/> is <c>null</c>.</exception>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="sql"/> is <c>null</c>, empty, or whitespace.</exception>
+        /// <typeparam name="T">The expected return type.</typeparam>
+        /// <param name="connection">The SQL connection to use.</param>
+        /// <param name="transaction">Optional SQL transaction.</param>
+        /// <param name="sql">The SQL query to execute.</param>
+        /// <param name="commandTimeoutSeconds">Command timeout in seconds.</param>
+        /// <param name="parameters">Optional parameterization delegate.</param>
+        /// <param name="commandType">Type of SQL command (Text or StoredProcedure).</param>
+        /// <returns>The scalar result converted to <typeparamref name="T"/>.</returns>
         public T ExecuteScalar<T>(
             SqlConnection connection,
             SqlTransaction transaction,
@@ -83,40 +89,37 @@ namespace StackPlan.Infrasctructure.Data
             int commandTimeoutSeconds,
             Action<SqlParameterCollection> parameters = null,
             CommandType commandType = CommandType.Text) {
-            return connection == null
-                ? throw new ArgumentNullException(nameof(connection))
-                : string.IsNullOrWhiteSpace(sql)
-                ? throw new ArgumentException("SQL is required.", nameof(sql))
-                : ExecuteWithDeadlockRetry(() =>
+            ValidateConnection(connection);
+            ValidateSql(sql);
+
+            return ExecuteWithDeadlockRetry(() =>
             {
-                using (SqlCommand command = new SqlCommand(sql, connection, transaction))
+                using (SqlCommand command = CreateCommand(connection, transaction, sql, commandTimeoutSeconds, parameters, commandType))
                 {
-                    command.CommandTimeout = commandTimeoutSeconds;
-                    command.CommandType = commandType;
-
-                    parameters?.Invoke(command.Parameters);
-
                     object result = command.ExecuteScalar();
 
-                    return result == null || result == DBNull.Value
-                        ? default
-                        : (T)Convert.ChangeType(result, typeof(T));
+                    if (result == null || result == DBNull.Value)
+                    {
+                        return default;
+                    }
+
+                    Type targetType = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+                    return (T)Convert.ChangeType(result, targetType);
                 }
             });
         }
 
         /// <summary>
-        /// Executes a SQL command that does not return results (INSERT, UPDATE, DELETE, etc.).
-        /// When a <paramref name="transaction"/> is provided, the command executes directly without deadlock retry;
-        /// otherwise, the operation is wrapped in deadlock retry logic.
+        /// Executes a SQL non-query command (such as INSERT, UPDATE, DELETE).
+        /// Retries on deadlock errors if not inside a transaction.
         /// </summary>
-        /// <param name="connection">The SQL connection to use for executing the command.</param>
-        /// <param name="transaction">The SQL transaction to execute the command within, or <c>null</c> for no transaction.</param>
-        /// <param name="sql">The SQL command text to execute.</param>
-        /// <param name="commandTimeoutSeconds">The command timeout in seconds.</param>
-        /// <param name="parameters">Optional action to add parameters to the command.</param>
-        /// <param name="commandType">The type of command (Text or StoredProcedure). Defaults to <see cref="CommandType.Text"/>.</param>
-        /// <returns>The number of rows affected by the command.</returns>
+        /// <param name="connection">The SQL connection to use.</param>
+        /// <param name="transaction">Optional SQL transaction.</param>
+        /// <param name="sql">The SQL command to execute.</param>
+        /// <param name="commandTimeoutSeconds">Command timeout in seconds.</param>
+        /// <param name="parameters">Optional parameterization delegate.</param>
+        /// <param name="commandType">Type of SQL command (Text or StoredProcedure).</param>
+        /// <returns>The number of rows affected.</returns>
         public int ExecuteNonQuery(
             SqlConnection connection,
             SqlTransaction transaction,
@@ -124,22 +127,17 @@ namespace StackPlan.Infrasctructure.Data
             int commandTimeoutSeconds,
             Action<SqlParameterCollection> parameters = null,
             CommandType commandType = CommandType.Text) {
+            ValidateConnection(connection);
+            ValidateSql(sql);
+
+            // If already inside a transaction, retrying only the command may be unsafe.
+            // Retry should generally happen at the transaction boundary.
             return transaction != null
                 ? ExecuteNonQueryInternal(connection, transaction, sql, commandTimeoutSeconds, parameters, commandType)
                 : ExecuteWithDeadlockRetry(() =>
                 ExecuteNonQueryInternal(connection, null, sql, commandTimeoutSeconds, parameters, commandType));
         }
 
-        /// <summary>
-        /// Internal implementation that creates and executes a <see cref="SqlCommand"/> for non-query operations.
-        /// </summary>
-        /// <param name="connection">The SQL connection to use.</param>
-        /// <param name="transaction">The SQL transaction, or <c>null</c>.</param>
-        /// <param name="sql">The SQL command text.</param>
-        /// <param name="commandTimeoutSeconds">The command timeout in seconds.</param>
-        /// <param name="parameters">Optional action to add parameters to the command.</param>
-        /// <param name="commandType">The type of command.</param>
-        /// <returns>The number of rows affected.</returns>
         private int ExecuteNonQueryInternal(
             SqlConnection connection,
             SqlTransaction transaction,
@@ -147,24 +145,21 @@ namespace StackPlan.Infrasctructure.Data
             int commandTimeoutSeconds,
             Action<SqlParameterCollection> parameters,
             CommandType commandType) {
-            using (SqlCommand cmd = new SqlCommand(sql, connection, transaction))
+            using (SqlCommand command = CreateCommand(connection, transaction, sql, commandTimeoutSeconds, parameters, commandType))
             {
-                cmd.CommandType = commandType;
-                cmd.CommandTimeout = commandTimeoutSeconds;
-                parameters?.Invoke(cmd.Parameters);
-                return cmd.ExecuteNonQuery();
+                return command.ExecuteNonQuery();
             }
         }
 
         /// <summary>
-        /// Executes a SQL query and fills a <see cref="DataTable"/> with the results using a connection string.
-        /// The operation is wrapped in deadlock retry logic via <see cref="IDeadlockRetry"/>.
+        /// Executes a SQL query using a connection string and returns the results as a <see cref="DataTable"/>.
+        /// Retries on deadlock errors.
         /// </summary>
-        /// <param name="connectionString">The connection string to use for creating the SQL connection.</param>
-        /// <param name="sql">The SQL command text to execute.</param>
-        /// <param name="commandTimeoutSeconds">The command timeout in seconds.</param>
-        /// <param name="parameterize">Optional action to add parameters to the command.</param>
-        /// <param name="commandType">The type of command (Text or StoredProcedure). Defaults to <see cref="CommandType.Text"/>.</param>
+        /// <param name="connectionString">The connection string to use.</param>
+        /// <param name="sql">The SQL query to execute.</param>
+        /// <param name="commandTimeoutSeconds">Command timeout in seconds.</param>
+        /// <param name="parameterize">Optional parameterization delegate.</param>
+        /// <param name="commandType">Type of SQL command (Text or StoredProcedure).</param>
         /// <returns>A <see cref="DataTable"/> containing the query results.</returns>
         public DataTable FillDataTable(
             string connectionString,
@@ -172,7 +167,10 @@ namespace StackPlan.Infrasctructure.Data
             int commandTimeoutSeconds,
             Action<SqlParameterCollection> parameterize = null,
             CommandType commandType = CommandType.Text) {
-            return _deadlockRetry.Execute(() =>
+            ValidateConnectionString(connectionString);
+            ValidateSql(sql);
+
+            return ExecuteWithDeadlockRetry(() =>
                 SqlCommandHelper.FillDataTable(
                     connectionString,
                     sql,
@@ -182,16 +180,16 @@ namespace StackPlan.Infrasctructure.Data
         }
 
         /// <summary>
-        /// Asynchronously executes a SQL query and fills a <see cref="DataTable"/> with the results using a connection string.
-        /// The operation is protected by async deadlock retry logic with up to 3 attempts.
+        /// Asynchronously executes a SQL query using a connection string and returns the results as a <see cref="DataTable"/>.
+        /// Retries on deadlock errors.
         /// </summary>
-        /// <param name="connectionString">The connection string to use for creating the SQL connection.</param>
-        /// <param name="sql">The SQL command text to execute.</param>
-        /// <param name="commandTimeoutSeconds">The command timeout in seconds.</param>
-        /// <param name="parameterize">Optional action to add parameters to the command.</param>
-        /// <param name="commandType">The type of command (Text or StoredProcedure). Defaults to <see cref="CommandType.Text"/>.</param>
-        /// <param name="cancellationToken">Token to monitor for cancellation requests.</param>
-        /// <returns>A task that represents the asynchronous operation, containing a <see cref="DataTable"/> with the query results.</returns>
+        /// <param name="connectionString">The connection string to use.</param>
+        /// <param name="sql">The SQL query to execute.</param>
+        /// <param name="commandTimeoutSeconds">Command timeout in seconds.</param>
+        /// <param name="parameterize">Optional parameterization delegate.</param>
+        /// <param name="commandType">Type of SQL command (Text or StoredProcedure).</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task representing the asynchronous operation, with a <see cref="DataTable"/> result.</returns>
         public async Task<DataTable> FillDataTableAsync(
             string connectionString,
             string sql,
@@ -199,6 +197,9 @@ namespace StackPlan.Infrasctructure.Data
             Action<SqlParameterCollection> parameterize = null,
             CommandType commandType = CommandType.Text,
             CancellationToken cancellationToken = default) {
+            ValidateConnectionString(connectionString);
+            ValidateSql(sql);
+
             return await ExecuteWithDeadlockRetryAsync(
                 () => SqlCommandHelper.FillDataTableAsync(
                     connectionString,
@@ -211,67 +212,42 @@ namespace StackPlan.Infrasctructure.Data
         }
 
         /// <summary>
-        /// Executes a function within a SQL transaction and returns a result.
-        /// The transaction is automatically committed on success or rolled back on failure.
-        /// The entire operation is wrapped in deadlock retry logic via <see cref="IDeadlockRetry"/>.
+        /// Executes a function within a SQL transaction, with deadlock retry logic.
         /// </summary>
-        /// <typeparam name="T">The type of the result returned by the function.</typeparam>
-        /// <param name="connectionString">The connection string to use for creating the SQL connection.</param>
-        /// <param name="action">The function to execute within the transaction context.</param>
-        /// <param name="isolationLevel">The isolation level for the transaction. Defaults to <see cref="IsolationLevel.ReadCommitted"/>.</param>
-        /// <returns>The result of type <typeparamref name="T"/> returned by the function.</returns>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="connectionString"/> is <c>null</c>, empty, or whitespace.</exception>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="action"/> is <c>null</c>.</exception>
+        /// <typeparam name="T">The return type of the function.</typeparam>
+        /// <param name="connectionString">The connection string to use.</param>
+        /// <param name="action">The function to execute within the transaction.</param>
+        /// <param name="isolationLevel">The transaction isolation level.</param>
+        /// <returns>The result of the function.</returns>
         public T ExecuteInTransaction<T>(
             string connectionString,
             Func<SqlConnection, SqlTransaction, T> action,
             IsolationLevel isolationLevel = IsolationLevel.ReadCommitted) {
-            return string.IsNullOrWhiteSpace(connectionString)
-                ? throw new ArgumentException("Connection string is required.", nameof(connectionString))
-                : action == null
+            ValidateConnectionString(connectionString);
+
+            return action == null
                 ? throw new ArgumentNullException(nameof(action))
-                : _deadlockRetry.Execute(() =>
+                : ExecuteWithDeadlockRetry(() =>
             {
                 using (SqlConnection connection = new SqlConnection(connectionString))
                 {
                     connection.Open();
-
-                    using (SqlTransaction transaction = connection.BeginTransaction(isolationLevel))
-                    {
-                        try
-                        {
-                            T result = action(connection, transaction);
-                            transaction.Commit();
-                            return result;
-                        }
-                        catch (Exception ex)
-                        {
-                            TryRollback(transaction);
-                            _logger.Error("Transaction execution failed.", ex);
-                            throw;
-                        }
-                    }
+                    return ExecuteInTransactionInternal(connection, action, isolationLevel);
                 }
             });
         }
 
         /// <summary>
-        /// Executes an action within a SQL transaction. The transaction is automatically committed on success or rolled back on failure.
-        /// The entire operation is wrapped in internal deadlock retry logic with up to 3 attempts.
+        /// Executes an action within a SQL transaction, with deadlock retry logic.
         /// </summary>
-        /// <param name="connectionString">The connection string to use for creating the SQL connection.</param>
-        /// <param name="action">The action to execute within the transaction context.</param>
-        /// <param name="isolationLevel">The isolation level for the transaction. Defaults to <see cref="IsolationLevel.ReadCommitted"/>.</param>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="connectionString"/> is <c>null</c>, empty, or whitespace.</exception>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="action"/> is <c>null</c>.</exception>
+        /// <param name="connectionString">The connection string to use.</param>
+        /// <param name="action">The action to execute within the transaction.</param>
+        /// <param name="isolationLevel">The transaction isolation level.</param>
         public void ExecuteInTransaction(
             string connectionString,
             Action<SqlConnection, SqlTransaction> action,
             IsolationLevel isolationLevel = IsolationLevel.ReadCommitted) {
-            if (string.IsNullOrWhiteSpace(connectionString))
-            {
-                throw new ArgumentException("Connection string is required.", nameof(connectionString));
-            }
+            ValidateConnectionString(connectionString);
 
             if (action == null)
             {
@@ -280,49 +256,81 @@ namespace StackPlan.Infrasctructure.Data
 
             _ = ExecuteWithDeadlockRetry(() =>
             {
-                using (SqlConnection conn = new SqlConnection(connectionString))
+                using (SqlConnection connection = new SqlConnection(connectionString))
                 {
-                    conn.Open();
+                    connection.Open();
 
-                    using (SqlTransaction tx = conn.BeginTransaction(isolationLevel))
-                    {
-                        try
+                    _ = ExecuteInTransactionInternal(
+                        connection,
+                        (conn, tx) =>
                         {
                             action(conn, tx);
-                            tx.Commit();
                             return true;
-                        }
-                        catch (Exception ex)
-                        {
-                            TryRollback(tx);
-                            _logger.Error("Transaction execution failed.", ex);
-                            throw;
-                        }
-                    }
+                        },
+                        isolationLevel);
+
+                    return true;
                 }
             });
         }
 
         /// <summary>
-        /// Executes the specified action with automatic retry on SQL Server deadlock errors (error number 1205).
-        /// Uses a linear back-off delay between retries, capped at 5000 ms.
+        /// Executes an action within a SQL transaction using an existing connection, with deadlock retry logic.
         /// </summary>
-        /// <typeparam name="T">The return type of the action.</typeparam>
-        /// <param name="action">The action to execute.</param>
-        /// <param name="maxRetries">The maximum number of retry attempts. Defaults to 3.</param>
-        /// <returns>The result of the action.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="action"/> is <c>null</c>.</exception>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="maxRetries"/> is less than 1.</exception>
-        /// <exception cref="SqlException">Re-thrown when the maximum retry count is exceeded.</exception>
-        private T ExecuteWithDeadlockRetry<T>(Func<T> action, int maxRetries = 3) {
+        /// <param name="connection">The SQL connection to use.</param>
+        /// <param name="action">The action to execute within the transaction.</param>
+        /// <param name="isolationLevel">The transaction isolation level.</param>
+        public void ExecuteInTransaction(
+            SqlConnection connection,
+            Action<SqlConnection, SqlTransaction> action,
+            IsolationLevel isolationLevel = IsolationLevel.ReadCommitted) {
+            ValidateConnection(connection);
+
             if (action == null)
             {
                 throw new ArgumentNullException(nameof(action));
             }
 
-            if (maxRetries < 1)
+            _ = ExecuteWithDeadlockRetry(() =>
             {
-                throw new ArgumentOutOfRangeException(nameof(maxRetries));
+                _ = ExecuteInTransactionInternal(
+                    connection,
+                    (conn, tx) =>
+                    {
+                        action(conn, tx);
+                        return true;
+                    },
+                    isolationLevel);
+
+                return true;
+            });
+        }
+
+        private T ExecuteInTransactionInternal<T>(
+            SqlConnection connection,
+            Func<SqlConnection, SqlTransaction, T> action,
+            IsolationLevel isolationLevel) {
+            using (SqlTransaction transaction = connection.BeginTransaction(isolationLevel))
+            {
+                try
+                {
+                    T result = action(connection, transaction);
+                    transaction.Commit();
+                    return result;
+                }
+                catch (Exception ex)
+                {
+                    TryRollback(transaction);
+                    _logger.Error("Transaction execution failed.", ex);
+                    throw;
+                }
+            }
+        }
+
+        private T ExecuteWithDeadlockRetry<T>(Func<T> action) {
+            if (action == null)
+            {
+                throw new ArgumentNullException(nameof(action));
             }
 
             int attempt = 0;
@@ -332,13 +340,14 @@ namespace StackPlan.Infrasctructure.Data
                 try
                 {
                     attempt++;
+                    _logger.Warn($"Executing SQL operation. Attempt {attempt} of {_maxRetries}.");
                     return action();
                 }
-                catch (SqlException ex) when (ex.Number == 1205 && attempt < maxRetries)
+                catch (SqlException ex) when (IsDeadlock(ex) && attempt < _maxRetries)
                 {
-                    int delayMilliseconds = Math.Min(1000 * attempt, 5000);
+                    int delayMilliseconds = GetRetryDelay(attempt);
                     _logger.Error(
-                        $"Deadlock detected in SQL execution. Retry attempt {attempt} after {delayMilliseconds} ms.",
+                        $"Deadlock detected. Retrying SQL operation. Attempt {attempt} of {_maxRetries}. Waiting {delayMilliseconds} ms.",
                         ex);
 
                     Thread.Sleep(delayMilliseconds);
@@ -346,31 +355,12 @@ namespace StackPlan.Infrasctructure.Data
             }
         }
 
-        /// <summary>
-        /// Asynchronously executes the specified action with automatic retry on SQL Server deadlock errors (error number 1205).
-        /// Uses a linear back-off delay between retries, capped at 5000 ms. Supports cancellation via <paramref name="cancellationToken"/>.
-        /// </summary>
-        /// <typeparam name="T">The return type of the asynchronous action.</typeparam>
-        /// <param name="action">The asynchronous action to execute.</param>
-        /// <param name="cancellationToken">Token to monitor for cancellation requests. Checked before each attempt.</param>
-        /// <param name="maxRetries">The maximum number of retry attempts. Defaults to 3.</param>
-        /// <returns>A task representing the asynchronous operation, containing the result of the action.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="action"/> is <c>null</c>.</exception>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="maxRetries"/> is less than 1.</exception>
-        /// <exception cref="OperationCanceledException">Thrown when cancellation is requested.</exception>
-        /// <exception cref="SqlException">Re-thrown when the maximum retry count is exceeded.</exception>
         private async Task<T> ExecuteWithDeadlockRetryAsync<T>(
             Func<Task<T>> action,
-            CancellationToken cancellationToken,
-            int maxRetries = 3) {
+            CancellationToken cancellationToken) {
             if (action == null)
             {
                 throw new ArgumentNullException(nameof(action));
-            }
-
-            if (maxRetries < 1)
-            {
-                throw new ArgumentOutOfRangeException(nameof(maxRetries));
             }
 
             int attempt = 0;
@@ -382,13 +372,14 @@ namespace StackPlan.Infrasctructure.Data
                 try
                 {
                     attempt++;
+                    _logger.Warn($"Executing async SQL operation. Attempt {attempt} of {_maxRetries}.");
                     return await action().ConfigureAwait(false);
                 }
-                catch (SqlException ex) when (ex.Number == 1205 && attempt < maxRetries)
+                catch (SqlException ex) when (IsDeadlock(ex) && attempt < _maxRetries)
                 {
-                    int delayMilliseconds = Math.Min(1000 * attempt, 5000);
+                    int delayMilliseconds = GetRetryDelay(attempt);
                     _logger.Error(
-                        $"Deadlock detected in async SQL execution. Retry attempt {attempt} after {delayMilliseconds} ms.",
+                        $"Deadlock detected in async SQL operation. Retrying attempt {attempt} of {_maxRetries}. Waiting {delayMilliseconds} ms.",
                         ex);
 
                     await Task.Delay(delayMilliseconds, cancellationToken).ConfigureAwait(false);
@@ -396,11 +387,23 @@ namespace StackPlan.Infrasctructure.Data
             }
         }
 
-        /// <summary>
-        /// Attempts to roll back a SQL transaction safely. Logs a warning if the transaction has already completed,
-        /// and logs an error if the rollback itself fails for any other reason.
-        /// </summary>
-        /// <param name="transaction">The SQL transaction to roll back, or <c>null</c> (in which case the method returns immediately).</param>
+        private SqlCommand CreateCommand(
+            SqlConnection connection,
+            SqlTransaction transaction,
+            string sql,
+            int commandTimeoutSeconds,
+            Action<SqlParameterCollection> parameters,
+            CommandType commandType) {
+            SqlCommand command = new SqlCommand(sql, connection, transaction)
+            {
+                CommandType = commandType,
+                CommandTimeout = commandTimeoutSeconds
+            };
+
+            parameters?.Invoke(command.Parameters);
+            return command;
+        }
+
         private void TryRollback(SqlTransaction transaction) {
             if (transaction == null)
             {
@@ -420,5 +423,42 @@ namespace StackPlan.Infrasctructure.Data
                 _logger.Error("Transaction rollback failed.", ex);
             }
         }
+
+        private static bool IsDeadlock(SqlException ex) {
+            return ex?.Number == 1205;
+        }
+
+        private static int GetRetryDelay(int attempt) {
+            return Math.Min(1000 * attempt, MaxDelayMilliseconds);
+        }
+
+        private static void ValidateConnection(SqlConnection connection) {
+            if (connection == null)
+            {
+                throw new ArgumentNullException(nameof(connection));
+            }
+        }
+
+        private static void ValidateConnectionString(string connectionString) {
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                throw new ArgumentException("Connection string is required.", nameof(connectionString));
+            }
+        }
+
+        private static void ValidateSql(string sql) {
+            if (string.IsNullOrWhiteSpace(sql))
+            {
+                throw new ArgumentException("SQL is required.", nameof(sql));
+            }
+        }
+
+        private static int GetMaxRetriesFromConfig() {
+            string rawValue = ConfigurationManager.AppSettings["SqlDeadlockMaxRetries"];
+
+            return int.TryParse(rawValue, out int parsedValue) && parsedValue > 0 ? parsedValue : DefaultMaxRetries;
+        }
+
+
     }
 }

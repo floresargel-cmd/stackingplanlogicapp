@@ -4,12 +4,10 @@ using StackPlan.Domain.Entities;
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Provides validation services for comparing database configurations.
+    /// Provides validation logic for comparing two database configurations.
+    /// Logs warnings or informational messages based on differences or similarities
+    /// between the provided <see cref="DatabaseConfig"/> instances.
     /// </summary>
-    /// <remarks>
-    /// This service validates that two database configurations have matching server instances and user credentials.
-    /// Validation results are logged using the configured logger.
-    /// </remarks>
     public sealed class DatabaseValidationService
     {
         private readonly ILogger _logger;
@@ -17,24 +15,21 @@ namespace StackPlan.Application.Services
         /// <summary>
         /// Initializes a new instance of the <see cref="DatabaseValidationService"/> class.
         /// </summary>
-        /// <param name="logger">The logger instance used to log validation results.</param>
+        /// <param name="logger">The logger used for recording validation results.</param>
         public DatabaseValidationService(ILogger logger) {
             _logger = logger;
         }
 
         /// <summary>
-        /// Validates that two database configurations have matching server and user credentials.
+        /// Validates two database configurations by comparing their server and user login values.
+        /// Logs a warning if the values differ, or an informational message if they are the same.
         /// </summary>
         /// <param name="db1">The first database configuration to compare.</param>
         /// <param name="db2">The second database configuration to compare.</param>
-        /// <remarks>
-        /// This method compares the Server and UserId properties of both configurations.
-        /// Errors are logged if the values differ, and informational messages are logged if they match.
-        /// </remarks>
         public void Validate(DatabaseConfig db1, DatabaseConfig db2) {
             if (db1.Server != db2.Server)
             {
-                _logger.Error($"Servers differ: {db1.Server} vs {db2.Server}");
+                _logger.Warn($"Servers differ: {db1.Server} vs {db2.Server}");
             }
             else
             {
@@ -43,7 +38,7 @@ namespace StackPlan.Application.Services
 
             if (db1.UserId != db2.UserId)
             {
-                _logger.Error($"User login differs: {db1.UserId} vs {db2.UserId}");
+                _logger.Warn($"User login differs: {db1.UserId} vs {db2.UserId}");
             }
             else
             {

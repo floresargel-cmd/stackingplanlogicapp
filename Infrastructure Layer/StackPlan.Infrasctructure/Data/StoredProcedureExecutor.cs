@@ -12,11 +12,11 @@ namespace StackPlan.Infrasctructure.Data
     public sealed class StoredProcedureExecutor : IStoredProcedureExecutor
     {
         /// <summary>
-        /// Executes a SQL Server stored procedure that does not return a result set.
-        /// Opens a connection, runs the specified stored procedure, and disposes of all resources upon completion.
+        /// Executes the specified stored procedure against a SQL Server database
+        /// using the provided connection string. The call is non-query (no result set is returned).
         /// </summary>
         /// <param name="connectionString">
-        /// The SQL Server connection string used to establish the database connection.
+        /// The SQL Server connection string used to open the database connection.
         /// Must not be <see langword="null"/>, empty, or whitespace.
         /// </param>
         /// <param name="storedProcedureName">
@@ -24,14 +24,15 @@ namespace StackPlan.Infrasctructure.Data
         /// Must not be <see langword="null"/>, empty, or whitespace.
         /// </param>
         /// <param name="commandTimeoutSeconds">
-        /// The time in seconds to wait for the command to execute before timing out. Defaults to 300 seconds (5 minutes).
+        /// The time in seconds to wait for the command to execute before timing out.
+        /// Defaults to 300 seconds (5 minutes).
         /// </param>
         /// <exception cref="ArgumentException">
-        /// Thrown when <paramref name="connectionString"/> or <paramref name="storedProcedureName"/> is
-        /// <see langword="null"/>, empty, or consists only of whitespace.
+        /// Thrown when <paramref name="connectionString"/> or <paramref name="storedProcedureName"/>
+        /// is <see langword="null"/>, empty, or consists only of whitespace.
         /// </exception>
         /// <exception cref="SqlException">
-        /// Thrown when a SQL Server error occurs while opening the connection or executing the stored procedure.
+        /// Thrown when a SQL Server error occurs during connection or execution.
         /// </exception>
         public void Execute(string connectionString, string storedProcedureName, int commandTimeoutSeconds = 300) {
             if (string.IsNullOrWhiteSpace(connectionString))

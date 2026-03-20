@@ -131,9 +131,9 @@
       <Project>{7FE724D7-92A8-4C0C-9229-D6B048D5BDA4}</Project>
       <Name>StackPlan.Domain</Name>
     </ProjectReference>
-    <ProjectReference Include="..\Infrastructure Layer\StackPlan.Infrasctructure\StackPlan.Infrasctructure.csproj">
+    <ProjectReference Include="..\Infrastructure Layer\StackPlan.Infrasctructure\StackPlan.Infrastructure.csproj">
       <Project>{55A0D6DB-48CD-4D67-8413-406F89B1CA85}</Project>
-      <Name>StackPlan.Infrasctructure</Name>
+      <Name>StackPlan.Infrastructure</Name>
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
