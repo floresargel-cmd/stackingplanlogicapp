@@ -1,25 +1,17 @@
 ﻿namespace StackPlan.Domain.Constants
 {
     /// <summary>
-    /// Contains constant SQL scripts and stored procedure names used by
-    /// <see cref="StackPlan.Application.Services.ProductionMaintenanceService"/> to synchronize
-    /// and correct production data in the <c>[StackPlan].[dbo].[epicsProduction2]</c> table.
+    /// Contains SQL scripts and stored procedure names used for production maintenance operations
+    /// within the StackPlan application domain. These scripts are intended for updating and marking
+    /// production data in the database, such as linear density, total quantity, profile code spacers,
+    /// and basket assignment for long-length rows.
     /// </summary>
-    /// <remarks>
-    /// Each script targets the <c>epicsProduction2</c> table and is designed to be executed within
-    /// a SQL transaction with deadlock retry logic via an <c>ISqlExecutionStrategy</c>.
-    /// </remarks>
     public static class ProductionMaintenanceSqlScripts
     {
         /// <summary>
-        /// SQL script that updates the <c>linearDencity</c> column in <c>[epicsProduction2]</c>
-        /// using die weight data from <c>[Epics].[foy].[Die]</c>.
+        /// SQL script to update the <c>linearDencity</c> field in <c>epicsProduction2</c> table
+        /// based on the maximum value between <c>ActWt</c> and <c>PrintWt</c> from the <c>Die</c> table.
         /// </summary>
-        /// <remarks>
-        /// For each row where <c>ep.die</c> matches <c>die_data.dienum</c>, the greater of
-        /// <c>ActWt</c> (actual weight) and <c>PrintWt</c> (print weight) is selected and
-        /// cast to <c>FLOAT</c> as the new linear density value.
-        /// </remarks>
         public const string UpdateLinearDensityFromDieWeights = @"
             UPDATE ep
             SET linearDencity = CAST(
@@ -33,14 +25,10 @@
                 ON CAST(ep.die AS VARCHAR(50)) = die_data.dienum;";
 
         /// <summary>
-        /// SQL script that updates the <c>totalQuantity</c> column in <c>[epicsProduction2]</c>
-        /// by aggregating <c>total_pcs</c> from the <c>[LayerSummary]</c> table.
+        /// SQL script to update the <c>totalQuantity</c> field in <c>epicsProduction2</c> table
+        /// using the sum of <c>total_pcs</c> from the <c>LayerSummary</c> table, grouped by press, die, and sales order.
+        /// Only updates when the new sum exceeds the current <c>totalQuantity</c>.
         /// </summary>
-        /// <remarks>
-        /// Rows are joined on <c>pressNum</c>, <c>die</c>/<c>dienumber</c>, and <c>soNum</c>.
-        /// The update is applied only when the summed <c>total_pcs</c> from <c>LayerSummary</c>
-        /// exceeds the current <c>totalQuantity</c> value in <c>epicsProduction2</c>.
-        /// </remarks>
         public const string UpdateTotalQuantityFromLayerSummary = @"
             UPDATE ep
             SET ep.totalQuantity = ls.sum_total_pcs
@@ -61,32 +49,15 @@
             WHERE ls.sum_total_pcs > ep.totalQuantity;";
 
         /// <summary>
-        /// The fully qualified name of the stored procedure that updates profile code spacer
-        /// configurations in <c>[epicsProduction2]</c>.
+        /// Name of the stored procedure used to update profile code spacers in the database.
         /// </summary>
-        /// <remarks>
-        /// This constant is passed as a <see cref="System.Data.CommandType.StoredProcedure"/>
-        /// command rather than inline SQL.
-        /// </remarks>
         public const string UpdateProfileCodeSpacersStoredProcedure = "dbo.UpdateProfileCodeSpacers";
 
         /// <summary>
-        /// SQL batch script that marks rows in <c>[epicsProduction2]</c> as requiring placement
-        /// on the next basket by setting <c>onNextBasket = 1</c>.
+        /// SQL script to mark rows in <c>epicsProduction2</c> table as being on the next basket
+        /// if their length exceeds 7619. It also marks the subsequent row in the same press group.
+        /// Utilizes a temporary table and window function for efficient processing.
         /// </summary>
-        /// <remarks>
-        /// <para>
-        /// The script identifies rows whose <c>[length]</c> exceeds 7619 as well as their
-        /// immediately following row (determined by <c>LEAD</c> over <c>productionorder</c>
-        /// and <c>tid</c>, partitioned by <c>pressnum</c>). Both the long-length row and its
-        /// successor are collected into a temporary table <c>#TargetRows</c>.
-        /// </para>
-        /// <para>
-        /// A unique clustered index is created on <c>#TargetRows</c> before the final
-        /// <c>UPDATE</c>, which applies <c>UPDLOCK</c> and <c>ROWLOCK</c> hints and only
-        /// modifies rows where <c>onNextBasket</c> is not already set to <c>1</c>.
-        /// </para>
-        /// </remarks>
         public const string MarkLongLengthRowsAsOnNextBasket = @"
           IF OBJECT_ID('tempdb..#TargetRows') IS NOT NULL
     DROP TABLE #TargetRows;
