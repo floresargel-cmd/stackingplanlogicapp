@@ -114,7 +114,7 @@ public partial class Form1 : Form
     }
 
     private async Task RunAutoWorkflowAsync(CancellationToken cancellationToken = default) {
-        _logger.Info("****************************** Starting auto-run workflow ******************************");
+        _logger.Info("****************************** Starting auto-run workflow ******************************", true);
 
         if (_isAutoRunInProgress)
         {
@@ -211,7 +211,7 @@ public partial class Form1 : Form
         finally
         {
             _isAutoRunInProgress = false;
-            _logger.Info("****************************** Auto-run workflow completed ******************************");
+            _logger.Info("****************************** Auto-run workflow completed ******************************", true);
         }
     }
 
@@ -583,7 +583,7 @@ public partial class Form1 : Form
             _gridLoadCancellationTokenSource?.Cancel();
             _gridLoadCancellationTokenSource?.Dispose();
             base.OnFormClosing(e);
-            _logger.Dispose();
+
         }
         catch (Exception ex)
         {
@@ -4076,7 +4076,7 @@ public partial class Form1 : Form
 
                 if (pcsByLayer.Count == 0)
                 {
-                    _ = targetListBox.Items.Add("No PCS data found.");
+                    _ = targetListBox.Items.Add("Empty Data");
                     return;
                 }
 
