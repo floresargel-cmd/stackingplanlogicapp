@@ -2994,7 +2994,7 @@ public partial class Form1 : Form
 
 
             _logger.Info("************************");
-            _logger.Info($"Auto-run timer ticked at {now:yyyy-MM-dd HH:mm:ss}");
+            _logger.Info($"Auto-run timer ticked at {now:yyyy-MM-dd HH:mm:ss}", true);
 
             _logger.Info("Checking database availability before running auto-run workflow.");
 
