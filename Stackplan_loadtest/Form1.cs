@@ -74,7 +74,7 @@ public partial class Form1 : Form
 
         Stopwatch stopwatch = Stopwatch.StartNew();
 
-        _logger.Info($"[WORKFLOW] STEP {stepIndex:D2} STARTED -> {stepName}");
+        _logger.Info($"[WORKFLOW] STEP {stepIndex:D2} STARTED -> {stepName}", true);
 
         try
         {
@@ -91,7 +91,7 @@ public partial class Form1 : Form
 
             stopwatch.Stop();
 
-            _logger.Info($"[WORKFLOW] STEP {stepIndex:D2} COMPLETED -> {stepName} (Duration: {stopwatch.Elapsed})");
+            _logger.Info($"[WORKFLOW] STEP {stepIndex:D2} COMPLETED -> {stepName} (Duration: {stopwatch.Elapsed})", true);
         }
         catch (Exception ex)
         {
@@ -341,11 +341,11 @@ public partial class Form1 : Form
         catch (Exception ex)
         {
             _logger.Error("Error during grid load", ex);
-            _ = MessageBox.Show(
-                "Error loading grid: " + ex.Message,
-                errorTitle,
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error loading grid: " + ex.Message,
+            //    errorTitle,
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -676,11 +676,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while syncing epics production rows.", ex);
 
-            _ = MessageBox.Show(
-                "Error syncing epics production rows:\n" + ex.Message,
-                "Sync Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error syncing epics production rows:\n" + ex.Message,
+            //    "Sync Error",
+            //    MessageBoxButtons.OK,
+            //    MessageBoxIcon.Error);
         }
         finally
         {
@@ -727,11 +727,11 @@ public partial class Form1 : Form
         catch (Exception ex)
         {
             _logger.Error("Error during reorder of production orders", ex);
-            _ = MessageBox.Show(
-                "Error during reorder of production orders: " + ex.Message,
-                "Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error during reorder of production orders: " + ex.Message,
+            //    "Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -773,11 +773,11 @@ public partial class Form1 : Form
         catch (Exception ex)
         {
             _logger.Error("Error during linked server length update", ex);
-            _ = MessageBox.Show(
-                "Error during linked server length update: " + ex.Message,
-                "Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error during linked server length update: " + ex.Message,
+            //    "Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -1069,11 +1069,11 @@ public partial class Form1 : Form
         {
             _logger.Error($"Error while loading SAW Job and Stack Plan data from linked server '{linkedServerName}'",
                 ex);
-            _ = MessageBox.Show(
-                "Error loading SAW Job and Stack Plan data from linked server: " + ex.Message,
-                "Load Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error loading SAW Job and Stack Plan data from linked server: " + ex.Message,
+            //    "Load Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -1400,11 +1400,11 @@ public partial class Form1 : Form
         catch (Exception ex)
         {
             _logger.Error("Error while loading current and previous job information into start panel fields", ex);
-            _ = MessageBox.Show(
-                "Error loading press status: " + ex.Message,
-                "Load Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error loading press status: " + ex.Message,
+            //    "Load Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -1578,11 +1578,11 @@ public partial class Form1 : Form
         catch (Exception ex)
         {
             _logger.Error("Error while updating production orders based on current and previous job information", ex);
-            _ = MessageBox.Show(
-                "Error updating production orders: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating production orders: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -1634,11 +1634,11 @@ public partial class Form1 : Form
         catch (Exception ex)
         {
             _logger.Error("Error while updating quantities based on current and previous job information", ex);
-            _ = MessageBox.Show(
-                "Error updating quantities: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating quantities: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -1732,11 +1732,11 @@ public partial class Form1 : Form
         catch (Exception ex)
         {
             _logger.Error("Error while adjusting production orders based on current and previous job positions", ex);
-            _ = MessageBox.Show(
-                "Error adjusting production orders: " + ex.Message,
-                "Adjustment Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error adjusting production orders: " + ex.Message,
+            //    "Adjustment Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -1845,11 +1845,11 @@ public partial class Form1 : Form
             _logger.Error(
                 "Error while negatively adjusting previous job production order based on current and previous positions",
                 ex);
-            _ = MessageBox.Show(
-                "Error while negatively adjusting previous job: " + ex.Message,
-                "Adjustment Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error while negatively adjusting previous job: " + ex.Message,
+            //    "Adjustment Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -1872,11 +1872,11 @@ public partial class Form1 : Form
         {
             _logger.Error(
                 "Error while adjusting previous job production orders based on current and previous job positions");
-            _ = MessageBox.Show(
-                "Error adjusting previous job production orders.",
-                "Adjustment Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error adjusting previous job production orders.",
+            //    "Adjustment Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -1983,11 +1983,11 @@ public partial class Form1 : Form
                 "Error while adjusting previous job production orders based on current and previous job positions (negative adjustment)",
                 ex);
 
-            _ = MessageBox.Show(
-                "Error adjusting previous job production orders: " + ex.Message,
-                "Adjustment Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error adjusting previous job production orders: " + ex.Message,
+            //    "Adjustment Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -2065,13 +2065,13 @@ public partial class Form1 : Form
                 txtDie.Text,
                 pressNum);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _ = MessageBox.Show(
-                "Error updating total quantity: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating total quantity: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
     }
 
@@ -2095,11 +2095,11 @@ public partial class Form1 : Form
                 "Error while updating total quantity to match SAW quantity for any job where total quantity is currently 1, based on start panel fields",
                 ex);
 
-            _ = MessageBox.Show(
-                "Error updating total quantities: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating total quantities: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -2175,11 +2175,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while inserting previous job if missing based on current and previous job information",
                 ex);
-            _ = MessageBox.Show(
-                "Error inserting previous job: " + ex.Message,
-                "Insert Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error inserting previous job: " + ex.Message,
+            //    "Insert Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -2257,22 +2257,22 @@ public partial class Form1 : Form
             {
                 _logger.Error("Error while inserting previous jobs if missing.", ex);
 
-                _ = MessageBox.Show(
-                    "Error inserting previous jobs: " + ex.Message,
-                    "Insert Error",
-                   MessageBoxButtons.OK,
-                   MessageBoxIcon.Error);
+                //_ = MessageBox.Show(
+                //    "Error inserting previous jobs: " + ex.Message,
+                //    "Insert Error",
+                //   MessageBoxButtons.OK,
+                //   MessageBoxIcon.Error);
             }
         }
         catch (Exception ex)
         {
             _logger.Error(
                 "Error while inserting previous jobs if missing based on current and previous job information", ex);
-            _ = MessageBox.Show(
-                "Error inserting previous jobs: " + ex.Message,
-                "Insert Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error inserting previous jobs: " + ex.Message,
+            //    "Insert Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -2341,11 +2341,13 @@ public partial class Form1 : Form
         }
         catch (Exception ex)
         {
-            _ = MessageBox.Show(
-                "Error inserting missing current job: " + ex.Message,
-                "Insert Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            _logger.Error(
+                "Error while inserting missing current job if previous job exists based on start panel fields", ex);
+            //_ = MessageBox.Show(
+            //    "Error inserting missing current job: " + ex.Message,
+            //    "Insert Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
     }
 
@@ -2381,11 +2383,11 @@ public partial class Form1 : Form
             _logger.Error(
                 "Error while inserting missing current jobs if previous jobs exist based on start panel fields", ex);
 
-            _ = MessageBox.Show(
-                "Error inserting missing current jobs: " + ex.Message,
-                "Insert Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error inserting missing current jobs: " + ex.Message,
+            //    "Insert Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -2521,11 +2523,11 @@ public partial class Form1 : Form
             _logger.Error(
                 "Error while inserting both current and previous jobs if both are missing based on start panel fields",
                 ex);
-            _ = MessageBox.Show(
-                "Error inserting missing jobs: " + ex.Message,
-                "Insert Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error inserting missing jobs: " + ex.Message,
+            //    "Insert Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -2596,11 +2598,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while loading basket and layer identifiers.", ex);
 
-            _ = MessageBox.Show(
-                "Error loading basket/layer information: " + ex.Message,
-                "Load Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error loading basket/layer information: " + ex.Message,
+            //    "Load Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -2665,11 +2667,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while updating production from basket.", ex);
 
-            _ = MessageBox.Show(
-                "Error updating production from basket:\n" + ex.Message,
-                "Update Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating production from basket:\n" + ex.Message,
+            //    "Update Error",
+            //    MessageBoxButtons.OK,
+            //    MessageBoxIcon.Error);
         }
     }
 
@@ -2704,11 +2706,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while updating previous production rows from basket information.", ex);
 
-            _ = MessageBox.Show(
-                "Error updating production from basket: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating production from basket: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
 
         return Task.CompletedTask;
@@ -2771,11 +2773,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while updating current basket shift status.", ex);
 
-            _ = MessageBox.Show(
-                "Error updating current basket shift status:\n" + ex.Message,
-                "Update Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating current basket shift status:\n" + ex.Message,
+            //    "Update Error",
+            //    MessageBoxButtons.OK,
+            //    MessageBoxIcon.Error);
         }
     }
 
@@ -2814,11 +2816,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error in button15_Click.", ex);
 
-            _ = MessageBox.Show(
-                "An error occurred while updating basket shift statuses:\n" + ex.Message,
-                "Update Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "An error occurred while updating basket shift statuses:\n" + ex.Message,
+            //    "Update Error",
+            //    MessageBoxButtons.OK,
+            //    MessageBoxIcon.Error);
         }
 
     }
@@ -2865,11 +2867,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while marking user for update", ex);
 
-            _ = MessageBox.Show(
-                "Error marking user for update: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error marking user for update: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -2940,11 +2942,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while loading SAW job data for both presses based on start panel fields", ex);
 
-            _ = MessageBox.Show(
-                "Error loading SAW job data: " + ex.Message,
-                "Load Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error loading SAW job data: " + ex.Message,
+            //    "Load Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -3057,11 +3059,11 @@ public partial class Form1 : Form
         catch (Exception ex)
         {
             _logger.Error("Manual auto-run failed.", ex);
-            _ = MessageBox.Show(
-                "Run failed: " + ex.Message,
-                "Run Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Run failed: " + ex.Message,
+            //    "Run Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -3126,11 +3128,11 @@ public partial class Form1 : Form
         catch (Exception ex)
         {
             _logger.Error("Error while loading temper information from epicsProduction", ex);
-            _ = MessageBox.Show(
-                "Error loading temper information: " + ex.Message,
-                "Load Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error loading temper information: " + ex.Message,
+            //    "Load Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -3193,11 +3195,11 @@ public partial class Form1 : Form
             _logger.Error("Error while updating temper for current job.", ex);
             txtTemperOutput.Text = string.Empty;
 
-            _ = MessageBox.Show(
-                "Error updating temper:\n" + ex.Message,
-                "Update Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating temper:\n" + ex.Message,
+            //    "Update Error",
+            //    MessageBoxButtons.OK,
+            //    MessageBoxIcon.Error);
         }
     }
 
@@ -3237,11 +3239,11 @@ public partial class Form1 : Form
             _logger.Error(
                 "Error while updating temper information for current jobs of both presses based on start panel fields",
                 ex);
-            _ = MessageBox.Show(
-                "Error updating temper information: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating temper information: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -3257,11 +3259,11 @@ public partial class Form1 : Form
             _logger.Info(
                 "Starting to update temper information for current jobs of both presses based on start panel fields.");
             await Button20Async();
-            _ = MessageBox.Show(
-                "Temper information update initiated. Please check the log for progress and results.",
-                "Update Initiated",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Information);
+            //_ = MessageBox.Show(
+            //    "Temper information update initiated. Please check the log for progress and results.",
+            //    "Update Initiated",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Information);
             _logger.Info(
                 "Finished starting temper information update for current jobs of both presses based on start panel fields.");
         }
@@ -3270,11 +3272,11 @@ public partial class Form1 : Form
             _logger.Error(
                 "Error while starting to update temper information for current jobs of both presses based on start panel fields",
                 ex);
-            _ = MessageBox.Show(
-                "Error starting temper information update: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error starting temper information update: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -3300,13 +3302,15 @@ public partial class Form1 : Form
                 currentTemper,
                 previousTemper);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _ = MessageBox.Show(
-                "Error updating onNextBasket: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            _logger.Error(
+                $"Error while updating onNextBasket based on temper groups for press {pressNum}, currentSoNum: {currentSoNum}, previousSoNum: {previousSoNum}, die: {die}.");
+            //_ = MessageBox.Show(
+            //    "Error updating onNextBasket: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
     }
 
@@ -3341,11 +3345,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while updating onNextBasket based on temper groups", ex);
 
-            _ = MessageBox.Show(
-                "Error updating onNextBasket: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating onNextBasket: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -3410,11 +3414,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while resetting current job statuses.", ex);
 
-            _ = MessageBox.Show(
-                "Error resetting status: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error resetting status: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
 
         return Task.CompletedTask;
@@ -3474,13 +3478,14 @@ public partial class Form1 : Form
             txtQty.Text = job.Quantity ?? string.Empty;
             txtTemper.Text = job.TemperName ?? string.Empty;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _ = MessageBox.Show(
-                "Error loading extrusion data: " + ex.Message,
-                "Load Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            _logger.Error($"Error while loading extrusion data for server {serverName}.");
+            //_ = MessageBox.Show(
+            //    "Error loading extrusion data: " + ex.Message,
+            //    "Load Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
     }
 
@@ -3506,11 +3511,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while loading extrusion data and updating production orders", ex);
 
-            _ = MessageBox.Show(
-                "Error loading extrusion data or updating production orders: " + ex.Message,
-                "Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error loading extrusion data or updating production orders: " + ex.Message,
+            //    "Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -3562,13 +3567,15 @@ public partial class Form1 : Form
                     Temper = temper
                 });
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _ = MessageBox.Show(
-                "Error updating or inserting extrusion job: " + ex.Message,
-                "Database Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            _logger.Error(
+                $"Error while updating or inserting extrusion job for press {pressNum}, sonum: {sonum}, die: {die}.");
+            //_ = MessageBox.Show(
+            //    "Error updating or inserting extrusion job: " + ex.Message,
+            //    "Database Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
     }
 
@@ -3609,11 +3616,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while updating or inserting into epicsProduction2", ex);
 
-            _ = MessageBox.Show(
-                "Error updating/inserting production data: " + ex.Message,
-                "Database Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating/inserting production data: " + ex.Message,
+            //    "Database Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -3673,13 +3680,15 @@ public partial class Form1 : Form
                 txtTqtyC.Text = sawQty.ToString();
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _ = MessageBox.Show(
-                "Error updating total quantity: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            _logger.Error(
+                $"Error while updating total quantity if less than SAW quantity for press {pressNum}, job: {txtCurrJ.Text}, die: {txtDie.Text}.");
+            //_ = MessageBox.Show(
+            //    "Error updating total quantity: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
     }
 
@@ -3696,11 +3705,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while updating total quantity in epicsProduction2", ex);
 
-            _ = MessageBox.Show(
-                "Error updating total quantity: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating total quantity: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
         finally
         {
@@ -3764,11 +3773,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while applying die updates to profileCode", ex);
 
-            _ = MessageBox.Show(
-                "Error applying die updates: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error applying die updates: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
 
         return Task.CompletedTask;
@@ -3822,11 +3831,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while updating production statuses from start panel values.", ex);
 
-            _ = MessageBox.Show(
-                "Error updating statuses: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating statuses: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
 
         return Task.CompletedTask;
@@ -3868,13 +3877,15 @@ public partial class Form1 : Form
                 soNum,
                 die);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _ = MessageBox.Show(
-                "Error updating production orders: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            _logger.Error(
+                $"Error while updating production orders for press {pressNum}, productionOrder: {productionOrder}, soNum: {soNum}, die: {die}.");
+            //_ = MessageBox.Show(
+            //    "Error updating production orders: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
     }
 
@@ -3901,11 +3912,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while updating production orders for extrusion rows.", ex);
 
-            _ = MessageBox.Show(
-                "Error updating production orders: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating production orders: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
 
         return Task.CompletedTask;
@@ -3973,13 +3984,15 @@ public partial class Form1 : Form
                 linkedServerName,
                 txtCurrJ.Text);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _ = MessageBox.Show(
-                "Error updating length: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            _logger.Error(
+                $"Error while updating length for SoNum {txtCurrJ.Text} on server {linkedServerName}.");
+            //_ = MessageBox.Show(
+            //    "Error updating length: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
     }
 
@@ -4004,11 +4017,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while updating lengths for current StackPlan jobs.", ex);
 
-            _ = MessageBox.Show(
-                "Error updating lengths: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating lengths: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
 
         return Task.CompletedTask;
@@ -4088,11 +4101,11 @@ public partial class Form1 : Form
             catch (Exception ex)
             {
                 _logger.Error("Error while updating press list box with PCS sums by layer", ex);
-                _ = MessageBox.Show(
-                    "Error loading layer PCS data: " + ex.Message,
-                    "Load Error",
-                   MessageBoxButtons.OK,
-                   MessageBoxIcon.Error);
+                //_ = MessageBox.Show(
+                //    "Error loading layer PCS data: " + ex.Message,
+                //    "Load Error",
+                //   MessageBoxButtons.OK,
+                //   MessageBoxIcon.Error);
             }
         });
     }
@@ -4114,11 +4127,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while refreshing press list boxes with PCS totals by layer.", ex);
 
-            _ = MessageBox.Show(
-                "Error refreshing press lists: " + ex.Message,
-                "Load Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error refreshing press lists: " + ex.Message,
+            //    "Load Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
 
     }
@@ -4192,11 +4205,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while syncing layer summary rows.", ex);
 
-            _ = MessageBox.Show(
-                "Error syncing press data: " + ex.Message,
-                "Sync Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error syncing press data: " + ex.Message,
+            //    "Sync Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
 
         return Task.CompletedTask;
@@ -4243,11 +4256,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while updating linear density from die weights.", ex);
 
-            _ = MessageBox.Show(
-                "Error updating linear density: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating linear density: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
 
         return Task.CompletedTask;
@@ -4291,11 +4304,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while updating total quantity from LayerSummary.", ex);
 
-            _ = MessageBox.Show(
-                "Error updating total quantity from LayerSummary: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating total quantity from LayerSummary: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
 
         return Task.CompletedTask;
@@ -4334,11 +4347,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while updating profile code spacers.", ex);
 
-            _ = MessageBox.Show(
-                "Error updating profile code spacers: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating profile code spacers: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
 
         return Task.CompletedTask;
@@ -4383,11 +4396,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while updating onNextBasket for long-length rows.", ex);
 
-            _ = MessageBox.Show(
-                "Error updating onNextBasket for long-length rows: " + ex.Message,
-                "Update Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error updating onNextBasket for long-length rows: " + ex.Message,
+            //    "Update Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
 
         return Task.CompletedTask;
@@ -4436,11 +4449,11 @@ public partial class Form1 : Form
         {
             _logger.Error("Error while syncing press workorders.", ex);
 
-            _ = MessageBox.Show(
-                "Error syncing press workorders: " + ex.Message,
-                "Sync Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+            //_ = MessageBox.Show(
+            //    "Error syncing press workorders: " + ex.Message,
+            //    "Sync Error",
+            //   MessageBoxButtons.OK,
+            //   MessageBoxIcon.Error);
         }
 
 

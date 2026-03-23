@@ -1,4 +1,6 @@
-﻿namespace StackPlan.Common.Infrasctructure.Logging
+﻿using System;
+
+namespace StackPlan.Common.Infrasctructure.Logging
 {
     public interface ILogger
     {
@@ -6,6 +8,6 @@
 
         void Error(string message, System.Exception ex = null);
 
-        void Warn(string message);
+        void Warn(string message, Exception ex = null);
     }
 }

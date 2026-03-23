@@ -78,8 +78,10 @@ namespace StackPlan.Common.Infrasctructure.Logging
         /// Logs a warning message.
         /// </summary>
         /// <param name="message">The warning message to log.</param>
-        public void Warn(string message) {
+        /// <param name="ex"></param>
+        public void Warn(string message, Exception ex = null) {
             ThrowIfDisposed();
+            _ = BuildErrorMessage(message, ex);
             WriteLog("WARNING", message);
         }
 
