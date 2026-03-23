@@ -74,8 +74,8 @@ namespace StackPlan.Common.Infrasctructure.Logging
         /// <remarks>
         /// This method is a no-op when the logger is configured in error-only mode.
         /// </remarks>
-        public void Info(string message) {
-            if (_errorOnly)
+        public void Info(string message, bool needToLog = false) {
+            if (_errorOnly && !needToLog)
             {
                 return;
             }

@@ -13,7 +13,8 @@
         /// Logs an informational message.
         /// </summary>
         /// <param name="message">The informational message to log.</param>
-        void Info(string message);
+        /// <param name="needToLog"></param>
+        void Info(string message, bool needToLog = false);
 
         /// <summary>
         /// Logs an error message, optionally including exception details.

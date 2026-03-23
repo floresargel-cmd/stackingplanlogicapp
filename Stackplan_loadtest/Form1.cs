@@ -2984,11 +2984,22 @@ public partial class Form1 : Form
     }
 
     private async void AutoRunTimer_Tick(object sender, EventArgs e) {
+
+        DateTime now = DateTime.Now;
+
+        // Calculate next run based on timer interval (milliseconds)
+        DateTime nextRun = now.AddMilliseconds(AppDbSettings.GetInt("AutoRunIntervalMinutes") * 60 * 1000);
         try
         {
+
+
             _logger.Info("************************");
-            _logger.Info("Auto-run timer ticked. Checking database availability before running auto-run workflow.");
+            _logger.Info($"Auto-run timer ticked at {now:yyyy-MM-dd HH:mm:ss}");
+
+            _logger.Info("Checking database availability before running auto-run workflow.");
+
             await Task.Run(Button19Async);
+
             _logger.Info("Finished auto-run workflow triggered by timer tick.");
             _logger.Info("************************");
         }
@@ -2998,12 +3009,13 @@ public partial class Form1 : Form
             _ = MessageBox.Show(
                 "Error during auto-run: " + ex.Message,
                 "Auto-run Error",
-               MessageBoxButtons.OK,
-               MessageBoxIcon.Error);
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
         }
         finally
         {
             _logger.Info("Finished attempt to run auto-run workflow triggered by timer tick.");
+            _logger.Info($"Next scheduled auto-run at {nextRun:yyyy-MM-dd HH:mm:ss}", true);
         }
     }
 
