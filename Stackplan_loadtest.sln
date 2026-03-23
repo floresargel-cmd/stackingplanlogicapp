@@ -27,6 +27,11 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Installer", "Installer", "{
 EndProject
 Project("{54435603-DBB4-11D2-8724-00A0C9A8B90C}") = "StackPlan.Setup", "Installer\StackPlan.Setup\StackPlan.Setup.vdproj", "{2A86BD0F-246E-A58C-CE8A-40FDCED508DB}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Test Plan", "Test Plan", "{75FEAD55-E451-496F-A452-F2D041AFF226}"
+	ProjectSection(SolutionItems) = preProject
+		StackPlan_UAT_Matrix.xlsx = StackPlan_UAT_Matrix.xlsx
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
