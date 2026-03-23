@@ -3014,7 +3014,7 @@ public partial class Form1 : Form
         }
         finally
         {
-            _logger.Info("Finished attempt to run auto-run workflow triggered by timer tick.");
+            _logger.Info("Finished attempt to run auto-run workflow triggered by timer tick.", true);
             _logger.Info($"Next scheduled auto-run at {nextRun:yyyy-MM-dd HH:mm:ss}", true);
         }
     }
