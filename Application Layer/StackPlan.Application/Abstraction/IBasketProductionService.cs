@@ -3,28 +3,16 @@
 namespace StackPlan.Application.Abstraction
 {
     /// <summary>
-    /// Defines the contract for services that manage basket production updates from press operations.
+    /// Defines a contract for services that handle production updates based on basket data.
     /// </summary>
-    /// <remarks>
-    /// This service interface provides operations to update production records based on basket data
-    /// received from press operations. Implementations handle validation of basket information,
-    /// retrieval of piece counts, and updating production records within transactional contexts.
-    /// </remarks>
     public interface IBasketProductionService
     {
         /// <summary>
-        /// Updates production records based on basket data from press operations.
+        /// Updates production information using the data provided in the specified basket update request.
         /// </summary>
         /// <param name="request">
-        /// The request containing basket and production information including press server details,
-        /// current and previous basket identifiers, sales order number, die information, position data,
-        /// and layer information.
+        /// The <see cref="BasketProductionUpdateRequest"/> containing the details required to update production from a basket.
         /// </param>
-        /// <remarks>
-        /// Implementations should validate basket information, ensure data consistency,
-        /// and update production records atomically. The operation typically involves
-        /// cross-database queries and transactional updates.
-        /// </remarks>
         void UpdateProductionFromBasket(BasketProductionUpdateRequest request);
     }
 }

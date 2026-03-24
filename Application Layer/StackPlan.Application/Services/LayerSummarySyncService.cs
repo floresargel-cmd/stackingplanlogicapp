@@ -9,10 +9,6 @@ using System.Data;
 
 namespace StackPlan.Application.Services
 {
-    /// <summary>
-    /// Provides synchronization of layer summary data from press servers to the StackPlan database.
-    /// Handles data retrieval from EDW database and upserts layer information for press operations.
-    /// </summary>
     public sealed class LayerSummarySyncService : ILayerSummarySyncService
     {
         private readonly string _edwConnectionString;
@@ -20,16 +16,6 @@ namespace StackPlan.Application.Services
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
         private readonly ILogger _logger;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="LayerSummarySyncService"/> class.
-        /// </summary>
-        /// <param name="edwConnectionString">The connection string for the EDW database.</param>
-        /// <param name="stackPlanConnectionString">The connection string for the StackPlan database.</param>
-        /// <param name="sqlExecutionStrategy">The SQL execution strategy for database operations.</param>
-        /// <param name="logger">The logger instance for recording operation details.</param>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when any of the parameters is null.
-        /// </exception>
         public LayerSummarySyncService(
             string edwConnectionString,
             string stackPlanConnectionString,
@@ -41,23 +27,6 @@ namespace StackPlan.Application.Services
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        /// <summary>
-        /// Synchronizes layer summary data from a specified press server to the StackPlan database.
-        /// Validates the request, fetches source data from the EDW database, and performs transactional upserts.
-        /// </summary>
-        /// <param name="request">The synchronization request containing press number, SO number, die number, and saw job ID.</param>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="request"/> is null.
-        /// </exception>
-        /// <exception cref="ArgumentOutOfRangeException">
-        /// Thrown when press number is not 1 or 2.
-        /// </exception>
-        /// <remarks>
-        /// The method will skip synchronization if:
-        /// - Current SO number is empty or whitespace
-        /// - Die number or saw job ID is invalid (less than or equal to 0)
-        /// - No source rows are found for the specified criteria
-        /// </remarks>
         public void SyncPressData(LayerSummarySyncRequest request) {
             if (request == null)
             {
@@ -124,21 +93,6 @@ namespace StackPlan.Application.Services
             _logger.Info($"Layer summary sync completed for press {request.PressNum}. Rows processed: {sourceRows.Count}.");
         }
 
-        /// <summary>
-        /// Fetches layer summary rows from the EDW database for the specified press server and criteria.
-        /// </summary>
-        /// <param name="sourceServer">The source press server name (e.g., SAE01PRESS01 or SAE01PRESS02).</param>
-        /// <param name="sawJobId">The saw job identifier.</param>
-        /// <param name="soNum">The sales order number.</param>
-        /// <param name="dieNumber">The die number.</param>
-        /// <returns>
-        /// A list of <see cref="LayerSummaryRow"/> objects containing the layer summary data.
-        /// Returns an empty list if no rows are found.
-        /// </returns>
-        /// <remarks>
-        /// Uses a 180-second timeout for the database query.
-        /// Handles DBNull values by converting them to default values (empty strings or 0).
-        /// </remarks>
         private List<LayerSummaryRow> FetchSourceRows(
             string sourceServer,
             int sawJobId,
@@ -178,13 +132,6 @@ namespace StackPlan.Application.Services
             return rows;
         }
 
-        /// <summary>
-        /// Sanitizes a SQL Server name by escaping closing square brackets to prevent SQL injection.
-        /// </summary>
-        /// <param name="serverName">The server name to sanitize.</param>
-        /// <returns>
-        /// The sanitized server name with all closing square brackets (]) escaped as double brackets (]]).
-        /// </returns>
         private static string SanitizeServerName(string serverName) {
             return serverName.Replace("]", "]]");
         }

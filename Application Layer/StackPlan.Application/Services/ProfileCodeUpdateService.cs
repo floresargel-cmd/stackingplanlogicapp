@@ -7,25 +7,12 @@ using System.Data;
 
 namespace StackPlan.Application.Services
 {
-    /// <summary>
-    /// Service responsible for updating profile codes in the EDW database.
-    /// </summary>
     public sealed class ProfileCodeUpdateService : IProfileCodeUpdateService
     {
         private readonly string _edwConnectionString;
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
         private readonly ILogger _logger;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ProfileCodeUpdateService"/> class.
-        /// </summary>
-        /// <param name="edwConnectionString">The connection string for the EDW database.</param>
-        /// <param name="sqlExecutionStrategy">The strategy for executing SQL commands and managing transactions.</param>
-        /// <param name="logger">The logger for recording operation information and errors.</param>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="edwConnectionString"/>, <paramref name="sqlExecutionStrategy"/>, 
-        /// or <paramref name="logger"/> is null.
-        /// </exception>
         public ProfileCodeUpdateService(
             string edwConnectionString,
             ISqlExecutionStrategy sqlExecutionStrategy,
@@ -35,17 +22,6 @@ namespace StackPlan.Application.Services
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        /// <summary>
-        /// Applies die updates to the profile codes in the database within a transaction.
-        /// If both die values are empty or whitespace, the operation is skipped.
-        /// Empty die values are replaced with "-999999" as a sentinel value.
-        /// </summary>
-        /// <param name="die1">The first die value to update. Will be trimmed and replaced with "-999999" if empty.</param>
-        /// <param name="die2">The second die value to update. Will be trimmed and replaced with "-999999" if empty.</param>
-        /// <remarks>
-        /// This method executes the die updates within a database transaction with a timeout of 120 seconds.
-        /// The number of affected rows is logged upon completion.
-        /// </remarks>
         public void ApplyDieUpdates(string die1, string die2) {
             if (string.IsNullOrWhiteSpace(die1) && string.IsNullOrWhiteSpace(die2))
             {

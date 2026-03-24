@@ -271,7 +271,7 @@ namespace StackPlan.Infrasctructure.Data
                             $"SQL operation succeeded on retry attempt {attempt} of {_maxRetries}." +
                             (!string.IsNullOrWhiteSpace(sqlScript)
                                 ? $"{Environment.NewLine}SQL Script:{Environment.NewLine}{sqlScript}"
-                                : string.Empty));
+                                : string.Empty), true);
                     }
 
                     return result;
@@ -342,7 +342,7 @@ namespace StackPlan.Infrasctructure.Data
                             $"Async SQL operation succeeded on retry attempt {attempt} of {_maxRetries}." +
                             (!string.IsNullOrWhiteSpace(sqlScript)
                                 ? $"{Environment.NewLine}SQL Script:{Environment.NewLine}{sqlScript}"
-                                : string.Empty));
+                                : string.Empty), true);
                     }
 
                     return result;
@@ -378,40 +378,174 @@ namespace StackPlan.Infrasctructure.Data
         }
 
         private static bool IsRetryable(Exception ex) {
-            return IsDeadlock(ex) || IsSqlTimeout(ex) || IsConnectionTimeout(ex);
+            return IsDeadlock(ex) || IsConnectionTimeout(ex);
+        }
+
+        private static bool IsConnectionTimeout(Exception ex) {
+            if (ex == null)
+            {
+                return false;
+            }
+
+            if (ex is SqlException sqlEx)
+            {
+                foreach (SqlError error in sqlEx.Errors)
+                {
+                    switch (error.Number)
+                    {
+                        case -2:      // SQL command timeout
+                        case 121:     // Semaphore timeout
+                        case 258:     // Wait operation timed out
+
+                        case 53:      // Network path not found
+                        case 64:      // Network name no longer available
+                        case 233:     // No process on the other end of pipe
+                        case 10053:   // Connection aborted
+                        case 10054:   // Connection reset
+                        case 10060:   // Connection timeout
+
+                        case 4060:    // Cannot open database
+                        case 18456:   // Login failed
+
+                        case 40197:
+                        case 40501:
+                        case 40613:
+                        case 49918:
+                        case 49919:
+                        case 49920:
+
+                            return true;
+                    }
+                }
+
+                string msg = sqlEx.Message?.ToLowerInvariant() ?? "";
+
+                if (msg.Contains("timeout") ||
+                    msg.Contains("transport-level") ||
+                    msg.Contains("connection"))
+                {
+                    return true;
+                }
+            }
+
+            if (ex is InvalidOperationException invalidOpEx)
+            {
+                string msg = invalidOpEx.Message?.ToLowerInvariant() ?? "";
+
+                if (msg.Contains("timeout") ||
+                    msg.Contains("connection") ||
+                    msg.Contains("transport-level"))
+                {
+                    return true;
+                }
+            }
+
+            return ex.InnerException != null && IsConnectionTimeout(ex.InnerException);
         }
 
         private static string GetRetryReason(Exception ex) {
             return IsDeadlock(ex)
                 ? "DEADLOCK"
-                : IsSqlTimeout(ex) ? "SQL TIMEOUT" : IsConnectionTimeout(ex) ? "CONNECTION TIMEOUT" : "RETRYABLE ERROR";
+                : GetConnectionTimeoutReason(ex);
         }
 
         private static bool IsDeadlock(Exception ex) {
             return ex is SqlException sqlEx && sqlEx.Number == 1205;
         }
 
-        private static bool IsSqlTimeout(Exception ex) {
-            return ex is SqlException sqlEx && sqlEx.Number == -2;
-        }
 
-        private static bool IsConnectionTimeout(Exception ex) {
-            if (ex is InvalidOperationException invalidOpEx &&
-                !string.IsNullOrWhiteSpace(invalidOpEx.Message) &&
-                invalidOpEx.Message.IndexOf("timeout", StringComparison.OrdinalIgnoreCase) >= 0)
+
+        private static string GetConnectionTimeoutReason(Exception ex) {
+            if (ex == null)
             {
-                return true;
+                return null;
             }
 
             if (ex is SqlException sqlEx)
             {
-                string message = sqlEx.Message ?? string.Empty;
+                foreach (SqlError error in sqlEx.Errors)
+                {
+                    switch (error.Number)
+                    {
+                        case -2:
+                            return $"CONNECTION TIMEOUT (SQL {error.Number} - Command timeout)";
 
-                return message.IndexOf("timeout", StringComparison.OrdinalIgnoreCase) >= 0 &&
-                       message.IndexOf("connection", StringComparison.OrdinalIgnoreCase) >= 0;
+                        case 121:
+                            return $"CONNECTION TIMEOUT (SQL {error.Number} - Semaphore timeout)";
+
+                        case 258:
+                            return $"CONNECTION TIMEOUT (SQL {error.Number} - Wait operation timeout)";
+
+                        case 53:
+                            return $"CONNECTION ERROR (SQL {error.Number} - Network path not found)";
+
+                        case 64:
+                            return $"CONNECTION ERROR (SQL {error.Number} - Network name unavailable)";
+
+                        case 233:
+                            return $"CONNECTION ERROR (SQL {error.Number} - No process on pipe)";
+
+                        case 10053:
+                            return $"CONNECTION ERROR (SQL {error.Number} - Connection aborted)";
+
+                        case 10054:
+                            return $"CONNECTION ERROR (SQL {error.Number} - Connection reset)";
+
+                        case 10060:
+                            return $"CONNECTION TIMEOUT (SQL {error.Number} - Connection timeout)";
+
+                        case 4060:
+                            return $"CONNECTION ERROR (SQL {error.Number} - Cannot open database)";
+
+                        case 18456:
+                            return $"LOGIN FAILED (SQL {error.Number})";
+
+                        case 40197:
+                        case 40501:
+                        case 40613:
+                        case 49918:
+                        case 49919:
+                        case 49920:
+                            return $"TRANSIENT ERROR (SQL {error.Number})";
+                    }
+                }
+
+                string msg = sqlEx.Message?.ToLowerInvariant() ?? "";
+
+                if (msg.Contains("timeout"))
+                {
+                    return "CONNECTION TIMEOUT (message-based detection)";
+                }
+
+                if (msg.Contains("transport-level"))
+                {
+                    return "CONNECTION ERROR (transport-level)";
+                }
+
+                if (msg.Contains("connection"))
+                {
+                    return "CONNECTION ERROR (generic connection issue)";
+                }
             }
 
-            return false;
+            if (ex is InvalidOperationException invalidOpEx)
+            {
+                string msg = invalidOpEx.Message?.ToLowerInvariant() ?? "";
+
+                if (msg.Contains("timeout"))
+                {
+                    return "CONNECTION TIMEOUT (InvalidOperationException)";
+                }
+
+                if (msg.Contains("connection"))
+                {
+                    return "CONNECTION ERROR (InvalidOperationException)";
+                }
+            }
+
+            return ex.InnerException != null
+                ? GetConnectionTimeoutReason(ex.InnerException)
+                : null;
         }
 
         private SqlCommand CreateCommand(
@@ -439,6 +573,7 @@ namespace StackPlan.Infrasctructure.Data
 
             try
             {
+                _logger.Warn("Attempting transaction rollback.");
                 transaction.Rollback();
             }
             catch (InvalidOperationException ex)

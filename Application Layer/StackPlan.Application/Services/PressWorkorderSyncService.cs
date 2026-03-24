@@ -5,26 +5,12 @@ using System;
 
 namespace StackPlan.Application.Services
 {
-    /// <summary>
-    /// Provides functionality to synchronize press workorder data from external press servers 
-    /// to the StackPlan database.
-    /// </summary>
     public sealed class PressWorkorderSyncService : IPressWorkorderSyncService
     {
         private readonly string _stackPlanConnectionString;
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
         private readonly ILogger _logger;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="PressWorkorderSyncService"/> class.
-        /// </summary>
-        /// <param name="stackPlanConnectionString">The connection string for the StackPlan database.</param>
-        /// <param name="sqlExecutionStrategy">The strategy used to execute SQL commands and transactions.</param>
-        /// <param name="logger">The logger instance for recording synchronization events and errors.</param>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="stackPlanConnectionString"/>, <paramref name="sqlExecutionStrategy"/>, 
-        /// or <paramref name="logger"/> is null.
-        /// </exception>
         public PressWorkorderSyncService(
             string stackPlanConnectionString,
             ISqlExecutionStrategy sqlExecutionStrategy,
@@ -34,22 +20,11 @@ namespace StackPlan.Application.Services
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        /// <summary>
-        /// Synchronizes press workorders from all configured press servers (SAE01PRESS01 and SAE01PRESS02).
-        /// </summary>
         public void SyncAllConfiguredPressWorkorders() {
             SyncPressWorkorders("SAE01PRESS01");
             SyncPressWorkorders("SAE01PRESS02");
         }
 
-        /// <summary>
-        /// Synchronizes press workorder data from the specified press server to the StackPlan database.
-        /// The operation is executed within a database transaction and logs the sync progress.
-        /// </summary>
-        /// <param name="pressServer">The name of the press server to synchronize workorders from.</param>
-        /// <exception cref="ArgumentException">
-        /// Thrown when <paramref name="pressServer"/> is null, empty, or contains only whitespace.
-        /// </exception>
         public void SyncPressWorkorders(string pressServer) {
             if (string.IsNullOrWhiteSpace(pressServer))
             {
@@ -76,12 +51,6 @@ namespace StackPlan.Application.Services
                 });
         }
 
-        /// <summary>
-        /// Sanitizes the server name by escaping right bracket characters to prevent SQL injection 
-        /// when the server name is used in dynamic SQL statements.
-        /// </summary>
-        /// <param name="serverName">The server name to sanitize.</param>
-        /// <returns>The sanitized server name with right brackets escaped.</returns>
         private static string SanitizeServerName(string serverName) {
             return serverName.Replace("]", "]]");
         }

@@ -1,21 +1,17 @@
 ﻿namespace StackPlan.Application.Abstraction
 {
     /// <summary>
-    /// Defines a service contract for synchronizing length data from linked SQL servers.
-    /// This service coordinates the retrieval and update of length information from remote database servers
-    /// into the StackPlan database.
+    /// Defines a contract for synchronizing length data from all linked servers.
+    /// Implementations of this interface are responsible for updating length-related
+    /// information by aggregating or retrieving data from multiple linked server sources.
     /// </summary>
     public interface ILinkedServerLengthSyncService
     {
         /// <summary>
-        /// Updates length data from all configured linked servers.
+        /// Updates length information by synchronizing data from all configured linked servers.
+        /// This method should be called to ensure that the application's length data is consistent
+        /// with the data available on all linked servers.
         /// </summary>
-        /// <remarks>
-        /// This method orchestrates the synchronization process by sequentially updating length data
-        /// from all configured linked SQL servers (SAE01PRESS02 and SAE01PRESS01).
-        /// The operation validates linked server existence and communication before performing
-        /// transactional updates to ensure data consistency.
-        /// </remarks>
         void UpdateLengthsFromAllLinkedServers();
     }
 }

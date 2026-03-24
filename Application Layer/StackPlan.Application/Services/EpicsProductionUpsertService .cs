@@ -7,26 +7,12 @@ using System.Data;
 
 namespace StackPlan.Application.Services
 {
-    /// <summary>
-    /// Provides functionality for upserting EPICS production data from grid row input.
-    /// Executes database operations within transactions and logs the results.
-    /// </summary>
     public sealed class EpicsProductionUpsertService : IEpicsProductionUpsertService
     {
         private readonly string _stackPlanConnectionString;
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
         private readonly ILogger _logger;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="EpicsProductionUpsertService"/> class.
-        /// </summary>
-        /// <param name="stackPlanConnectionString">The connection string for the StackPlan database.</param>
-        /// <param name="sqlExecutionStrategy">The strategy for executing SQL commands and transactions.</param>
-        /// <param name="logger">The logger for recording operation information.</param>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="stackPlanConnectionString"/>, <paramref name="sqlExecutionStrategy"/>, 
-        /// or <paramref name="logger"/> is null.
-        /// </exception>
         public EpicsProductionUpsertService(
             string stackPlanConnectionString,
             ISqlExecutionStrategy sqlExecutionStrategy,
@@ -36,21 +22,6 @@ namespace StackPlan.Application.Services
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        /// <summary>
-        /// Upserts EPICS production data from a grid row by executing a stored procedure within a transaction.
-        /// Combines sales order components into a formatted string and logs the operation results.
-        /// </summary>
-        /// <param name="pressNum">The press number.</param>
-        /// <param name="dieNum">The die number.</param>
-        /// <param name="soNum">The sales order number.</param>
-        /// <param name="soItemNum">The sales order item number.</param>
-        /// <param name="lot">The lot identifier.</param>
-        /// <param name="pcsNum">The number of pieces.</param>
-        /// <param name="temper">The temper specification.</param>
-        /// <returns>
-        /// A <see cref="DataTable"/> containing the results returned by the stored procedure, 
-        /// including production order details.
-        /// </returns>
         public DataTable UpsertFromGridRow(
             int pressNum,
             int dieNum,
@@ -92,14 +63,6 @@ namespace StackPlan.Application.Services
                   });
         }
 
-        /// <summary>
-        /// Logs the rows returned from the upsert operation. 
-        /// Extracts and logs production details including press number, die number, sales order number, and production order.
-        /// </summary>
-        /// <param name="result">The <see cref="DataTable"/> containing the result set from the stored procedure.</param>
-        /// <param name="pressNum">The press number used in the operation.</param>
-        /// <param name="dieNum">The die number used in the operation.</param>
-        /// <param name="newSoNum">The formatted sales order number used in the operation.</param>
         private void LogReturnedRows(DataTable result, int pressNum, int dieNum, string newSoNum) {
             if (result == null || result.Rows.Count == 0)
             {

@@ -8,10 +8,6 @@ using System.Data;
 
 namespace StackPlan.Application.Services
 {
-    /// <summary>
-    /// Manages the current basket status for production presses by tracking basket shifts 
-    /// and updating status information across source and target databases.
-    /// </summary>
     public sealed class CurrentBasketStatusService : ICurrentBasketStatusService
     {
         private readonly string _sourceConnectionString;
@@ -19,15 +15,6 @@ namespace StackPlan.Application.Services
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
         private readonly ILogger _logger;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="CurrentBasketStatusService"/> class.
-        /// </summary>
-        /// <param name="sourceConnectionString">The connection string for the source database used to query basket data.</param>
-        /// <param name="targetConnectionString">The connection string for the target database used to update basket status.</param>
-        /// <param name="sqlExecutionStrategy">The strategy for executing SQL commands and managing transactions.</param>
-        /// <param name="logger">The logger for recording operational information and diagnostics.</param>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="sourceConnectionString"/> or <paramref name="targetConnectionString"/> is null, empty, or whitespace.</exception>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="sqlExecutionStrategy"/> or <paramref name="logger"/> is null.</exception>
         public CurrentBasketStatusService(
             string sourceConnectionString,
             string targetConnectionString,
@@ -49,25 +36,6 @@ namespace StackPlan.Application.Services
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        /// <summary>
-        /// Updates the current basket shift status for a production press when the basket changes.
-        /// Validates the request, calculates piece counts from other baskets, and updates the current 
-        /// job basket status and prior statuses within a transaction. Logs informational messages for 
-        /// skipped updates or completion.
-        /// </summary>
-        /// <param name="request">The request containing basket shift information including current and previous basket identifiers, 
-        /// layer ID, die, position, sales order number, and press details.</param>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="request"/> is null.</exception>
-        /// <remarks>
-        /// The update is skipped if:
-        /// <list type="bullet">
-        /// <item><description>The current basket is empty</description></item>
-        /// <item><description>The current basket matches the previous basket</description></item>
-        /// <item><description>The layer ID is invalid or cannot be parsed</description></item>
-        /// <item><description>The die or position values are invalid or cannot be parsed</description></item>
-        /// <item><description>The sales order number (SONum) is empty</description></item>
-        /// </list>
-        /// </remarks>
         public void UpdateCurrentBasketShiftStatus(CurrentBasketShiftStatusRequest request) {
             if (request == null)
             {
@@ -152,14 +120,6 @@ namespace StackPlan.Application.Services
             _logger.Info("Current basket shift update completed for press " + request.PressNum + ".");
         }
 
-        /// <summary>
-        /// Retrieves the sum of pieces (PCS) from other baskets for the specified press server, 
-        /// excluding the current basket.
-        /// </summary>
-        /// <param name="pressServerName">The name of the press server database to query.</param>
-        /// <param name="currentBasket">The identifier of the current basket to exclude from the sum.</param>
-        /// <param name="layerId">The layer ID to filter the basket data.</param>
-        /// <returns>The sum of pieces from other baskets, or 0 if no data is found or the value is null.</returns>
         private int GetOtherBasketPcsSum(string pressServerName, string currentBasket, int layerId) {
             string sql = string.Format(
                 CurrentBasketStatusSqlScripts.SelectOtherBasketPcsSumTemplate,
@@ -184,13 +144,6 @@ namespace StackPlan.Application.Services
             return value == null || value == DBNull.Value ? 0 : Convert.ToInt32(value);
         }
 
-        /// <summary>
-        /// Sanitizes a SQL identifier by escaping closing square brackets to prevent SQL injection 
-        /// when used in dynamic SQL queries.
-        /// </summary>
-        /// <param name="value">The SQL identifier value to sanitize.</param>
-        /// <returns>The sanitized SQL identifier with closing square brackets escaped.</returns>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="value"/> is null, empty, or whitespace.</exception>
         private static string SanitizeSqlIdentifier(string value) {
             return string.IsNullOrWhiteSpace(value)
                 ? throw new ArgumentException("Press server name is required.", nameof(value))

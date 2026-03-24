@@ -6,23 +6,8 @@ using System.Threading.Tasks;
 
 namespace StackPlan.Common.Data
 {
-    /// <summary>
-    /// Provides helper methods for executing SQL commands and retrieving data from SQL Server databases.
-    /// </summary>
     public static class SqlCommandHelper
     {
-        /// <summary>
-        /// Executes a SQL command and returns the results as a <see cref="DataTable"/>.
-        /// </summary>
-        /// <param name="connection">The SQL connection to use for executing the command.</param>
-        /// <param name="transaction">The SQL transaction to associate with the command, or null if not using a transaction.</param>
-        /// <param name="sql">The SQL command text to execute.</param>
-        /// <param name="commandTimeoutSeconds">The timeout in seconds for the command execution.</param>
-        /// <param name="parameterize">An optional action to add parameters to the command.</param>
-        /// <param name="commandType">The type of command to execute. Defaults to <see cref="CommandType.Text"/>.</param>
-        /// <returns>A <see cref="DataTable"/> containing the results of the SQL command.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/> is null.</exception>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="sql"/> is null or whitespace.</exception>
         public static DataTable ExecuteDataTable(
            SqlConnection connection,
            SqlTransaction transaction,
@@ -56,19 +41,6 @@ namespace StackPlan.Common.Data
             return table;
         }
 
-        /// <summary>
-        /// Executes a SQL command and returns the first column of the first row as a scalar value.
-        /// </summary>
-        /// <typeparam name="T">The type to convert the scalar result to.</typeparam>
-        /// <param name="connection">The SQL connection to use for executing the command.</param>
-        /// <param name="transaction">The SQL transaction to associate with the command, or null if not using a transaction.</param>
-        /// <param name="sql">The SQL command text to execute.</param>
-        /// <param name="commandTimeoutSeconds">The timeout in seconds for the command execution.</param>
-        /// <param name="parameters">An optional action to add parameters to the command.</param>
-        /// <param name="commandType">The type of command to execute. Defaults to <see cref="CommandType.Text"/>.</param>
-        /// <returns>The scalar value converted to type <typeparamref name="T"/>, or the default value if the result is null or <see cref="DBNull"/>.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/> is null.</exception>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="sql"/> is null or whitespace.</exception>
         public static T ExecuteScalar<T>(
            SqlConnection connection,
            SqlTransaction transaction,
@@ -99,16 +71,6 @@ namespace StackPlan.Common.Data
             }
         }
 
-        /// <summary>
-        /// Creates a new SQL connection using the provided connection string, executes a SQL command, and returns the results as a <see cref="DataTable"/>.
-        /// </summary>
-        /// <param name="connectionString">The connection string to use for creating the SQL connection.</param>
-        /// <param name="sql">The SQL command text to execute.</param>
-        /// <param name="commandTimeoutSeconds">The timeout in seconds for the command execution.</param>
-        /// <param name="parameterize">An optional action to add parameters to the command.</param>
-        /// <param name="commandType">The type of command to execute. Defaults to <see cref="CommandType.Text"/>.</param>
-        /// <returns>A <see cref="DataTable"/> containing the results of the SQL command.</returns>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="connectionString"/> or <paramref name="sql"/> is null or whitespace.</exception>
         public static DataTable FillDataTable(
             string connectionString,
             string sql,
@@ -145,17 +107,6 @@ namespace StackPlan.Common.Data
             }
         }
 
-        /// <summary>
-        /// Asynchronously creates a new SQL connection using the provided connection string, executes a SQL command, and returns the results as a <see cref="DataTable"/>.
-        /// </summary>
-        /// <param name="connectionString">The connection string to use for creating the SQL connection.</param>
-        /// <param name="sql">The SQL command text to execute.</param>
-        /// <param name="commandTimeoutSeconds">The timeout in seconds for the command execution.</param>
-        /// <param name="parameterize">An optional action to add parameters to the command.</param>
-        /// <param name="commandType">The type of command to execute. Defaults to <see cref="CommandType.Text"/>.</param>
-        /// <param name="cancellationToken">A cancellation token that can be used to cancel the asynchronous operation.</param>
-        /// <returns>A task that represents the asynchronous operation. The task result contains a <see cref="DataTable"/> with the results of the SQL command.</returns>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="connectionString"/> or <paramref name="sql"/> is null or whitespace.</exception>
         public static async Task<DataTable> FillDataTableAsync(
             string connectionString,
             string sql,
@@ -194,20 +145,6 @@ namespace StackPlan.Common.Data
             return table;
         }
 
-        /// <summary>
-        /// Asynchronously executes a SQL command and returns the first column of the first row as a scalar value.
-        /// </summary>
-        /// <typeparam name="T">The type to convert the scalar result to.</typeparam>
-        /// <param name="connection">The SQL connection to use for executing the command.</param>
-        /// <param name="transaction">The SQL transaction to associate with the command, or null if not using a transaction.</param>
-        /// <param name="sql">The SQL command text to execute.</param>
-        /// <param name="commandTimeoutSeconds">The timeout in seconds for the command execution.</param>
-        /// <param name="parameterize">An optional action to add parameters to the command.</param>
-        /// <param name="commandType">The type of command to execute. Defaults to <see cref="CommandType.Text"/>.</param>
-        /// <param name="cancellationToken">A cancellation token that can be used to cancel the asynchronous operation.</param>
-        /// <returns>A task that represents the asynchronous operation. The task result contains the scalar value converted to type <typeparamref name="T"/>, or the default value if the result is null or <see cref="DBNull"/>.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="connection"/> is null.</exception>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="sql"/> is null or whitespace.</exception>
         public static async Task<T> ExecuteScalarAsync<T>(
             SqlConnection connection,
             SqlTransaction transaction,

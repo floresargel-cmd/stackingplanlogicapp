@@ -5,35 +5,8 @@ using System.Data.SqlClient;
 
 namespace StackPlan.Infrasctructure.Data
 {
-    /// <summary>
-    /// Provides a sealed implementation of <see cref="IStoredProcedureExecutor"/> that executes
-    /// SQL Server stored procedures using <see cref="SqlConnection"/> and <see cref="SqlCommand"/>.
-    /// </summary>
     public sealed class StoredProcedureExecutor : IStoredProcedureExecutor
     {
-        /// <summary>
-        /// Executes the specified stored procedure against a SQL Server database
-        /// using the provided connection string. The call is non-query (no result set is returned).
-        /// </summary>
-        /// <param name="connectionString">
-        /// The SQL Server connection string used to open the database connection.
-        /// Must not be <see langword="null"/>, empty, or whitespace.
-        /// </param>
-        /// <param name="storedProcedureName">
-        /// The name of the stored procedure to execute.
-        /// Must not be <see langword="null"/>, empty, or whitespace.
-        /// </param>
-        /// <param name="commandTimeoutSeconds">
-        /// The time in seconds to wait for the command to execute before timing out.
-        /// Defaults to 300 seconds (5 minutes).
-        /// </param>
-        /// <exception cref="ArgumentException">
-        /// Thrown when <paramref name="connectionString"/> or <paramref name="storedProcedureName"/>
-        /// is <see langword="null"/>, empty, or consists only of whitespace.
-        /// </exception>
-        /// <exception cref="SqlException">
-        /// Thrown when a SQL Server error occurs during connection or execution.
-        /// </exception>
         public void Execute(string connectionString, string storedProcedureName, int commandTimeoutSeconds = 300) {
             if (string.IsNullOrWhiteSpace(connectionString))
             {

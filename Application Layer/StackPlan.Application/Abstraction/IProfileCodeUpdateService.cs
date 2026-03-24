@@ -1,23 +1,17 @@
 ﻿namespace StackPlan.Application.Abstraction
 {
     /// <summary>
-    /// Defines a service contract for updating profile code information in the database.
-    /// This service handles die-related updates with transactional integrity.
+    /// Defines a contract for updating profile codes by applying die updates.
+    /// Implementations of this interface should provide logic to update or synchronize
+    /// profile codes based on the provided die identifiers.
     /// </summary>
     public interface IProfileCodeUpdateService
     {
         /// <summary>
-        /// Applies die updates to the database using the provided die values.
-        /// Empty or whitespace die values are replaced with a sentinel value (-999999).
-        /// The operation is executed within a database transaction with ReadCommitted isolation level.
+        /// Applies updates to profile codes using the specified die identifiers.
         /// </summary>
-        /// <param name="die1">The first die value to update. Can be null or whitespace.</param>
-        /// <param name="die2">The second die value to update. Can be null or whitespace.</param>
-        /// <remarks>
-        /// If both <paramref name="die1"/> and <paramref name="die2"/> are null or whitespace, 
-        /// the method will skip the update operation and log an informational message.
-        /// Empty die values are automatically converted to "-999999" before database execution.
-        /// </remarks>
+        /// <param name="die1">The identifier of the first die to be used in the update process.</param>
+        /// <param name="die2">The identifier of the second die to be used in the update process.</param>
         void ApplyDieUpdates(string die1, string die2);
     }
 }

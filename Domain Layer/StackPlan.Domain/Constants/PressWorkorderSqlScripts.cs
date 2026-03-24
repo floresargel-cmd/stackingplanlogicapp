@@ -1,56 +1,7 @@
 ﻿namespace StackPlan.Domain.Constants
 {
-    /// <summary>
-    /// Contains SQL script templates for press work order operations.
-    /// </summary>
     public static class PressWorkorderSqlScripts
     {
-        /// <summary>
-        /// SQL script template for synchronizing press work orders from the APEX system to the StackPlan database.
-        /// </summary>
-        /// <remarks>
-        /// <para>
-        /// This script performs the following operations:
-        /// </para>
-        /// <list type="number">
-        /// <item>
-        /// <description>
-        /// Retrieves ready work orders from the APEX database that are not already present in the epicsProduction2 table.
-        /// Only work orders with READY status '1' and WORKORDER_STATUS_ID '1' or '40' are included.
-        /// </description>
-        /// </item>
-        /// <item>
-        /// <description>
-        /// Assigns row numbers to work orders within each press, ordered by ready date and work order ID.
-        /// </description>
-        /// </item>
-        /// <item>
-        /// <description>
-        /// Calculates the current maximum production order for each press to maintain sequential ordering.
-        /// </description>
-        /// </item>
-        /// <item>
-        /// <description>
-        /// Inserts the new work orders into the epicsProduction2 table with calculated production order values
-        /// that continue from the existing maximum order for each press.
-        /// </description>
-        /// </item>
-        /// </list>
-        /// <para>
-        /// <strong>Template Parameters:</strong>
-        /// </para>
-        /// <list type="bullet">
-        /// <item>
-        /// <description>{0} - The source database name for the APEX system.</description>
-        /// </item>
-        /// </list>
-        /// <para>
-        /// <strong>Source Tables:</strong> APEX.dbo.V_WORKORDER_INFO, APEX.dbo.WORKORDER, APEX.dbo.DIE, APEX.dbo.TEMPER
-        /// </para>
-        /// <para>
-        /// <strong>Target Table:</strong> StackPlan.dbo.epicsProduction2
-        /// </para>
-        /// </remarks>
         public const string SyncPressWorkordersTemplate = @"
             WITH SourceRows AS
             (

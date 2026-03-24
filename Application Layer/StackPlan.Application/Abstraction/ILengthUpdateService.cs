@@ -1,26 +1,17 @@
 ﻿namespace StackPlan.Application.Abstraction
 {
     /// <summary>
-    /// Defines a contract for updating length information for sales orders.
+    /// Defines a contract for updating length information associated with a specific sales order number (soNum)
+    /// on a given linked server.
     /// </summary>
-    /// <remarks>
-    /// This service is responsible for updating length data in the epicsProduction2 table 
-    /// by querying extrusion length information from linked SQL servers based on sales order numbers.
-    /// The update process parses work order information from the sales order number and retrieves 
-    /// corresponding extrusion lengths from the V_WORKORDER view on the linked server.
-    /// </remarks>
     public interface ILengthUpdateService
     {
         /// <summary>
-        /// Updates the length information for a specific sales order number by retrieving data from a linked server.
+        /// Updates the length data for the specified sales order number (<paramref name="soNum"/>) 
+        /// on the provided linked server (<paramref name="linkedServerName"/>).
         /// </summary>
-        /// <param name="linkedServerName">The name of the SQL Server linked server to query for extrusion length data.</param>
-        /// <param name="soNum">The sales order number to update length information for.</param>
-        /// <remarks>
-        /// This method updates the <c>length</c> and <c>doubleLength</c> fields in the epicsProduction2 table.
-        /// The sales order number is parsed to extract work order item and lot information, which is then used 
-        /// to query the V_WORKORDER view on the specified linked server for the extrusion length.
-        /// </remarks>
+        /// <param name="linkedServerName">The name of the linked server where the update should be performed.</param>
+        /// <param name="soNum">The sales order number for which the length information will be updated.</param>
         void UpdateLengthForSoNum(string linkedServerName, string soNum);
     }
 }

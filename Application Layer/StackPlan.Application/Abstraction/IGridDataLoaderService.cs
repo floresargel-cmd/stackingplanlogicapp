@@ -7,19 +7,19 @@ using System.Threading.Tasks;
 namespace StackPlan.Application.Abstraction
 {
     /// <summary>
-    /// Provides asynchronous data loading operations for retrieving data from SQL Server databases
-    /// and linked servers into DataTable objects.
+    /// Defines methods for asynchronously loading data into a <see cref="DataTable"/> from SQL Server databases,
+    /// including support for linked servers and parameterized queries.
     /// </summary>
     public interface IGridDataLoaderService
     {
         /// <summary>
-        /// Asynchronously loads data from a SQL Server database into a DataTable.
+        /// Asynchronously loads data from a SQL Server database using the specified SQL query.
         /// </summary>
         /// <param name="connectionString">The connection string to the SQL Server database.</param>
-        /// <param name="sql">The SQL query or stored procedure to execute.</param>
-        /// <param name="commandTimeoutSeconds">The command timeout in seconds. Default is 120 seconds.</param>
-        /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
-        /// <returns>A task that represents the asynchronous operation. The task result contains a DataTable with the query results.</returns>
+        /// <param name="sql">The SQL query to execute.</param>
+        /// <param name="commandTimeoutSeconds">The command timeout in seconds. Defaults to 120 seconds.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>A task that represents the asynchronous operation. The task result contains the loaded <see cref="DataTable"/>.</returns>
         Task<DataTable> LoadAsync(
             string connectionString,
             string sql,
@@ -27,14 +27,14 @@ namespace StackPlan.Application.Abstraction
             CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Asynchronously loads data from a SQL Server linked server into a DataTable.
+        /// Asynchronously loads data from a linked server using the specified SQL query.
         /// </summary>
-        /// <param name="connectionString">The connection string to the SQL Server database that has the linked server configured.</param>
+        /// <param name="connectionString">The connection string to the SQL Server database.</param>
         /// <param name="linkedServerName">The name of the linked server to query.</param>
         /// <param name="sql">The SQL query to execute on the linked server.</param>
-        /// <param name="commandTimeoutSeconds">The command timeout in seconds. Default is 120 seconds.</param>
-        /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
-        /// <returns>A task that represents the asynchronous operation. The task result contains a DataTable with the query results.</returns>
+        /// <param name="commandTimeoutSeconds">The command timeout in seconds. Defaults to 120 seconds.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>A task that represents the asynchronous operation. The task result contains the loaded <see cref="DataTable"/>.</returns>
         Task<DataTable> LoadFromLinkedServerAsync(
             string connectionString,
             string linkedServerName,
@@ -43,15 +43,15 @@ namespace StackPlan.Application.Abstraction
             CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Asynchronously loads data from a SQL Server linked server into a DataTable with parameterized query support.
+        /// Asynchronously loads data from a linked server using a parameterized SQL query.
         /// </summary>
-        /// <param name="connectionString">The connection string to the SQL Server database that has the linked server configured.</param>
+        /// <param name="connectionString">The connection string to the SQL Server database.</param>
         /// <param name="linkedServerName">The name of the linked server to query.</param>
-        /// <param name="sql">The SQL query to execute on the linked server.</param>
-        /// <param name="parameterize">An action delegate to configure SQL parameters for the query.</param>
-        /// <param name="commandTimeoutSeconds">The command timeout in seconds. Default is 120 seconds.</param>
-        /// <param name="cancellationToken">A token to cancel the asynchronous operation.</param>
-        /// <returns>A task that represents the asynchronous operation. The task result contains a DataTable with the query results.</returns>
+        /// <param name="sql">The parameterized SQL query to execute on the linked server.</param>
+        /// <param name="parameterize">An action to configure the <see cref="SqlParameterCollection"/> for the query.</param>
+        /// <param name="commandTimeoutSeconds">The command timeout in seconds. Defaults to 120 seconds.</param>
+        /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+        /// <returns>A task that represents the asynchronous operation. The task result contains the loaded <see cref="DataTable"/>.</returns>
         Task<DataTable> LoadFromLinkedServerAsync(
             string connectionString,
             string linkedServerName,
@@ -60,5 +60,4 @@ namespace StackPlan.Application.Abstraction
             int commandTimeoutSeconds = 120,
             CancellationToken cancellationToken = default);
     }
-
 }

@@ -1,21 +1,7 @@
 ﻿namespace StackPlan.Domain.Constants
 {
-    /// <summary>
-    /// Contains SQL script constants for querying and processing completed production jobs.
-    /// </summary>
     public static class CompletedJobSqlScripts
     {
-        /// <summary>
-        /// SQL query to retrieve completed jobs for the current date from both press database servers.
-        /// Combines results from SAE01PRESS02 and SAE01PRESS01 APEX databases, joining Press_Job, 
-        /// Saw_Job, and EPICS WorkOrder tables. Returns jobs that started today and have a completed date.
-        /// </summary>
-        /// <remarks>
-        /// Returns columns:
-        /// - NeSoNum: Concatenated string of SONum, SOItemNum, and Lot separated by hyphens
-        /// - DieNum: The die number associated with the job
-        /// - Press: The press number where the job was executed
-        /// </remarks>
         public const string SelectCompletedJobsForToday = @"
 SELECT 
     CONCAT(
@@ -59,10 +45,6 @@ INNER JOIN EPICS.foy.WorkOrder ewo
 WHERE CAST(pj.Start_Time AS DATE) = CAST(GETDATE() AS DATE)
   AND sj.Completed_Dt IS NOT NULL;";
 
-        /// <summary>
-        /// SQL script to create a temporary table for storing completed job information.
-        /// The table structure matches the output of <see cref="SelectCompletedJobsForToday"/>.
-        /// </summary>
         public const string CreateTempCompletedJobsTable = @"
 CREATE TABLE #CompletedJobs
 (
@@ -71,11 +53,6 @@ CREATE TABLE #CompletedJobs
     Press INT NOT NULL
 );";
 
-        /// <summary>
-        /// SQL script to update production order status to completed (status = 5) in the 
-        /// epicsProduction2 table based on matching records in the #CompletedJobs temporary table.
-        /// Matches are determined by sales order number (sonum), die number (die), and press number (pressnum).
-        /// </summary>
         public const string UpdateTargetRowsFromTempTable = @"
 UPDATE ep
 SET ep.status = 5

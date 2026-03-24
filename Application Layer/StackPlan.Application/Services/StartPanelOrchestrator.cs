@@ -5,24 +5,11 @@ using System;
 
 namespace StackPlan.Application.Services
 {
-    /// <summary>
-    /// Orchestrates the retrieval and aggregation of start panel data from multiple presses.
-    /// This class coordinates between saw job status and work order lookup services to build
-    /// a comprehensive snapshot of current and previous production data.
-    /// </summary>
     public sealed class StartPanelOrchestrator : IStartPanelOrchestrator
     {
         private readonly ISawJobStatusService _sawJobStatusService;
         private readonly IWorkOrderLookupService _workOrderLookupService;
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="StartPanelOrchestrator"/> class.
-        /// </summary>
-        /// <param name="sawJobStatusService">The service for retrieving saw job status information.</param>
-        /// <param name="workOrderLookupService">The service for retrieving work order details.</param>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="sawJobStatusService"/> or <paramref name="workOrderLookupService"/> is null.
-        /// </exception>
         public StartPanelOrchestrator(
             ISawJobStatusService sawJobStatusService,
             IWorkOrderLookupService workOrderLookupService) {
@@ -30,23 +17,6 @@ namespace StackPlan.Application.Services
             _workOrderLookupService = workOrderLookupService ?? throw new ArgumentNullException(nameof(workOrderLookupService));
         }
 
-        /// <summary>
-        /// Builds a complete snapshot of start panel data including current and previous job information
-        /// for both Press01 and Press02.
-        /// </summary>
-        /// <returns>
-        /// A <see cref="StartPanelSnapshot"/> containing job numbers, die numbers, and production quantities
-        /// for current and previous jobs on both presses.
-        /// </returns>
-        /// <remarks>
-        /// This method aggregates data from multiple sources:
-        /// <list type="bullet">
-        /// <item><description>Current and previous job numbers from saw job status queries</description></item>
-        /// <item><description>Die number prefixes for each job from work order lookups</description></item>
-        /// <item><description>Production quantities (piece counts) for each job</description></item>
-        /// </list>
-        /// Data is retrieved for both SAE01PRESS01 and SAE01PRESS02.
-        /// </remarks>
         public StartPanelSnapshot BuildSnapshot() {
             StartPanelSnapshot snapshot = new StartPanelSnapshot
             {

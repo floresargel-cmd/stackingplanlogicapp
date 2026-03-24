@@ -3,59 +3,52 @@
 namespace StackPlan.Application.Abstraction
 {
     /// <summary>
-    /// Provides lookup and upsert operations used by the Stack Plan processing logic.
-    /// Implementations resolve production data (orders, quantities, temper groups) and
-    /// perform conditional inserts/updates for jobs and extrusion records when they are missing
-    /// or require adjustment based on saw/total quantities and temper grouping rules.
+    /// Defines lookup and update operations for stack plan jobs and related production data.
+    /// Provides methods to retrieve production orders, quantities, and temper information,
+    /// as well as to insert or update job records and quantities in the stack plan.
     /// </summary>
     public interface IStackPlanLookupService
     {
         /// <summary>
-        /// Retrieves the production order identifier for the given die, sales order number, and press.
+        /// Retrieves the production order identifier for a given die, sales order number, and press number.
         /// </summary>
-        /// <param name="die">The die identifier (may be numeric or string-encoded).</param>
-        /// <param name="soNum">The sales order number associated with the job.</param>
-        /// <param name="pressNum">The press number where the job will run.</param>
-        /// <returns>The production order string if found; otherwise null or empty string.</returns>
+        /// <param name="die">The die identifier.</param>
+        /// <param name="soNum">The sales order number.</param>
+        /// <param name="pressNum">The press number.</param>
+        /// <returns>The production order string.</returns>
         string GetProductionOrder(string die, string soNum, int pressNum);
 
         /// <summary>
-        /// Retrieves production quantity information for a specific die, sales order and press.
+        /// Gets the production quantities for a specified die, sales order number, and press number.
         /// </summary>
         /// <param name="die">The die identifier.</param>
         /// <param name="soNum">The sales order number.</param>
         /// <param name="pressNum">The press number.</param>
-        /// <returns>
-        /// A <see cref="ProductionQuantities"/> instance containing the current totals,
-        /// saw quantities and any other quantity-related values used by the processing logic.
-        /// </returns>
+        /// <returns>A <see cref="ProductionQuantities"/> object containing quantity details.</returns>
         ProductionQuantities GetProductionQuantities(int die, string soNum, int pressNum);
 
         /// <summary>
-        /// Retrieves the temper group or temper value for the specified die, sales order and press.
-        /// Temper grouping is used to determine stacking behavior between consecutive jobs.
+        /// Retrieves the temper value for a given die, sales order number, and press number.
         /// </summary>
         /// <param name="die">The die identifier.</param>
         /// <param name="soNum">The sales order number.</param>
         /// <param name="pressNum">The press number.</param>
-        /// <returns>The temper string if available; otherwise null or empty string.</returns>
+        /// <returns>The temper string.</returns>
         string GetTemper(string die, string soNum, int pressNum);
 
         /// <summary>
-        /// Inserts a stack plan job when the job does not already exist.
-        /// Implementations should ensure idempotency and return whether an insertion occurred.
+        /// Inserts a job into the stack plan if it does not already exist.
         /// </summary>
-        /// <param name="request">Details required to insert the missing job.</param>
-        /// <returns>True if a new job record was inserted; otherwise false.</returns>
+        /// <param name="request">The job insert request details.</param>
+        /// <returns>True if the job was inserted; otherwise, false.</returns>
         bool InsertJobIfMissing(StackPlanJobInsertRequest request);
 
         /// <summary>
-        /// Updates the total quantity for a job when the job is the only entry (single)
-        /// and the total needs to be reconciled with the saw quantity.
+        /// Updates the total quantity for a job if it is a single job in the stack plan.
         /// </summary>
-        /// <param name="currentTotalQuantityText">Text representation of the current total quantity.</param>
-        /// <param name="sawQuantityText">Text representation of the saw quantity.</param>
-        /// <param name="soNum">The sales order number for the job.</param>
+        /// <param name="currentTotalQuantityText">The current total quantity as text.</param>
+        /// <param name="sawQuantityText">The saw quantity as text.</param>
+        /// <param name="soNum">The sales order number.</param>
         /// <param name="die">The die identifier.</param>
         /// <param name="pressNum">The press number.</param>
         void UpdateTotalQuantityIfSingle(
@@ -66,17 +59,16 @@ namespace StackPlan.Application.Abstraction
            int pressNum);
 
         /// <summary>
-        /// Inserts a previous job into the stack plan when it is missing and certain conditions are met.
-        /// Typically used when the previous job must exist to maintain correct positions or grouping.
+        /// Inserts the previous job into the stack plan if it is missing, based on the current and previous job existence and position.
         /// </summary>
-        /// <param name="currentJobExistsInStackPlan">True if the current job already exists in the stack plan.</param>
-        /// <param name="previousJobExistsInStackPlan">True if the previous job already exists in the stack plan.</param>
-        /// <param name="currentPositionText">Text representation of the current job's position.</param>
-        /// <param name="previousSoNum">Sales order number of the previous job.</param>
-        /// <param name="previousDie">Die identifier of the previous job.</param>
-        /// <param name="previousSawQtyText">Text representation of the previous job's saw quantity.</param>
+        /// <param name="currentJobExistsInStackPlan">Indicates if the current job exists in the stack plan.</param>
+        /// <param name="previousJobExistsInStackPlan">Indicates if the previous job exists in the stack plan.</param>
+        /// <param name="currentPositionText">The current job's position text.</param>
+        /// <param name="previousSoNum">The previous job's sales order number.</param>
+        /// <param name="previousDie">The previous job's die identifier.</param>
+        /// <param name="previousSawQtyText">The previous job's saw quantity as text.</param>
         /// <param name="pressNum">The press number.</param>
-        /// <returns>True if a previous job was inserted; otherwise false.</returns>
+        /// <returns>True if the previous job was inserted; otherwise, false.</returns>
         bool InsertPreviousJobIfMissing(
           bool currentJobExistsInStackPlan,
           bool previousJobExistsInStackPlan,
@@ -87,17 +79,16 @@ namespace StackPlan.Application.Abstraction
           int pressNum);
 
         /// <summary>
-        /// Inserts the current job when it is missing and the previous job exists.
-        /// Returns an <see cref="InsertCurrentJobResult"/> describing the result and any new position/ids.
+        /// Inserts the current job into the stack plan if the previous job exists and the current job is missing.
         /// </summary>
-        /// <param name="previousJobExistsInStackPlan">True if the previous job exists in the stack plan.</param>
-        /// <param name="currentJobExistsInStackPlan">True if the current job already exists in the stack plan.</param>
-        /// <param name="previousPositionText">Text representation of the previous job's position.</param>
-        /// <param name="currentSoNum">Sales order number for the current job.</param>
-        /// <param name="currentDie">Die identifier for the current job.</param>
-        /// <param name="currentSawQtyText">Text representation of the current job's saw quantity.</param>
+        /// <param name="previousJobExistsInStackPlan">Indicates if the previous job exists in the stack plan.</param>
+        /// <param name="currentJobExistsInStackPlan">Indicates if the current job exists in the stack plan.</param>
+        /// <param name="previousPositionText">The previous job's position text.</param>
+        /// <param name="currentSoNum">The current job's sales order number.</param>
+        /// <param name="currentDie">The current job's die identifier.</param>
+        /// <param name="currentSawQtyText">The current job's saw quantity as text.</param>
         /// <param name="pressNum">The press number.</param>
-        /// <returns>An <see cref="InsertCurrentJobResult"/> describing whether an insert occurred and related metadata.</returns>
+        /// <returns>An <see cref="InsertCurrentJobResult"/> indicating the result of the operation.</returns>
         InsertCurrentJobResult InsertMissingCurrentJobIfPreviousExists(
          bool previousJobExistsInStackPlan,
          bool currentJobExistsInStackPlan,
@@ -108,15 +99,14 @@ namespace StackPlan.Application.Abstraction
          int pressNum);
 
         /// <summary>
-        /// Updates the "on next basket" or next-basket flags for jobs based on temper grouping rules.
-        /// This method compares the current and previous job tempers and applies updates needed to maintain grouping.
+        /// Updates the stack plan on the next basket based on the temper group of the current and previous jobs.
         /// </summary>
-        /// <param name="currentSoNum">Sales order number for the current job.</param>
-        /// <param name="previousSoNum">Sales order number for the previous job.</param>
-        /// <param name="die">The die identifier shared or compared between jobs.</param>
+        /// <param name="currentSoNum">The current job's sales order number.</param>
+        /// <param name="previousSoNum">The previous job's sales order number.</param>
+        /// <param name="die">The die identifier.</param>
         /// <param name="pressNum">The press number.</param>
-        /// <param name="currentTemper">Temper value/group for the current job.</param>
-        /// <param name="previousTemper">Temper value/group for the previous job.</param>
+        /// <param name="currentTemper">The current job's temper.</param>
+        /// <param name="previousTemper">The previous job's temper.</param>
         void UpdateOnNextBasketBasedOnTemperGroup(
            string currentSoNum,
            string previousSoNum,
@@ -126,22 +116,20 @@ namespace StackPlan.Application.Abstraction
            string previousTemper);
 
         /// <summary>
-        /// Inserts or updates an extrusion job record based on the supplied request.
-        /// Implementations should perform an upsert: update when a matching record exists or insert when missing.
+        /// Updates or inserts an extrusion job in the stack plan.
         /// </summary>
-        /// <param name="request">Details required to insert or update the extrusion job.</param>
+        /// <param name="request">The extrusion upsert request details.</param>
         void UpdateOrInsertExtrusionJob(ExtrusionUpsertRequest request);
 
         /// <summary>
-        /// Updates the total quantity when the current total is less than the saw quantity.
-        /// This helps ensure totals are not undercounted relative to the saw value.
+        /// Updates the total quantity for a job if it is less than the saw quantity.
         /// </summary>
-        /// <param name="currentTotalQuantityText">Text representation of the current total quantity.</param>
-        /// <param name="sawQuantityText">Text representation of the saw quantity.</param>
+        /// <param name="currentTotalQuantityText">The current total quantity as text.</param>
+        /// <param name="sawQuantityText">The saw quantity as text.</param>
         /// <param name="soNum">The sales order number.</param>
         /// <param name="die">The die identifier.</param>
         /// <param name="pressNum">The press number.</param>
-        /// <returns>True if the total quantity was updated; otherwise false.</returns>
+        /// <returns>True if the total quantity was updated; otherwise, false.</returns>
         bool UpdateTotalQuantityIfLessThanSaw(
            string currentTotalQuantityText,
            string sawQuantityText,

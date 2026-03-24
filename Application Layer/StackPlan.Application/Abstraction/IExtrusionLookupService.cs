@@ -3,17 +3,17 @@
 namespace StackPlan.Application.Abstraction
 {
     /// <summary>
-    /// Defines a service contract for retrieving extrusion job information from various data sources.
+    /// Defines a contract for retrieving extrusion job information.
     /// </summary>
     public interface IExtrusionLookupService
     {
         /// <summary>
-        /// Retrieves the most recently started extrusion job from the specified server.
+        /// Retrieves the most recently started extrusion job for the specified server.
         /// </summary>
-        /// <param name="serverName">The name of the server to query for extrusion job information.</param>
+        /// <param name="serverName">The name of the server to query for the latest started extrusion job.</param>
         /// <returns>
-        /// An <see cref="ExtrusionJobInfo"/> object containing the latest started extrusion job details,
-        /// including sales order number, die name, quantity, and temper name.
+        /// An <see cref="ExtrusionJobInfo"/> object containing details of the latest started extrusion job,
+        /// or <c>null</c> if no job is found for the given server.
         /// </returns>
         ExtrusionJobInfo GetLatestStartedExtrusionJob(string serverName);
     }
