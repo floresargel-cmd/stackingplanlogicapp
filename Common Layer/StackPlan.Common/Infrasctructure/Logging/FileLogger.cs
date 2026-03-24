@@ -7,6 +7,14 @@ using System.Text;
 
 namespace StackPlan.Common.Infrasctructure.Logging
 {
+    /// <summary>
+    /// Provides file-based logging functionality with optional error-only logging and email notifications.
+    /// </summary>
+    /// <remarks>
+    /// The <see cref="FileLogger"/> class writes log entries to daily log files in a specified directory.
+    /// It supports logging informational, warning, and error messages. When configured, it can send error
+    /// notifications via email using SMTP settings from application configuration.
+    /// </remarks>
     public sealed class FileLogger : ILogger, IDisposable
     {
         private readonly object _lock = new object();
@@ -24,6 +32,11 @@ namespace StackPlan.Common.Infrasctructure.Logging
 
         private bool _disposed;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="FileLogger"/> class.
+        /// </summary>
+        /// <param name="errorOnly">If true, only error and warning messages are logged unless explicitly overridden.</param>
+        /// <param name="logDirectory">Optional. The directory where log files will be stored. If null, uses configuration or defaults to "Logs".</param>
         public FileLogger(bool errorOnly, string logDirectory = null) {
             _errorOnly = errorOnly;
             _logDirectory = ResolveLogDirectory(logDirectory);
@@ -39,6 +52,11 @@ namespace StackPlan.Common.Infrasctructure.Logging
             _smtpSubjectPrefix = GetAppSetting("SmtpSubjectPrefix") ?? "[StackPlan Error]";
         }
 
+        /// <summary>
+        /// Logs an informational message.
+        /// </summary>
+        /// <param name="message">The message to log.</param>
+        /// <param name="needToLog">If true, logs the message even if error-only mode is enabled.</param>
         public void Info(string message, bool needToLog = false) {
             ThrowIfDisposed();
 
@@ -50,12 +68,22 @@ namespace StackPlan.Common.Infrasctructure.Logging
             WriteLog("INFO", message);
         }
 
+        /// <summary>
+        /// Logs a warning message, optionally including exception details.
+        /// </summary>
+        /// <param name="message">The warning message.</param>
+        /// <param name="ex">Optional. The exception to include in the log.</param>
         public void Warn(string message, Exception ex = null) {
             ThrowIfDisposed();
             string fullMessage = BuildErrorMessage(message, ex);
             WriteLog("WARNING", fullMessage);
         }
 
+        /// <summary>
+        /// Logs an error message, optionally including exception details, and sends an email notification if enabled.
+        /// </summary>
+        /// <param name="message">The error message.</param>
+        /// <param name="ex">Optional. The exception to include in the log and email.</param>
         public void Error(string message, Exception ex = null) {
             ThrowIfDisposed();
 
@@ -65,6 +93,9 @@ namespace StackPlan.Common.Infrasctructure.Logging
             TrySendErrorEmail(fullMessage);
         }
 
+        /// <summary>
+        /// Releases resources used by the <see cref="FileLogger"/>.
+        /// </summary>
         public void Dispose() {
             if (_disposed)
             {
@@ -74,6 +105,11 @@ namespace StackPlan.Common.Infrasctructure.Logging
             _disposed = true;
         }
 
+        /// <summary>
+        /// Writes a log entry to the log file with the specified level and message.
+        /// </summary>
+        /// <param name="level">The log level (e.g., INFO, WARNING, ERROR).</param>
+        /// <param name="message">The message to log.</param>
         private void WriteLog(string level, string message) {
             string logLine = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{level}] {message}";
             string path = GetLogFilePath();
@@ -95,9 +131,14 @@ namespace StackPlan.Common.Infrasctructure.Logging
             }
             catch
             {
+                // Suppress all exceptions to avoid breaking application flow during logging.
             }
         }
 
+        /// <summary>
+        /// Attempts to send an error notification email if email notifications are enabled and SMTP settings are valid.
+        /// </summary>
+        /// <param name="errorMessage">The error message to include in the email body.</param>
         private void TrySendErrorEmail(string errorMessage) {
             if (!_emailNotificationEnabled)
             {
@@ -140,6 +181,11 @@ namespace StackPlan.Common.Infrasctructure.Logging
             }
         }
 
+        /// <summary>
+        /// Adds recipient email addresses to the <see cref="MailMessage"/> from a delimited string.
+        /// </summary>
+        /// <param name="mail">The mail message to add recipients to.</param>
+        /// <param name="recipients">A string containing one or more email addresses separated by ';' or ','.</param>
         private static void AddRecipients(MailMessage mail, string recipients) {
             string[] addresses = recipients.Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries);
 
@@ -153,11 +199,20 @@ namespace StackPlan.Common.Infrasctructure.Logging
             }
         }
 
+        /// <summary>
+        /// Gets the full path to the current day's log file.
+        /// </summary>
+        /// <returns>The log file path.</returns>
         private string GetLogFilePath() {
             string date = DateTime.Now.ToString("yyyy-MM-dd");
             return Path.Combine(_logDirectory, $"log_{date}.txt");
         }
 
+        /// <summary>
+        /// Resolves the log directory from the provided parameter, configuration, or defaults to "Logs".
+        /// </summary>
+        /// <param name="logDirectory">The log directory parameter.</param>
+        /// <returns>The resolved log directory path.</returns>
         private static string ResolveLogDirectory(string logDirectory) {
             if (!string.IsNullOrWhiteSpace(logDirectory))
             {
@@ -168,6 +223,10 @@ namespace StackPlan.Common.Infrasctructure.Logging
             return string.IsNullOrWhiteSpace(configValue) ? "Logs" : configValue;
         }
 
+        /// <summary>
+        /// Ensures that the specified directory exists, creating it if necessary.
+        /// </summary>
+        /// <param name="path">The directory path.</param>
         private static void EnsureDirectoryExists(string path) {
             if (!Directory.Exists(path))
             {
@@ -175,6 +234,12 @@ namespace StackPlan.Common.Infrasctructure.Logging
             }
         }
 
+        /// <summary>
+        /// Builds a detailed error message including exception information if provided.
+        /// </summary>
+        /// <param name="message">The base error message.</param>
+        /// <param name="ex">Optional. The exception to include.</param>
+        /// <returns>The formatted error message.</returns>
         private static string BuildErrorMessage(string message, Exception ex) {
             if (ex == null)
             {
@@ -188,6 +253,11 @@ namespace StackPlan.Common.Infrasctructure.Logging
             return sb.ToString();
         }
 
+        /// <summary>
+        /// Builds the body of the error notification email.
+        /// </summary>
+        /// <param name="errorMessage">The error message to include.</param>
+        /// <returns>The formatted email body.</returns>
         private static string BuildEmailBody(string errorMessage) {
             StringBuilder sb = new StringBuilder();
 
@@ -203,6 +273,11 @@ namespace StackPlan.Common.Infrasctructure.Logging
             return sb.ToString();
         }
 
+        /// <summary>
+        /// Retrieves an application setting value by key.
+        /// </summary>
+        /// <param name="key">The configuration key.</param>
+        /// <returns>The setting value, or null if not found.</returns>
         private static string GetAppSetting(string key) {
             try
             {
@@ -214,18 +289,33 @@ namespace StackPlan.Common.Infrasctructure.Logging
             }
         }
 
+        /// <summary>
+        /// Retrieves an integer application setting value by key, or returns a default value if not found or invalid.
+        /// </summary>
+        /// <param name="key">The configuration key.</param>
+        /// <param name="defaultValue">The default value to return if the setting is not found or invalid.</param>
+        /// <returns>The integer setting value.</returns>
         private static int GetIntAppSetting(string key, int defaultValue) {
             string value = GetAppSetting(key);
 
             return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int result) ? result : defaultValue;
         }
 
+        /// <summary>
+        /// Retrieves a boolean application setting value by key, or returns a default value if not found or invalid.
+        /// </summary>
+        /// <param name="key">The configuration key.</param>
+        /// <param name="defaultValue">The default value to return if the setting is not found or invalid.</param>
+        /// <returns>The boolean setting value.</returns>
         private static bool GetBoolAppSetting(string key, bool defaultValue) {
             string value = GetAppSetting(key);
 
             return bool.TryParse(value, out bool result) ? result : defaultValue;
         }
 
+        /// <summary>
+        /// Throws an <see cref="ObjectDisposedException"/> if the logger has been disposed.
+        /// </summary>
         private void ThrowIfDisposed() {
             if (_disposed)
             {
