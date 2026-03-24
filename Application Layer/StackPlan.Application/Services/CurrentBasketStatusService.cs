@@ -8,6 +8,10 @@ using System.Data;
 
 namespace StackPlan.Application.Services
 {
+    /// <summary>
+    /// Provides operations for updating and retrieving the current basket shift status in the stacking plan application.
+    /// Handles validation, logging, and transactional updates to the target database, as well as auxiliary queries to the source database.
+    /// </summary>
     public sealed class CurrentBasketStatusService : ICurrentBasketStatusService
     {
         private readonly string _sourceConnectionString;
@@ -15,6 +19,15 @@ namespace StackPlan.Application.Services
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
         private readonly ILogger _logger;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="CurrentBasketStatusService"/> class.
+        /// </summary>
+        /// <param name="sourceConnectionString">The connection string for the source database.</param>
+        /// <param name="targetConnectionString">The connection string for the target database.</param>
+        /// <param name="sqlExecutionStrategy">The SQL execution strategy for database operations.</param>
+        /// <param name="logger">The logger for logging informational and error messages.</param>
+        /// <exception cref="ArgumentException">Thrown if any connection string is null or whitespace.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="sqlExecutionStrategy"/> or <paramref name="logger"/> is null.</exception>
         public CurrentBasketStatusService(
             string sourceConnectionString,
             string targetConnectionString,
@@ -36,6 +49,12 @@ namespace StackPlan.Application.Services
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
+        /// <summary>
+        /// Updates the current basket shift status based on the provided request.
+        /// Performs validation, logs reasons for skipping updates, and executes transactional updates to the target database.
+        /// </summary>
+        /// <param name="request">The request containing current and previous basket information, layer, die, position, and press details.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="request"/> is null.</exception>
         public void UpdateCurrentBasketShiftStatus(CurrentBasketShiftStatusRequest request) {
             if (request == null)
             {
@@ -62,7 +81,6 @@ namespace StackPlan.Application.Services
                 _logger.Info("Skipped current basket shift update because layer ID is invalid.");
                 return;
             }
-
 
             if (!int.TryParse((request.CurrentDieText ?? string.Empty).Trim(), out int die) ||
                 !int.TryParse((request.CurrentPositionText ?? string.Empty).Trim(), out int currentPosition))
@@ -120,6 +138,13 @@ namespace StackPlan.Application.Services
             _logger.Info("Current basket shift update completed for press " + request.PressNum + ".");
         }
 
+        /// <summary>
+        /// Retrieves the sum of pieces (PCS) for baskets other than the current one, for a given press server and layer.
+        /// </summary>
+        /// <param name="pressServerName">The name of the press server.</param>
+        /// <param name="currentBasket">The identifier of the current basket.</param>
+        /// <param name="layerId">The layer ID.</param>
+        /// <returns>The sum of pieces for other baskets, or 0 if none found.</returns>
         private int GetOtherBasketPcsSum(string pressServerName, string currentBasket, int layerId) {
             string sql = string.Format(
                 CurrentBasketStatusSqlScripts.SelectOtherBasketPcsSumTemplate,
@@ -144,6 +169,13 @@ namespace StackPlan.Application.Services
             return value == null || value == DBNull.Value ? 0 : Convert.ToInt32(value);
         }
 
+        /// <summary>
+        /// Sanitizes a SQL identifier by escaping closing brackets.
+        /// Throws an exception if the value is null or whitespace.
+        /// </summary>
+        /// <param name="value">The SQL identifier to sanitize.</param>
+        /// <returns>The sanitized SQL identifier.</returns>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="value"/> is null or whitespace.</exception>
         private static string SanitizeSqlIdentifier(string value) {
             return string.IsNullOrWhiteSpace(value)
                 ? throw new ArgumentException("Press server name is required.", nameof(value))

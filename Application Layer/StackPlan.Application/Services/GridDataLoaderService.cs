@@ -10,11 +10,20 @@ using System.Threading.Tasks;
 
 namespace StackPlan.Application.Services
 {
+    /// <summary>
+    /// Provides methods to asynchronously load grid data from SQL Server databases, including support for linked servers.
+    /// </summary>
     public sealed class GridDataLoaderService : IGridDataLoaderService
     {
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
         private readonly ILogger _logger;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="GridDataLoaderService"/> class.
+        /// </summary>
+        /// <param name="sqlExecutionStrategy">The SQL execution strategy used for database operations.</param>
+        /// <param name="logger">The logger instance for logging information.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="sqlExecutionStrategy"/> or <paramref name="logger"/> is null.</exception>
         public GridDataLoaderService(
             ISqlExecutionStrategy sqlExecutionStrategy,
             ILogger logger) {
@@ -22,6 +31,14 @@ namespace StackPlan.Application.Services
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
+        /// <summary>
+        /// Asynchronously loads data into a <see cref="DataTable"/> using the specified SQL query and connection string.
+        /// </summary>
+        /// <param name="connectionString">The database connection string.</param>
+        /// <param name="sql">The SQL query to execute.</param>
+        /// <param name="commandTimeoutSeconds">The command timeout in seconds. Default is 120.</param>
+        /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
+        /// <returns>A task representing the asynchronous operation, with a <see cref="DataTable"/> result.</returns>
         public Task<DataTable> LoadAsync(
             string connectionString,
             string sql,
@@ -30,6 +47,15 @@ namespace StackPlan.Application.Services
             return LoadAsync(connectionString, sql, null, commandTimeoutSeconds, cancellationToken);
         }
 
+        /// <summary>
+        /// Asynchronously loads data into a <see cref="DataTable"/> using the specified SQL query, connection string, and parameterization.
+        /// </summary>
+        /// <param name="connectionString">The database connection string.</param>
+        /// <param name="sql">The SQL query to execute.</param>
+        /// <param name="parameterize">An action to add parameters to the SQL command.</param>
+        /// <param name="commandTimeoutSeconds">The command timeout in seconds. Default is 120.</param>
+        /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
+        /// <returns>A task representing the asynchronous operation, with a <see cref="DataTable"/> result.</returns>
         public async Task<DataTable> LoadAsync(
             string connectionString,
             string sql,
@@ -51,6 +77,15 @@ namespace StackPlan.Application.Services
             return table;
         }
 
+        /// <summary>
+        /// Asynchronously loads data from a linked SQL Server into a <see cref="DataTable"/> using the specified SQL query and connection string.
+        /// </summary>
+        /// <param name="connectionString">The database connection string.</param>
+        /// <param name="linkedServerName">The name of the linked server.</param>
+        /// <param name="sql">The SQL query to execute.</param>
+        /// <param name="commandTimeoutSeconds">The command timeout in seconds. Default is 120.</param>
+        /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
+        /// <returns>A task representing the asynchronous operation, with a <see cref="DataTable"/> result.</returns>
         public Task<DataTable> LoadFromLinkedServerAsync(
             string connectionString,
             string linkedServerName,
@@ -66,6 +101,18 @@ namespace StackPlan.Application.Services
                 cancellationToken);
         }
 
+        /// <summary>
+        /// Asynchronously loads data from a linked SQL Server into a <see cref="DataTable"/> using the specified SQL query, connection string, and parameterization.
+        /// Validates the existence and communication with the linked server before executing the query.
+        /// </summary>
+        /// <param name="connectionString">The database connection string.</param>
+        /// <param name="linkedServerName">The name of the linked server.</param>
+        /// <param name="sql">The SQL query to execute.</param>
+        /// <param name="parameterize">An action to add parameters to the SQL command.</param>
+        /// <param name="commandTimeoutSeconds">The command timeout in seconds. Default is 120.</param>
+        /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
+        /// <returns>A task representing the asynchronous operation, with a <see cref="DataTable"/> result.</returns>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="linkedServerName"/> is null or whitespace.</exception>
         public async Task<DataTable> LoadFromLinkedServerAsync(
             string connectionString,
             string linkedServerName,
@@ -108,6 +155,12 @@ namespace StackPlan.Application.Services
             return table;
         }
 
+        /// <summary>
+        /// Validates that the connection string and SQL query are not null or whitespace.
+        /// </summary>
+        /// <param name="connectionString">The database connection string.</param>
+        /// <param name="sql">The SQL query to execute.</param>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="connectionString"/> or <paramref name="sql"/> is null or whitespace.</exception>
         private static void ValidateArguments(string connectionString, string sql) {
             if (string.IsNullOrWhiteSpace(connectionString))
             {
@@ -120,6 +173,13 @@ namespace StackPlan.Application.Services
             }
         }
 
+        /// <summary>
+        /// Ensures that communication with the specified linked server is possible by executing a test query.
+        /// </summary>
+        /// <param name="connection">The open SQL connection.</param>
+        /// <param name="linkedServerName">The name of the linked server.</param>
+        /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
+        /// <returns>A task representing the asynchronous operation.</returns>
         private static async Task EnsureLinkedServerCommunicationAsync(
             SqlConnection connection,
             string linkedServerName,

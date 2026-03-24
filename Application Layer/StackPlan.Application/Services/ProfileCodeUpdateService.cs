@@ -7,12 +7,24 @@ using System.Data;
 
 namespace StackPlan.Application.Services
 {
+    /// <summary>
+    /// Service responsible for applying updates to profile code die values in the database.
+    /// </summary>
     public sealed class ProfileCodeUpdateService : IProfileCodeUpdateService
     {
         private readonly string _edwConnectionString;
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
         private readonly ILogger _logger;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ProfileCodeUpdateService"/> class.
+        /// </summary>
+        /// <param name="edwConnectionString">The connection string for the EDW database.</param>
+        /// <param name="sqlExecutionStrategy">The SQL execution strategy for database operations.</param>
+        /// <param name="logger">The logger instance for logging information and errors.</param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown if <paramref name="edwConnectionString"/>, <paramref name="sqlExecutionStrategy"/>, or <paramref name="logger"/> is null.
+        /// </exception>
         public ProfileCodeUpdateService(
             string edwConnectionString,
             ISqlExecutionStrategy sqlExecutionStrategy,
@@ -22,6 +34,12 @@ namespace StackPlan.Application.Services
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
+        /// <summary>
+        /// Applies updates to the die values in the profile code table.
+        /// If both <paramref name="die1"/> and <paramref name="die2"/> are empty or whitespace, the update is skipped.
+        /// </summary>
+        /// <param name="die1">The first die value to update. If null or whitespace, a default value is used.</param>
+        /// <param name="die2">The second die value to update. If null or whitespace, a default value is used.</param>
         public void ApplyDieUpdates(string die1, string die2) {
             if (string.IsNullOrWhiteSpace(die1) && string.IsNullOrWhiteSpace(die2))
             {

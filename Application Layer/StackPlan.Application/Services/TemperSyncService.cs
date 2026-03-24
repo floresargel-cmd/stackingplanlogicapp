@@ -8,6 +8,9 @@ using System.Data;
 
 namespace StackPlan.Application.Services
 {
+    /// <summary>
+    /// Provides functionality to synchronize the temper name for the current job between source and target databases.
+    /// </summary>
     public sealed class TemperSyncService : ITemperSyncService
     {
         private readonly string _sourceConnectionString;
@@ -18,6 +21,15 @@ namespace StackPlan.Application.Services
 
         private readonly ILogger _logger;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="TemperSyncService"/> class.
+        /// </summary>
+        /// <param name="sourceConnectionString">The connection string for the source database.</param>
+        /// <param name="targetConnectionString">The connection string for the target database.</param>
+        /// <param name="sqlExecutionStrategy">The SQL execution strategy to use for database operations.</param>
+        /// <param name="logger">The logger instance for logging information and errors.</param>
+        /// <exception cref="ArgumentException">Thrown if any connection string is null or whitespace.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="sqlExecutionStrategy"/> or <paramref name="logger"/> is null.</exception>
         public TemperSyncService(
             string sourceConnectionString,
             string targetConnectionString,
@@ -39,6 +51,14 @@ namespace StackPlan.Application.Services
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
+        /// <summary>
+        /// Updates the temper name for the current job in the target database by retrieving it from the source database.
+        /// </summary>
+        /// <param name="request">The request containing job and press information.</param>
+        /// <returns>
+        /// A <see cref="CurrentJobTemperUpdateResult"/> indicating the temper name and whether the update was successful.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="request"/> is null.</exception>
         public CurrentJobTemperUpdateResult UpdateTemperForCurrentJob(CurrentJobTemperUpdateRequest request) {
             if (request == null)
             {
@@ -137,6 +157,12 @@ namespace StackPlan.Application.Services
             return result;
         }
 
+        /// <summary>
+        /// Sanitizes a SQL identifier by escaping closing brackets.
+        /// </summary>
+        /// <param name="value">The identifier value to sanitize.</param>
+        /// <returns>The sanitized SQL identifier.</returns>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="value"/> is null or whitespace.</exception>
         private static string SanitizeSqlIdentifier(string value) {
             return string.IsNullOrWhiteSpace(value)
                 ? throw new ArgumentException("Press server name is required.", nameof(value))

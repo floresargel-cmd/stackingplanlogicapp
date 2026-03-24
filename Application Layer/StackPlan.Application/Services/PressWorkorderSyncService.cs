@@ -5,12 +5,25 @@ using System;
 
 namespace StackPlan.Application.Services
 {
+    /// <summary>
+    /// Provides functionality to synchronize press workorders from configured press servers
+    /// into the StackPlan system using a SQL execution strategy.
+    /// </summary>
     public sealed class PressWorkorderSyncService : IPressWorkorderSyncService
     {
         private readonly string _stackPlanConnectionString;
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
         private readonly ILogger _logger;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PressWorkorderSyncService"/> class.
+        /// </summary>
+        /// <param name="stackPlanConnectionString">The connection string for the StackPlan database.</param>
+        /// <param name="sqlExecutionStrategy">The SQL execution strategy to use for database operations.</param>
+        /// <param name="logger">The logger for logging sync operations.</param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown if any of the constructor parameters are null.
+        /// </exception>
         public PressWorkorderSyncService(
             string stackPlanConnectionString,
             ISqlExecutionStrategy sqlExecutionStrategy,
@@ -20,11 +33,21 @@ namespace StackPlan.Application.Services
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
+        /// <summary>
+        /// Synchronizes workorders for all configured press servers.
+        /// </summary>
         public void SyncAllConfiguredPressWorkorders() {
             SyncPressWorkorders("SAE01PRESS01");
             SyncPressWorkorders("SAE01PRESS02");
         }
 
+        /// <summary>
+        /// Synchronizes workorders for a specific press server.
+        /// </summary>
+        /// <param name="pressServer">The name of the press server to synchronize.</param>
+        /// <exception cref="ArgumentException">
+        /// Thrown if <paramref name="pressServer"/> is null, empty, or whitespace.
+        /// </exception>
         public void SyncPressWorkorders(string pressServer) {
             if (string.IsNullOrWhiteSpace(pressServer))
             {
@@ -51,6 +74,11 @@ namespace StackPlan.Application.Services
                 });
         }
 
+        /// <summary>
+        /// Sanitizes the server name for safe use in SQL scripts by escaping closing brackets.
+        /// </summary>
+        /// <param name="serverName">The server name to sanitize.</param>
+        /// <returns>The sanitized server name.</returns>
         private static string SanitizeServerName(string serverName) {
             return serverName.Replace("]", "]]");
         }

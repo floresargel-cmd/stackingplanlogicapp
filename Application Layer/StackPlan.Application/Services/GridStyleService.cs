@@ -5,8 +5,29 @@ using System.Windows.Forms;
 
 namespace StackPlan.Application.Services
 {
+    /// <summary>
+    /// Provides styling utilities for <see cref="DataGridView"/> controls.
+    /// </summary>
+    /// <remarks>
+    /// This service applies a consistent visual style to grid controls used throughout the application,
+    /// ensuring a uniform look and feel for headers, rows, and selection states.
+    /// </remarks>
     public sealed class GridStyleService : IGridStyleService
     {
+        /// <summary>
+        /// Applies the default style settings to the specified <see cref="DataGridView"/>.
+        /// </summary>
+        /// <param name="grid">The <see cref="DataGridView"/> to style.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="grid"/> is <c>null</c>.</exception>
+        /// <remarks>
+        /// The default style includes:
+        /// <list type="bullet">
+        /// <item>SteelBlue header background with white, bold text</item>
+        /// <item>White row background with light gray alternating rows</item>
+        /// <item>Dark blue selection background with white selection text</item>
+        /// <item>Automatic column sizing to fit cell content</item>
+        /// </list>
+        /// </remarks>
         public void ApplyDefaultStyle(DataGridView grid) {
             if (grid == null)
             {

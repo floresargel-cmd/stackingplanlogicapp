@@ -9,6 +9,10 @@ using System.Data;
 
 namespace StackPlan.Application.Services
 {
+    /// <summary>
+    /// Provides functionality to synchronize layer summary data between source and target databases
+    /// for a specified press, sales order, die number, and saw job.
+    /// </summary>
     public sealed class LayerSummarySyncService : ILayerSummarySyncService
     {
         private readonly string _edwConnectionString;
@@ -16,6 +20,14 @@ namespace StackPlan.Application.Services
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
         private readonly ILogger _logger;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="LayerSummarySyncService"/> class.
+        /// </summary>
+        /// <param name="edwConnectionString">The connection string for the source (EDW) database.</param>
+        /// <param name="stackPlanConnectionString">The connection string for the target (StackPlan) database.</param>
+        /// <param name="sqlExecutionStrategy">The SQL execution strategy to use for database operations.</param>
+        /// <param name="logger">The logger instance for logging information and errors.</param>
+        /// <exception cref="ArgumentNullException">Thrown if any constructor argument is null.</exception>
         public LayerSummarySyncService(
             string edwConnectionString,
             string stackPlanConnectionString,
@@ -27,6 +39,13 @@ namespace StackPlan.Application.Services
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
+        /// <summary>
+        /// Synchronizes layer summary data for a given press, sales order, die number, and saw job.
+        /// Validates the request and logs the process. Skips sync if required data is missing or invalid.
+        /// </summary>
+        /// <param name="request">The request containing sync parameters.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="request"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown if the press number is not 1 or 2.</exception>
         public void SyncPressData(LayerSummarySyncRequest request) {
             if (request == null)
             {
@@ -93,6 +112,14 @@ namespace StackPlan.Application.Services
             _logger.Info($"Layer summary sync completed for press {request.PressNum}. Rows processed: {sourceRows.Count}.");
         }
 
+        /// <summary>
+        /// Fetches layer summary rows from the source database for the specified parameters.
+        /// </summary>
+        /// <param name="sourceServer">The source server name.</param>
+        /// <param name="sawJobId">The saw job ID.</param>
+        /// <param name="soNum">The sales order number.</param>
+        /// <param name="dieNumber">The die number.</param>
+        /// <returns>A list of <see cref="LayerSummaryRow"/> objects representing the fetched data.</returns>
         private List<LayerSummaryRow> FetchSourceRows(
             string sourceServer,
             int sawJobId,
@@ -132,6 +159,11 @@ namespace StackPlan.Application.Services
             return rows;
         }
 
+        /// <summary>
+        /// Sanitizes the server name by escaping closing brackets.
+        /// </summary>
+        /// <param name="serverName">The server name to sanitize.</param>
+        /// <returns>The sanitized server name.</returns>
         private static string SanitizeServerName(string serverName) {
             return serverName.Replace("]", "]]");
         }

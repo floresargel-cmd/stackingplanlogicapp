@@ -5,6 +5,11 @@ using System.Data.SqlClient;
 
 namespace StackPlan.Application.Services
 {
+    /// <summary>
+    /// Orchestrates the data load process for StackPlan, ensuring that a specific sync operation
+    /// (identified by <paramref name="syncKey"/>) is executed only once per day. Handles transactional
+    /// integrity, deadlock retries, logging, and post-load processing.
+    /// </summary>
     public sealed class DataLoadOrchestrator : IDataLoadOrchestrator
     {
         private readonly string _stackPlanConnectionString;
@@ -16,6 +21,18 @@ namespace StackPlan.Application.Services
         private readonly ITableMaintenanceService _tableMaintenanceService;
         private readonly IPostLoadProcessor _postLoadProcessor;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="DataLoadOrchestrator"/> class.
+        /// </summary>
+        /// <param name="stackPlanConnectionString">The connection string for the StackPlan database.</param>
+        /// <param name="clock">Provides the current date and time.</param>
+        /// <param name="logger">Logger for informational and error messages.</param>
+        /// <param name="deadlockRetry">Handles retry logic for deadlocks.</param>
+        /// <param name="syncConfigRepository">Repository for sync configuration and status.</param>
+        /// <param name="storedProcedureExecutor">Executes stored procedures on the source database.</param>
+        /// <param name="tableMaintenanceService">Service for table maintenance operations.</param>
+        /// <param name="postLoadProcessor">Handles post-load processing tasks.</param>
+        /// <exception cref="ArgumentNullException">Thrown if any dependency is null.</exception>
         public DataLoadOrchestrator(
             string stackPlanConnectionString,
             IClock clock,
@@ -35,6 +52,15 @@ namespace StackPlan.Application.Services
             _postLoadProcessor = postLoadProcessor ?? throw new ArgumentNullException(nameof(postLoadProcessor));
         }
 
+        /// <summary>
+        /// Executes the data load process for the specified sync key and stored procedure if it has not already
+        /// been executed today. Ensures transactional consistency, handles deadlocks, and logs progress.
+        /// </summary>
+        /// <param name="syncKey">A unique key identifying the sync operation.</param>
+        /// <param name="storedProcedureName">The name of the stored procedure to execute on the source database.</param>
+        /// <param name="sourceConnectionString">The connection string for the source database.</param>
+        /// <exception cref="ArgumentException">Thrown if any required parameter is null or whitespace.</exception>
+        /// <exception cref="Exception">Propagates exceptions encountered during execution or transaction handling.</exception>
         public void RunIfNotExecutedToday(string syncKey, string storedProcedureName, string sourceConnectionString) {
             if (string.IsNullOrWhiteSpace(syncKey))
             {

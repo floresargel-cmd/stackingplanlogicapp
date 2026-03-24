@@ -7,12 +7,22 @@ using System.Data;
 
 namespace StackPlan.Application.Services
 {
+    /// <summary>
+    /// Provides functionality to upsert EPICS production data into the database using a transactional strategy.
+    /// </summary>
     public sealed class EpicsProductionUpsertService : IEpicsProductionUpsertService
     {
         private readonly string _stackPlanConnectionString;
         private readonly ISqlExecutionStrategy _sqlExecutionStrategy;
         private readonly ILogger _logger;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="EpicsProductionUpsertService"/> class.
+        /// </summary>
+        /// <param name="stackPlanConnectionString">The connection string for the StackPlan database.</param>
+        /// <param name="sqlExecutionStrategy">The SQL execution strategy to use for database operations.</param>
+        /// <param name="logger">The logger for logging information and results.</param>
+        /// <exception cref="ArgumentNullException">Thrown if any constructor argument is null.</exception>
         public EpicsProductionUpsertService(
             string stackPlanConnectionString,
             ISqlExecutionStrategy sqlExecutionStrategy,
@@ -22,6 +32,17 @@ namespace StackPlan.Application.Services
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
+        /// <summary>
+        /// Upserts EPICS production data from a grid row into the database by executing a stored procedure within a transaction.
+        /// </summary>
+        /// <param name="pressNum">The press number.</param>
+        /// <param name="dieNum">The die number.</param>
+        /// <param name="soNum">The sales order number.</param>
+        /// <param name="soItemNum">The sales order item number.</param>
+        /// <param name="lot">The lot identifier.</param>
+        /// <param name="pcsNum">The number of pieces.</param>
+        /// <param name="temper">The temper value.</param>
+        /// <returns>A <see cref="DataTable"/> containing the results returned by the stored procedure.</returns>
         public DataTable UpsertFromGridRow(
             int pressNum,
             int dieNum,
@@ -63,6 +84,13 @@ namespace StackPlan.Application.Services
                   });
         }
 
+        /// <summary>
+        /// Logs the rows returned from the upsert operation for auditing and debugging purposes.
+        /// </summary>
+        /// <param name="result">The <see cref="DataTable"/> containing the returned rows.</param>
+        /// <param name="pressNum">The press number used in the upsert operation.</param>
+        /// <param name="dieNum">The die number used in the upsert operation.</param>
+        /// <param name="newSoNum">The constructed sales order number used in the upsert operation.</param>
         private void LogReturnedRows(DataTable result, int pressNum, int dieNum, string newSoNum) {
             if (result == null || result.Rows.Count == 0)
             {

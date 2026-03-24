@@ -8,6 +8,33 @@ using System.Data.SqlClient;
 
 namespace StackPlan.Application.Services
 {
+    // Provides functionality to synchronize incomplete production rows between source and target databases
+    // for the Epics production system. This service loads incomplete production data from a source database,
+    // stages it in a temporary table in the target database, and performs updates and inserts to keep the
+    // target in sync. The service uses an execution strategy abstraction for database operations and logs
+    // progress and results.
+    //
+    // Usage:
+    //   - Instantiate with source/target connection strings, an ISqlExecutionStrategy, and an ILogger.
+    //   - Call SyncIncompleteProductionRows() to perform the synchronization.
+    //
+    // Dependencies:
+    //   - ISqlExecutionStrategy: Abstraction for executing SQL commands and transactions.
+    //   - ILogger: Logging abstraction for information and error reporting.
+    //   - EpicsProductionSyncSqlScripts: Contains SQL scripts for the sync process.
+    //
+    // Methods:
+    //   - SyncIncompleteProductionRows(): Main entry point for synchronizing incomplete production rows.
+    //   - BuildBulkTable(DataTable): Converts source data into a DataTable suitable for bulk copy.
+    //   - GetValueOrDbNull(DataRow, string): Helper to safely extract values or return DBNull.
+    //   - BulkCopySourceRows(SqlConnection, SqlTransaction, DataTable): Performs bulk copy into temp table.
+    //
+    // Thread Safety:
+    //   - This class is not thread-safe due to its use of instance fields for connection strings and dependencies.
+    //
+    // Example:
+    //   var service = new EpicsProductionSyncService(srcConn, tgtConn, sqlStrategy, logger);
+    //   service.SyncIncompleteProductionRows();
     public sealed class EpicsProductionSyncService : IEpicsProductionSyncService
     {
         private readonly string _sourceConnectionString;
@@ -36,6 +63,7 @@ namespace StackPlan.Application.Services
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
+        // Main entry point for synchronizing incomplete production rows.
         public void SyncIncompleteProductionRows() {
             _logger.Info("Loading incomplete production rows from source database.");
 
@@ -93,6 +121,7 @@ namespace StackPlan.Application.Services
                 });
         }
 
+        // Converts source data into a DataTable suitable for bulk copy.
         private static DataTable BuildBulkTable(DataTable sourceTable) {
             DataTable table = new DataTable();
 
@@ -160,12 +189,14 @@ namespace StackPlan.Application.Services
             return table;
         }
 
+        // Helper to safely extract values or return DBNull.
         private static object GetValueOrDbNull(DataRow row, string columnName) {
             return row.Table.Columns.Contains(columnName) && row[columnName] != DBNull.Value
                 ? row[columnName]
                 : DBNull.Value;
         }
 
+        // Performs bulk copy into temp table.
         private static void BulkCopySourceRows(
             SqlConnection connection,
             SqlTransaction transaction,
