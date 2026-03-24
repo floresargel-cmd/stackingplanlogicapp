@@ -1,7 +1,20 @@
 ﻿namespace StackPlan.Domain.Constants
 {
+    /// <summary>
+    /// Provides SQL script templates for querying saw job information from the APEX database.
+    /// </summary>
     public static class SawJobLookupSqlScripts
     {
+        /// <summary>
+        /// SQL template to select the current active saw job.
+        /// <para>
+        /// Returns the die name, temper, sales order number (SONUM), and piece number (PCS_NUM)
+        /// for the most recent saw job that has started but not yet stopped.
+        /// </para>
+        /// <remarks>
+        /// The template expects a single string format parameter for the database name.
+        /// </remarks>
+        /// </summary>
         public const string SelectCurrentSawJobTemplate = @"
             SELECT TOP (1)
                 d.name AS DIE,
@@ -20,6 +33,17 @@
             WHERE sj.START_DT IS NOT NULL
               AND sj.STOP_DT IS NULL;";
 
+        /// <summary>
+        /// SQL template to select the most recent completed saw job.
+        /// <para>
+        /// Returns the die name, temper, sales order number (SONUM), and piece number (PCS_NUM)
+        /// for the last saw job that has both a start and stop date.
+        /// </para>
+        /// <remarks>
+        /// The template expects a single string format parameter for the database name.
+        /// Results are ordered by stop date in descending order.
+        /// </remarks>
+        /// </summary>
         public const string SelectPreviousSawJobTemplate = @"
             SELECT TOP (1)
                 d.name AS DIE,

@@ -1,7 +1,26 @@
 ﻿namespace StackPlan.Domain.Constants
 {
+    /// <summary>
+    /// Provides SQL script templates for extrusion job lookups.
+    /// </summary>
     public static class ExtrusionLookupSqlScripts
     {
+        /// <summary>
+        /// SQL template to select the latest started extrusion job.
+        /// <para>
+        /// The template expects a database name as a format argument (<c>{0}</c>).
+        /// </para>
+        /// <para>
+        /// Returns the most recent work order with status 'STARTED', including item, lot, sales order number,
+        /// piece number, die name, and temper name.
+        /// </para>
+        /// <example>
+        /// Usage:
+        /// <code>
+        /// string sql = string.Format(ExtrusionLookupSqlScripts.SelectLatestStartedExtrusionJobTemplate, "MyDatabase");
+        /// </code>
+        /// </example>
+        /// </summary>
         public const string SelectLatestStartedExtrusionJobTemplate = @"
             SELECT TOP (1)
                 wo.wo_item,

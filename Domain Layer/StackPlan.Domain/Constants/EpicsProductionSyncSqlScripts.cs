@@ -1,13 +1,26 @@
 ﻿namespace StackPlan.Domain.Constants
 {
+    /// <summary>
+    /// Provides SQL script constants used for synchronizing production data between source and target tables
+    /// in the EPICS production workflow. These scripts are intended for use in data integration and ETL processes
+    /// within the StackPlan application.
+    /// </summary>
     public static class EpicsProductionSyncSqlScripts
     {
+        /// <summary>
+        /// SQL script to select all incomplete rows from the source EPICS production test table,
+        /// ordered by press number and production order.
+        /// </summary>
         public const string SelectIncompleteSourceRows = @"
 SELECT *
 FROM [dbo].[epicsProduction_Test]
 WHERE completed = 0
 ORDER BY pressnum, productionOrder;";
 
+        /// <summary>
+        /// SQL script to create a temporary table (#SourceEpicsProduction) for staging EPICS production data
+        /// during synchronization. The table schema matches the relevant columns from the source.
+        /// </summary>
         public const string CreateTempEpicsProductionTable = @"
 CREATE TABLE #SourceEpicsProduction
 (
@@ -39,6 +52,10 @@ CREATE TABLE #SourceEpicsProduction
     baskets INT NULL
 );";
 
+        /// <summary>
+        /// SQL script to update existing rows in the target EPICS production table ([epicsProduction2])
+        /// with data from the temporary source table. Updates fields and recalculates status based on quantities.
+        /// </summary>
         public const string UpdateExistingTargetRows = @"
 UPDATE target
 SET
@@ -74,6 +91,10 @@ INNER JOIN #SourceEpicsProduction src
     ON target.die = src.die
    AND target.soNum = src.soNum;";
 
+        /// <summary>
+        /// SQL script to insert new rows into the target EPICS production table ([epicsProduction2])
+        /// for any records present in the source but missing in the target. Sets status based on quantities.
+        /// </summary>
         public const string InsertMissingTargetRows = @"
 INSERT INTO [StackPlan].[dbo].[epicsProduction2]
 (
@@ -140,6 +161,10 @@ LEFT JOIN [StackPlan].[dbo].[epicsProduction2] target
    AND target.soNum = src.soNum
 WHERE target.soNum IS NULL;";
 
+        /// <summary>
+        /// SQL script to mark the 'admin' user as needing an update in the users table.
+        /// Typically used to trigger downstream processes or notifications.
+        /// </summary>
         public const string MarkAdminNeedsUpdate = @"
 UPDATE [StackPlan].[dbo].[users]
 SET needsupdate = 1

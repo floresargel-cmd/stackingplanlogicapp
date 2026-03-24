@@ -1,7 +1,43 @@
 ﻿namespace StackPlan.Domain.Constants
 {
+    /// <summary>
+    /// Contains SQL script templates related to press workorder synchronization.
+    /// </summary>
     public static class PressWorkorderSqlScripts
     {
+        /// <summary>
+        /// SQL script template for synchronizing press workorders from the APEX system to the StackPlan database.
+        /// <para>
+        /// This script performs the following operations:
+        /// <list type="number">
+        /// <item>
+        /// <description>
+        /// Selects eligible workorders from the APEX database that are marked as ready and have specific status IDs, 
+        /// ensuring they do not already exist in the <c>epicsProduction2</c> table.
+        /// </description>
+        /// </item>
+        /// <item>
+        /// <description>
+        /// Assigns a row number to each workorder per press, ordered by ready date and workorder ID.
+        /// </description>
+        /// </item>
+        /// <item>
+        /// <description>
+        /// Determines the current maximum production order for each press in the <c>epicsProduction2</c> table.
+        /// </description>
+        /// </item>
+        /// <item>
+        /// <description>
+        /// Inserts new workorders into <c>epicsProduction2</c> with a calculated production order, 
+        /// incrementing from the current maximum.
+        /// </description>
+        /// </item>
+        /// </list>
+        /// </para>
+        /// <para>
+        /// The template expects a database name parameter (<c>{0}</c>) to be provided at runtime for cross-database queries.
+        /// </para>
+        /// </summary>
         public const string SyncPressWorkordersTemplate = @"
             WITH SourceRows AS
             (
