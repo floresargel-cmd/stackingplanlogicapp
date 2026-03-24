@@ -10,6 +10,10 @@ using System.Threading.Tasks;
 
 namespace StackPlan.Infrasctructure.Data
 {
+    /// <summary>
+    /// Provides a robust SQL execution strategy with built-in retry logic for transient errors such as deadlocks and connection timeouts.
+    /// Supports executing SQL commands, queries, and transactions with configurable retry attempts and logging.
+    /// </summary>
     public sealed class SqlExecutionStrategy : ISqlExecutionStrategy
     {
         private const int DefaultMaxRetries = 3;
@@ -18,12 +22,28 @@ namespace StackPlan.Infrasctructure.Data
         private readonly ILogger _logger;
         private readonly int _maxRetries;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="SqlExecutionStrategy"/> class.
+        /// </summary>
+        /// <param name="deadlockRetry">Dependency for DI compatibility (not used internally).</param>
+        /// <param name="logger">Logger for diagnostic and error messages.</param>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="deadlockRetry"/> or <paramref name="logger"/> is null.</exception>
         public SqlExecutionStrategy(IDeadlockRetry deadlockRetry, ILogger logger) {
             _ = deadlockRetry ?? throw new ArgumentNullException(nameof(deadlockRetry)); // kept for DI compatibility
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _maxRetries = GetMaxRetriesFromConfig();
         }
 
+        /// <summary>
+        /// Executes a SQL query and returns the result as a <see cref="DataTable"/>, with retry logic for transient errors.
+        /// </summary>
+        /// <param name="connection">The SQL connection to use.</param>
+        /// <param name="transaction">The SQL transaction to use, or null.</param>
+        /// <param name="sql">The SQL query to execute.</param>
+        /// <param name="commandTimeoutSeconds">Command timeout in seconds.</param>
+        /// <param name="parameterize">Optional delegate to add parameters to the command.</param>
+        /// <param name="commandType">The type of the command (Text or StoredProcedure).</param>
+        /// <returns>A <see cref="DataTable"/> containing the query results.</returns>
         public DataTable ExecuteDataTable(
             SqlConnection connection,
             SqlTransaction transaction,
@@ -45,6 +65,17 @@ namespace StackPlan.Infrasctructure.Data
                 sql);
         }
 
+        /// <summary>
+        /// Executes a SQL scalar query and returns the result as type <typeparamref name="T"/>, with retry logic for transient errors.
+        /// </summary>
+        /// <typeparam name="T">The expected return type.</typeparam>
+        /// <param name="connection">The SQL connection to use.</param>
+        /// <param name="transaction">The SQL transaction to use, or null.</param>
+        /// <param name="sql">The SQL query to execute.</param>
+        /// <param name="commandTimeoutSeconds">Command timeout in seconds.</param>
+        /// <param name="parameters">Optional delegate to add parameters to the command.</param>
+        /// <param name="commandType">The type of the command (Text or StoredProcedure).</param>
+        /// <returns>The scalar result converted to <typeparamref name="T"/>.</returns>
         public T ExecuteScalar<T>(
             SqlConnection connection,
             SqlTransaction transaction,
@@ -72,6 +103,16 @@ namespace StackPlan.Infrasctructure.Data
             }, sql);
         }
 
+        /// <summary>
+        /// Executes a SQL non-query command (such as INSERT, UPDATE, DELETE) and returns the number of affected rows, with retry logic for transient errors.
+        /// </summary>
+        /// <param name="connection">The SQL connection to use.</param>
+        /// <param name="transaction">The SQL transaction to use, or null.</param>
+        /// <param name="sql">The SQL command to execute.</param>
+        /// <param name="commandTimeoutSeconds">Command timeout in seconds.</param>
+        /// <param name="parameters">Optional delegate to add parameters to the command.</param>
+        /// <param name="commandType">The type of the command (Text or StoredProcedure).</param>
+        /// <returns>The number of rows affected.</returns>
         public int ExecuteNonQuery(
             SqlConnection connection,
             SqlTransaction transaction,
@@ -89,19 +130,15 @@ namespace StackPlan.Infrasctructure.Data
                     sql);
         }
 
-        private int ExecuteNonQueryInternal(
-            SqlConnection connection,
-            SqlTransaction transaction,
-            string sql,
-            int commandTimeoutSeconds,
-            Action<SqlParameterCollection> parameters,
-            CommandType commandType) {
-            using (SqlCommand command = CreateCommand(connection, transaction, sql, commandTimeoutSeconds, parameters, commandType))
-            {
-                return command.ExecuteNonQuery();
-            }
-        }
-
+        /// <summary>
+        /// Executes a SQL query using a connection string and returns the result as a <see cref="DataTable"/>, with retry logic for transient errors.
+        /// </summary>
+        /// <param name="connectionString">The connection string to use.</param>
+        /// <param name="sql">The SQL query to execute.</param>
+        /// <param name="commandTimeoutSeconds">Command timeout in seconds.</param>
+        /// <param name="parameterize">Optional delegate to add parameters to the command.</param>
+        /// <param name="commandType">The type of the command (Text or StoredProcedure).</param>
+        /// <returns>A <see cref="DataTable"/> containing the query results.</returns>
         public DataTable FillDataTable(
             string connectionString,
             string sql,
@@ -121,6 +158,16 @@ namespace StackPlan.Infrasctructure.Data
                 sql);
         }
 
+        /// <summary>
+        /// Asynchronously executes a SQL query using a connection string and returns the result as a <see cref="DataTable"/>, with retry logic for transient errors.
+        /// </summary>
+        /// <param name="connectionString">The connection string to use.</param>
+        /// <param name="sql">The SQL query to execute.</param>
+        /// <param name="commandTimeoutSeconds">Command timeout in seconds.</param>
+        /// <param name="parameterize">Optional delegate to add parameters to the command.</param>
+        /// <param name="commandType">The type of the command (Text or StoredProcedure).</param>
+        /// <param name="cancellationToken">A cancellation token.</param>
+        /// <returns>A task representing the asynchronous operation, with a <see cref="DataTable"/> result.</returns>
         public async Task<DataTable> FillDataTableAsync(
             string connectionString,
             string sql,
@@ -143,6 +190,15 @@ namespace StackPlan.Infrasctructure.Data
                 sql).ConfigureAwait(false);
         }
 
+        /// <summary>
+        /// Executes a delegate within a SQL transaction using a connection string, with retry logic for transient errors.
+        /// Commits the transaction if successful, otherwise rolls back.
+        /// </summary>
+        /// <typeparam name="T">The return type of the delegate.</typeparam>
+        /// <param name="connectionString">The connection string to use.</param>
+        /// <param name="action">The delegate to execute within the transaction.</param>
+        /// <param name="isolationLevel">The transaction isolation level.</param>
+        /// <returns>The result of the delegate.</returns>
         public T ExecuteInTransaction<T>(
             string connectionString,
             Func<SqlConnection, SqlTransaction, T> action,
@@ -161,6 +217,13 @@ namespace StackPlan.Infrasctructure.Data
             });
         }
 
+        /// <summary>
+        /// Executes a delegate within a SQL transaction using a connection string, with retry logic for transient errors.
+        /// Commits the transaction if successful, otherwise rolls back.
+        /// </summary>
+        /// <param name="connectionString">The connection string to use.</param>
+        /// <param name="action">The delegate to execute within the transaction.</param>
+        /// <param name="isolationLevel">The transaction isolation level.</param>
         public void ExecuteInTransaction(
             string connectionString,
             Action<SqlConnection, SqlTransaction> action,
@@ -192,6 +255,13 @@ namespace StackPlan.Infrasctructure.Data
             });
         }
 
+        /// <summary>
+        /// Executes a delegate within a SQL transaction using an existing connection, with retry logic for transient errors.
+        /// Commits the transaction if successful, otherwise rolls back.
+        /// </summary>
+        /// <param name="connection">The SQL connection to use.</param>
+        /// <param name="action">The delegate to execute within the transaction.</param>
+        /// <param name="isolationLevel">The transaction isolation level.</param>
         public void ExecuteInTransaction(
             SqlConnection connection,
             Action<SqlConnection, SqlTransaction> action,
@@ -216,6 +286,19 @@ namespace StackPlan.Infrasctructure.Data
 
                 return true;
             });
+        }
+
+        private int ExecuteNonQueryInternal(
+            SqlConnection connection,
+            SqlTransaction transaction,
+            string sql,
+            int commandTimeoutSeconds,
+            Action<SqlParameterCollection> parameters,
+            CommandType commandType) {
+            using (SqlCommand command = CreateCommand(connection, transaction, sql, commandTimeoutSeconds, parameters, commandType))
+            {
+                return command.ExecuteNonQuery();
+            }
         }
 
         private T ExecuteInTransactionInternal<T>(
