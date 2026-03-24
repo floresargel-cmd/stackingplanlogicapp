@@ -181,7 +181,7 @@ public partial class Form1 : Form
             new("Button16Async",        34, _ => Button16Async())
             ];
 
-            foreach (WorkflowStep step in steps)
+            foreach (var step in steps)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -331,7 +331,7 @@ public partial class Form1 : Form
 
             Cursor.Current = Cursors.WaitCursor;
 
-            DataTable table = await _gridDataLoaderService.LoadAsync(
+            var table = await _gridDataLoaderService.LoadAsync(
                 connectionString,
                 sql,
                 commandTimeoutSeconds,
@@ -616,7 +616,7 @@ public partial class Form1 : Form
         }
     }
 
-    private async void Form1_Load(object sender, EventArgs e) {
+    private void Form1_Load(object sender, EventArgs e) {
         try
         {
             StartPosition = AppDbSettings.MainFormStartPosition;
@@ -637,10 +637,10 @@ public partial class Form1 : Form
     }
 
     private async void RunLoadStepButton1() {
+        CancellationToken cancellationToken = BeginGridLoad();
         try
         {
             _logger.Info("Starting load of epicsProduction_Test data into grid.");
-            CancellationToken cancellationToken = BeginGridLoad();
 
             await LoadGridAsync(
                 dataGridView1,
@@ -682,10 +682,10 @@ public partial class Form1 : Form
     }
 
     private async void RunLoadStepButton3() {
+        CancellationToken cancellationToken = BeginGridLoad();
         try
         {
             _logger.Info("Starting load of epicsProduction2 data into grid.");
-            CancellationToken cancellationToken = BeginGridLoad();
 
             await LoadGridAsync(
                 dataGridView4,
@@ -949,9 +949,9 @@ public partial class Form1 : Form
 
 
     private async void btnLoadSAW1_Click(object sender, EventArgs e) {
+        CancellationToken cancellationToken = BeginGridLoad();
         try
         {
-            CancellationToken cancellationToken = BeginGridLoad();
             _logger.Info("Loading SAW Job and Stack Plan data from Press01 linked server into grids.");
             await LoadSawAndStackPlanGridAsync(
                 "SAE01PRESS01",
@@ -1020,7 +1020,7 @@ public partial class Form1 : Form
 
             Cursor.Current = Cursors.WaitCursor;
 
-            DataTable sawJobTable = await _gridDataLoaderService.LoadFromLinkedServerAsync(
+            using DataTable sawJobTable = await _gridDataLoaderService.LoadFromLinkedServerAsync(
                 _settings.Edw.RawConnectionString,
                 linkedServerName,
                 sawJobSql,
@@ -2005,8 +2005,12 @@ public partial class Form1 : Form
                 txtDie.Text,
                 pressNum);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger.Error(
+                $"Error while updating total quantity to match SAW quantity for job {txtSoNum.Text} and die {txtDie.Text} on press {pressNum}",
+                ex);
+
         }
     }
 
@@ -2120,7 +2124,7 @@ public partial class Form1 : Form
 
         StartPanelSnapshot snapshot = _startPanelOrchestrator.BuildSnapshot();
 
-        await RunOnUiThreadAsync(async () =>
+        await RunOnUiThreadAsync(async void () =>
         {
             await ClearStartPanelFieldsAsync();
 
@@ -2248,11 +2252,13 @@ public partial class Form1 : Form
                 txtCurrSawQty.Text,
                 pressNum);
 
-            if (result.Inserted)
+            if (!result.Inserted)
             {
-                txtCpos.Text = result.NewCurrentPosition.ToString();
-                chkBoxCurr.Checked = true;
+                return;
             }
+
+            txtCpos.Text = result.NewCurrentPosition.ToString();
+            chkBoxCurr.Checked = true;
         }
         catch (Exception ex)
         {
@@ -2932,7 +2938,7 @@ public partial class Form1 : Form
     }
 
 
-    private async void button19_Click(object sender, EventArgs e) {
+    private void button19_Click(object sender, EventArgs e) {
         try
         {
             _logger.Info("Starting manual auto-run.");
@@ -3819,13 +3825,14 @@ public partial class Form1 : Form
     private async Task ClearPressListBoxAsync(int pressNum) {
         await RunOnUiThreadAsync(() =>
         {
-            if (pressNum == 1)
+            switch (pressNum)
             {
-                Lbpress1.Items.Clear();
-            }
-            else if (pressNum == 2)
-            {
-                Lbpress2.Items.Clear();
+                case 1:
+                    Lbpress1.Items.Clear();
+                    break;
+                case 2:
+                    Lbpress2.Items.Clear();
+                    break;
             }
         });
     }

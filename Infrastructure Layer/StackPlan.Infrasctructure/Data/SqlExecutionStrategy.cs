@@ -288,7 +288,7 @@ namespace StackPlan.Infrasctructure.Data
             });
         }
 
-        private int ExecuteNonQueryInternal(
+        private static int ExecuteNonQueryInternal(
             SqlConnection connection,
             SqlTransaction transaction,
             string sql,
@@ -465,62 +465,65 @@ namespace StackPlan.Infrasctructure.Data
         }
 
         private static bool IsConnectionTimeout(Exception ex) {
-            if (ex == null)
+            switch (ex)
             {
-                return false;
-            }
-
-            if (ex is SqlException sqlEx)
-            {
-                foreach (SqlError error in sqlEx.Errors)
-                {
-                    switch (error.Number)
+                case null:
+                    return false;
+                case SqlException sqlEx:
                     {
-                        case -2:      // SQL command timeout
-                        case 121:     // Semaphore timeout
-                        case 258:     // Wait operation timed out
+                        foreach (SqlError error in sqlEx.Errors)
+                        {
+                            switch (error.Number)
+                            {
+                                case -2:      // SQL command timeout
+                                case 121:     // Semaphore timeout
+                                case 258:     // Wait operation timed out
 
-                        case 53:      // Network path not found
-                        case 64:      // Network name no longer available
-                        case 233:     // No process on the other end of pipe
-                        case 10053:   // Connection aborted
-                        case 10054:   // Connection reset
-                        case 10060:   // Connection timeout
+                                case 53:      // Network path not found
+                                case 64:      // Network name no longer available
+                                case 233:     // No process on the other end of pipe
+                                case 10053:   // Connection aborted
+                                case 10054:   // Connection reset
+                                case 10060:   // Connection timeout
 
-                        case 4060:    // Cannot open database
-                        case 18456:   // Login failed
+                                case 4060:    // Cannot open database
+                                case 18456:   // Login failed
 
-                        case 40197:
-                        case 40501:
-                        case 40613:
-                        case 49918:
-                        case 49919:
-                        case 49920:
+                                case 40197:
+                                case 40501:
+                                case 40613:
+                                case 49918:
+                                case 49919:
+                                case 49920:
 
+                                    return true;
+                            }
+                        }
+
+                        string msg = sqlEx.Message?.ToLowerInvariant() ?? "";
+
+                        if (msg.Contains("timeout") ||
+                            msg.Contains("transport-level") ||
+                            msg.Contains("connection"))
+                        {
                             return true;
+                        }
+
+                        break;
                     }
-                }
+                case InvalidOperationException invalidOpEx:
+                    {
+                        string msg = invalidOpEx.Message?.ToLowerInvariant() ?? "";
 
-                string msg = sqlEx.Message?.ToLowerInvariant() ?? "";
+                        if (msg.Contains("timeout") ||
+                            msg.Contains("connection") ||
+                            msg.Contains("transport-level"))
+                        {
+                            return true;
+                        }
 
-                if (msg.Contains("timeout") ||
-                    msg.Contains("transport-level") ||
-                    msg.Contains("connection"))
-                {
-                    return true;
-                }
-            }
-
-            if (ex is InvalidOperationException invalidOpEx)
-            {
-                string msg = invalidOpEx.Message?.ToLowerInvariant() ?? "";
-
-                if (msg.Contains("timeout") ||
-                    msg.Contains("connection") ||
-                    msg.Contains("transport-level"))
-                {
-                    return true;
-                }
+                        break;
+                    }
             }
 
             return ex.InnerException != null && IsConnectionTimeout(ex.InnerException);
@@ -537,101 +540,109 @@ namespace StackPlan.Infrasctructure.Data
         }
 
 
-
         private static string GetConnectionTimeoutReason(Exception ex) {
-            if (ex == null)
+            while (true)
             {
-                return null;
+                switch (ex)
+                {
+                    case null:
+                        return null;
+                    case SqlException sqlEx:
+                        {
+                            foreach (SqlError error in sqlEx.Errors)
+                            {
+                                switch (error.Number)
+                                {
+                                    case -2:
+                                        return $"CONNECTION TIMEOUT (SQL {error.Number} - Command timeout)";
+
+                                    case 121:
+                                        return $"CONNECTION TIMEOUT (SQL {error.Number} - Semaphore timeout)";
+
+                                    case 258:
+                                        return $"CONNECTION TIMEOUT (SQL {error.Number} - Wait operation timeout)";
+
+                                    case 53:
+                                        return $"CONNECTION ERROR (SQL {error.Number} - Network path not found)";
+
+                                    case 64:
+                                        return $"CONNECTION ERROR (SQL {error.Number} - Network name unavailable)";
+
+                                    case 233:
+                                        return $"CONNECTION ERROR (SQL {error.Number} - No process on pipe)";
+
+                                    case 10053:
+                                        return $"CONNECTION ERROR (SQL {error.Number} - Connection aborted)";
+
+                                    case 10054:
+                                        return $"CONNECTION ERROR (SQL {error.Number} - Connection reset)";
+
+                                    case 10060:
+                                        return $"CONNECTION TIMEOUT (SQL {error.Number} - Connection timeout)";
+
+                                    case 4060:
+                                        return $"CONNECTION ERROR (SQL {error.Number} - Cannot open database)";
+
+                                    case 18456:
+                                        return $"LOGIN FAILED (SQL {error.Number})";
+
+                                    case 40197:
+                                    case 40501:
+                                    case 40613:
+                                    case 49918:
+                                    case 49919:
+                                    case 49920:
+                                        return $"TRANSIENT ERROR (SQL {error.Number})";
+                                }
+                            }
+
+                            string msg = sqlEx.Message?.ToLowerInvariant() ?? "";
+
+                            if (msg.Contains("timeout"))
+                            {
+                                return "CONNECTION TIMEOUT (message-based detection)";
+                            }
+
+                            if (msg.Contains("transport-level"))
+                            {
+                                return "CONNECTION ERROR (transport-level)";
+                            }
+
+                            if (msg.Contains("connection"))
+                            {
+                                return "CONNECTION ERROR (generic connection issue)";
+                            }
+
+                            break;
+                        }
+                    case InvalidOperationException invalidOpEx:
+                        {
+                            string msg = invalidOpEx.Message?.ToLowerInvariant() ?? "";
+
+                            if (msg.Contains("timeout"))
+                            {
+                                return "CONNECTION TIMEOUT (InvalidOperationException)";
+                            }
+
+                            if (msg.Contains("connection"))
+                            {
+                                return "CONNECTION ERROR (InvalidOperationException)";
+                            }
+
+                            break;
+                        }
+                }
+
+                if (ex.InnerException == null)
+                {
+                    return null;
+                }
+
+                ex = ex.InnerException;
             }
-
-            if (ex is SqlException sqlEx)
-            {
-                foreach (SqlError error in sqlEx.Errors)
-                {
-                    switch (error.Number)
-                    {
-                        case -2:
-                            return $"CONNECTION TIMEOUT (SQL {error.Number} - Command timeout)";
-
-                        case 121:
-                            return $"CONNECTION TIMEOUT (SQL {error.Number} - Semaphore timeout)";
-
-                        case 258:
-                            return $"CONNECTION TIMEOUT (SQL {error.Number} - Wait operation timeout)";
-
-                        case 53:
-                            return $"CONNECTION ERROR (SQL {error.Number} - Network path not found)";
-
-                        case 64:
-                            return $"CONNECTION ERROR (SQL {error.Number} - Network name unavailable)";
-
-                        case 233:
-                            return $"CONNECTION ERROR (SQL {error.Number} - No process on pipe)";
-
-                        case 10053:
-                            return $"CONNECTION ERROR (SQL {error.Number} - Connection aborted)";
-
-                        case 10054:
-                            return $"CONNECTION ERROR (SQL {error.Number} - Connection reset)";
-
-                        case 10060:
-                            return $"CONNECTION TIMEOUT (SQL {error.Number} - Connection timeout)";
-
-                        case 4060:
-                            return $"CONNECTION ERROR (SQL {error.Number} - Cannot open database)";
-
-                        case 18456:
-                            return $"LOGIN FAILED (SQL {error.Number})";
-
-                        case 40197:
-                        case 40501:
-                        case 40613:
-                        case 49918:
-                        case 49919:
-                        case 49920:
-                            return $"TRANSIENT ERROR (SQL {error.Number})";
-                    }
-                }
-
-                string msg = sqlEx.Message?.ToLowerInvariant() ?? "";
-
-                if (msg.Contains("timeout"))
-                {
-                    return "CONNECTION TIMEOUT (message-based detection)";
-                }
-
-                if (msg.Contains("transport-level"))
-                {
-                    return "CONNECTION ERROR (transport-level)";
-                }
-
-                if (msg.Contains("connection"))
-                {
-                    return "CONNECTION ERROR (generic connection issue)";
-                }
-            }
-
-            if (ex is InvalidOperationException invalidOpEx)
-            {
-                string msg = invalidOpEx.Message?.ToLowerInvariant() ?? "";
-
-                if (msg.Contains("timeout"))
-                {
-                    return "CONNECTION TIMEOUT (InvalidOperationException)";
-                }
-
-                if (msg.Contains("connection"))
-                {
-                    return "CONNECTION ERROR (InvalidOperationException)";
-                }
-            }
-
-            return ex.InnerException != null
-                ? GetConnectionTimeoutReason(ex.InnerException)
-                : null;
         }
 
-        private SqlCommand CreateCommand(
+        private static SqlCommand CreateCommand(
             SqlConnection connection,
             SqlTransaction transaction,
             string sql,

@@ -7,7 +7,10 @@ namespace StackPlan.Application.Services
 {
     /// <summary>
     /// Orchestrates the data load process for StackPlan, ensuring that a specific sync operation
-    /// (identified by <paramref name="syncKey"/>) is executed only once per day. Handles transactional
+    /// (identified by <paramref>
+    ///     <name>syncKey</name>
+    /// </paramref>
+    /// ) is executed only once per day. Handles transactional
     /// integrity, deadlock retries, logging, and post-load processing.
     /// </summary>
     public sealed class DataLoadOrchestrator : IDataLoadOrchestrator
@@ -83,7 +86,6 @@ namespace StackPlan.Application.Services
                 {
                     conn.Open();
 
-                    bool shouldRun;
                     using (SqlTransaction tx = conn.BeginTransaction())
                     {
                         try
@@ -94,7 +96,7 @@ namespace StackPlan.Application.Services
 
                             DateTime? lastRunDate = _syncConfigRepository.GetLastRunDate(conn, tx, syncKey);
 
-                            shouldRun = !lastRunDate.HasValue || lastRunDate.Value.Date != _clock.Today;
+                            bool shouldRun = !lastRunDate.HasValue || lastRunDate.Value.Date != _clock.Today;
 
                             if (!shouldRun)
                             {

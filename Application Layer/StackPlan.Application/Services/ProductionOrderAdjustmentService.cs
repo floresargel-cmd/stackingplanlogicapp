@@ -142,7 +142,7 @@ namespace StackPlan.Application.Services
                 return;
             }
 
-            if ((currentPosition - previousPosition) <= 1)
+            if (currentPosition - previousPosition <= 1)
             {
                 _logger.Info("Skipped previous job adjustment because no gap exists.");
                 return;
@@ -206,7 +206,7 @@ namespace StackPlan.Application.Services
                 return;
             }
 
-            if ((previousPosition - currentPosition) <= 1)
+            if (previousPosition - currentPosition <= 1)
             {
                 _logger.Info("Skipped negative previous job adjustment because no reverse gap exists.");
                 return;

@@ -6,6 +6,7 @@ using StackPlan.Domain.Constants;
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 
 namespace StackPlan.Application.Services
 {
@@ -50,12 +51,7 @@ namespace StackPlan.Application.Services
             string pressServerName,
             string basketIdText,
             string layerIdText) {
-            if (string.IsNullOrWhiteSpace(basketIdText))
-            {
-                return Array.Empty<LayerPcsSummary>();
-            }
-
-            if (!int.TryParse(layerIdText?.Trim(), out int layerId))
+            if (string.IsNullOrWhiteSpace(basketIdText) || !int.TryParse(layerIdText?.Trim(), out int layerId))
             {
                 return Array.Empty<LayerPcsSummary>();
             }
@@ -74,16 +70,7 @@ namespace StackPlan.Application.Services
                     SqlParameterMapper.Add(parameters, "@layerId", SqlDbType.Int, layerId);
                 });
 
-            List<LayerPcsSummary> results = new List<LayerPcsSummary>();
-
-            foreach (DataRow row in table.Rows)
-            {
-                results.Add(new LayerPcsSummary
-                {
-                    Layer = row["layer"] != DBNull.Value ? Convert.ToInt32(row["layer"]) : 0,
-                    SumPcs = row["SumPCS"] != DBNull.Value ? Convert.ToInt32(row["SumPCS"]) : 0
-                });
-            }
+            List<LayerPcsSummary> results = (from DataRow row in table.Rows select new LayerPcsSummary { Layer = row["layer"] != DBNull.Value ? Convert.ToInt32(row["layer"]) : 0, SumPcs = row["SumPCS"] != DBNull.Value ? Convert.ToInt32(row["SumPCS"]) : 0 }).ToList();
 
             _logger.Info($"Loaded {results.Count} layer PCS rows for {pressServerName}.");
             return results;

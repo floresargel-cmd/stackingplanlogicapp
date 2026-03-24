@@ -6,7 +6,7 @@ using System;
 namespace StackPlan.Application.Services
 {
     /// <summary>
-    /// Provides functionality to synchronize press workorders from configured press servers
+    /// Provides functionality to synchronize press work orders from configured press servers
     /// into the StackPlan system using a SQL execution strategy.
     /// </summary>
     public sealed class PressWorkorderSyncService : IPressWorkorderSyncService
@@ -34,7 +34,7 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Synchronizes workorders for all configured press servers.
+        /// Synchronizes work orders for all configured press servers.
         /// </summary>
         public void SyncAllConfiguredPressWorkorders() {
             SyncPressWorkorders("SAE01PRESS01");
@@ -42,7 +42,7 @@ namespace StackPlan.Application.Services
         }
 
         /// <summary>
-        /// Synchronizes workorders for a specific press server.
+        /// Synchronizes work orders for a specific press server.
         /// </summary>
         /// <param name="pressServer">The name of the press server to synchronize.</param>
         /// <exception cref="ArgumentException">

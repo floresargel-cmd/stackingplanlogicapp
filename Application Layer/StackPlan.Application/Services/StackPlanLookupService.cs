@@ -321,22 +321,7 @@ namespace StackPlan.Application.Services
                 NewCurrentPosition = 0
             };
 
-            if (!previousJobExistsInStackPlan || currentJobExistsInStackPlan)
-            {
-                return result;
-            }
-
-            if (!int.TryParse(previousPositionText?.Trim(), out int previousPosition))
-            {
-                return result;
-            }
-
-            if (!int.TryParse(currentSawQtyText?.Trim(), out int totalQty))
-            {
-                return result;
-            }
-
-            if (string.IsNullOrWhiteSpace(currentSoNum) || string.IsNullOrWhiteSpace(currentDie))
+            if (!previousJobExistsInStackPlan || currentJobExistsInStackPlan || !int.TryParse(previousPositionText?.Trim(), out int previousPosition) || !int.TryParse(currentSawQtyText?.Trim(), out int totalQty) || string.IsNullOrWhiteSpace(currentSoNum) || string.IsNullOrWhiteSpace(currentDie))
             {
                 return result;
             }

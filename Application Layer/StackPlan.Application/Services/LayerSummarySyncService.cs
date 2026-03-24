@@ -6,6 +6,7 @@ using StackPlan.Domain.Constants;
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 
 namespace StackPlan.Application.Services
 {
@@ -140,23 +141,17 @@ namespace StackPlan.Application.Services
                     SqlParameterMapper.Add(parameters, "@dienumber", SqlDbType.Int, dieNumber);
                 });
 
-            List<LayerSummaryRow> rows = new List<LayerSummaryRow>();
-
-            foreach (DataRow row in table.Rows)
-            {
-                rows.Add(new LayerSummaryRow
-                {
-                    SoNum = row["sonum"] == DBNull.Value ? string.Empty : Convert.ToString(row["sonum"]),
-                    DieNumber = row["dienumber"] == DBNull.Value ? string.Empty : Convert.ToString(row["dienumber"]),
-                    Id = row["id"] != DBNull.Value ? Convert.ToInt32(row["id"]) : 0,
-                    Layer = row["layer"] != DBNull.Value ? Convert.ToInt32(row["layer"]) : 0,
-                    BasketId = row["basket_id"] != DBNull.Value ? Convert.ToInt32(row["basket_id"]) : 0,
-                    TotalPcs = row["total_pcs"] != DBNull.Value ? Convert.ToInt32(row["total_pcs"]) : 0,
-                    LnBasket = row["Ln_basket"] != DBNull.Value ? Convert.ToInt32(row["Ln_basket"]) : 0
-                });
-            }
-
-            return rows;
+            return (from DataRow row in table.Rows
+                    select new LayerSummaryRow
+                    {
+                        SoNum = row["sonum"] == DBNull.Value ? string.Empty : Convert.ToString(row["sonum"]),
+                        DieNumber = row["dienumber"] == DBNull.Value ? string.Empty : Convert.ToString(row["dienumber"]),
+                        Id = row["id"] != DBNull.Value ? Convert.ToInt32(row["id"]) : 0,
+                        Layer = row["layer"] != DBNull.Value ? Convert.ToInt32(row["layer"]) : 0,
+                        BasketId = row["basket_id"] != DBNull.Value ? Convert.ToInt32(row["basket_id"]) : 0,
+                        TotalPcs = row["total_pcs"] != DBNull.Value ? Convert.ToInt32(row["total_pcs"]) : 0,
+                        LnBasket = row["Ln_basket"] != DBNull.Value ? Convert.ToInt32(row["Ln_basket"]) : 0
+                    }).ToList();
         }
 
         /// <summary>
