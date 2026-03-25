@@ -1,8 +1,4 @@
-﻿// Based on the uploaded Form1 designer structure and control set from your file. This redesign
-// keeps the original control names and event hookups so your existing code-behind can continue
-// to work, while replacing the old absolute-positioned layout with a cleaner dashboard layout.
-// Source reviewed from your uploaded designer file.
-
+﻿
 using System;
 using System.Drawing;
 using System.IO;
@@ -736,17 +732,4 @@ public partial class Form1 : Form
     }
 }
 
-// -----------------------------------------------------------------------------
-// HOW TO USE
-// -----------------------------------------------------------------------------
-// 1. Keep your existing Form1.Designer.cs file so all original controls remain declared.
-// 2. Paste the code above into Form1.UiRedesign.cs in the same namespace.
-// 3. In your Form1_Load method, call:
-//        ApplyModernDashboardLayout();
-// 4. Your existing event handlers such as button19_Click, btnLoadSAW1_Click,
-//    dataGridView2_CellClick, BtnCompleted_Click, etc. will still work because
-//    the original control instances are reused, only re-arranged.
-// 5. If you want, move some debug-only buttons out entirely later.
-//
-// This redesign was created against the uploaded Form1 control structure, including
-// the large control set and original names from your designer file. fileciteturn3file0 fileciteturn3file6
+
