@@ -952,7 +952,7 @@
             this.button19.Name = "button19";
             this.button19.Size = new System.Drawing.Size(303, 60);
             this.button19.TabIndex = 87;
-            this.button19.Text = "this button runs all buttons in a squence \r\n";
+            this.button19.Text = "Start";
             this.button19.UseVisualStyleBackColor = false;
             this.button19.Click += new System.EventHandler(this.button19_Click);
             this.progressBar1.Location = new System.Drawing.Point(99, 665);

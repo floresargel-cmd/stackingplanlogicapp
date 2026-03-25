@@ -23,7 +23,7 @@ using Timer = System.Windows.Forms.Timer;
 
 namespace StackPlan_LoadTest;
 
-public partial class Form1 : Form
+public partial class Form1
 {
     public Form1() {
         InitializeComponent();
@@ -181,7 +181,7 @@ public partial class Form1 : Form
             new("Button16Async",        34, _ => Button16Async())
             ];
 
-            foreach (var step in steps)
+            foreach (WorkflowStep step in steps)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -331,7 +331,7 @@ public partial class Form1 : Form
 
             Cursor.Current = Cursors.WaitCursor;
 
-            var table = await _gridDataLoaderService.LoadAsync(
+            DataTable table = await _gridDataLoaderService.LoadAsync(
                 connectionString,
                 sql,
                 commandTimeoutSeconds,
@@ -619,6 +619,7 @@ public partial class Form1 : Form
     private void Form1_Load(object sender, EventArgs e) {
         try
         {
+            ApplyModernDashboardLayout();
             StartPosition = AppDbSettings.MainFormStartPosition;
             Text = AppDbSettings.GetString("MainFormTitle");
         }
