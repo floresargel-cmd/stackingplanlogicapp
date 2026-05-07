@@ -31,6 +31,8 @@ namespace StackPlan.Common.Infrasctructure.Logging
         private readonly string _smtpSubjectPrefix;
 
         private bool _disposed;
+        private static DateTime _lastEmailSentTime = DateTime.MinValue;
+        private readonly int _emailIntervalMinutes;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="FileLogger"/> class.
@@ -50,6 +52,7 @@ namespace StackPlan.Common.Infrasctructure.Logging
             _smtpFrom = GetAppSetting("SmtpFrom");
             _smtpTo = GetAppSetting("SmtpTo");
             _smtpSubjectPrefix = GetAppSetting("SmtpSubjectPrefix") ?? "[StackPlan Error]";
+            _emailIntervalMinutes = GetIntAppSetting("ErrorEmailIntervalMinutes", 30);
         }
 
         /// <summary>
@@ -145,6 +148,19 @@ namespace StackPlan.Common.Infrasctructure.Logging
                 return;
             }
 
+            // Prevent spam emails within configured interval
+            TimeSpan elapsed = DateTime.Now - _lastEmailSentTime;
+
+            if (elapsed.TotalMinutes < _emailIntervalMinutes)
+            {
+                WriteLog(
+                    "INFO",
+                    $"Skipped sending error email. Interval not yet reached. " +
+                    $"Elapsed: {elapsed.TotalMinutes:F1} minutes / Configured: {_emailIntervalMinutes} minutes.");
+
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(_smtpHost) ||
                 string.IsNullOrWhiteSpace(_smtpFrom) ||
                 string.IsNullOrWhiteSpace(_smtpTo))
@@ -159,6 +175,7 @@ namespace StackPlan.Common.Infrasctructure.Logging
                 {
                     mail.From = new MailAddress(_smtpFrom);
                     AddRecipients(mail, _smtpTo);
+
                     mail.Subject = $"{_smtpSubjectPrefix} {DateTime.Now:yyyy-MM-dd HH:mm:ss}";
                     mail.Body = BuildEmailBody(errorMessage);
                     mail.IsBodyHtml = false;
@@ -174,6 +191,12 @@ namespace StackPlan.Common.Infrasctructure.Logging
                         client.Send(mail);
                     }
                 }
+
+                // Update last sent timestamp only after successful send
+                _lastEmailSentTime = DateTime.Now;
+
+                WriteLog("INFO",
+                    $"Error email sent successfully. Next email allowed after {_emailIntervalMinutes} minutes.");
             }
             catch (Exception ex)
             {
