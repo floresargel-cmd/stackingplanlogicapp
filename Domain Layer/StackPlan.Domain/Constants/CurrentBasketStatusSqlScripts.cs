@@ -17,18 +17,8 @@
 SELECT 
     SUM(total_pcs) AS total_in_baskets
 FROM StackPlan.dbo.LayerSummary
-WHERE sonum =
-(
-    SELECT TOP 1 ls.sonum
-    FROM StackPlan.dbo.LayerSummary ls
-    WHERE ls.id =
-    (
-        SELECT TOP 1 id
-        FROM [{0}].[apex].[dbo].[layer]
-        WHERE SAW_JOB_ID = @layerID 
-         
-    )
-)";
+WHERE sonum = @SonumFull
+GROUP BY sonum";
 
 
         /// <summary>

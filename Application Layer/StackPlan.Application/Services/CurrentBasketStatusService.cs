@@ -96,10 +96,7 @@ namespace StackPlan.Application.Services
                 return;
             }
 
-            int sumPcs = GetOtherBasketPcsSum(
-                request.PressServerName,
-                currentBasket,
-                layerId);
+            int sumPcs = GetOtherBasketPcsSum(soNum);
 
             _sqlExecutionStrategy.ExecuteInTransaction(
                 _targetConnectionString,
@@ -145,10 +142,9 @@ namespace StackPlan.Application.Services
         /// <param name="currentBasket">The identifier of the current basket.</param>
         /// <param name="layerId">The layer ID.</param>
         /// <returns>The sum of pieces for other baskets, or 0 if none found.</returns>
-        private int GetOtherBasketPcsSum(string pressServerName, string currentBasket, int layerId) {
+        private int GetOtherBasketPcsSum(string soNum) {
             string sql = string.Format(
-                CurrentBasketStatusSqlScripts.SelectOtherBasketPcsSumTemplate,
-                SanitizeSqlIdentifier(pressServerName));
+                CurrentBasketStatusSqlScripts.SelectOtherBasketPcsSumTemplate);
 
             DataTable table = _sqlExecutionStrategy.FillDataTable(
                 _sourceConnectionString,
@@ -156,7 +152,7 @@ namespace StackPlan.Application.Services
                 120,
                 parameters =>
                 {
-                    SqlParameterMapper.Add(parameters, "@layerID", SqlDbType.Int, layerId);
+                    SqlParameterMapper.Add(parameters, "@SonumFull", SqlDbType.VarChar, soNum, 50);
 
                 });
 
