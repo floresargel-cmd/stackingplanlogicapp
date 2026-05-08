@@ -24,7 +24,7 @@ WHERE sonum =
     WHERE ls.id =
     (
         SELECT TOP 1 id
-        FROM [sae01press02].[apex].[dbo].[layer]
+        FROM [{0}].[apex].[dbo].[layer]
         WHERE SAW_JOB_ID = @layerID 
          
     )
