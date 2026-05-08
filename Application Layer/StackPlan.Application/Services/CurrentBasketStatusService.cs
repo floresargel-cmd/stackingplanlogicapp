@@ -157,7 +157,7 @@ namespace StackPlan.Application.Services
                 parameters =>
                 {
                     SqlParameterMapper.Add(parameters, "@layerID", SqlDbType.Int, layerId);
-                    SqlParameterMapper.Add(parameters, "@currentBasket", SqlDbType.VarChar, currentBasket, 50);
+
                 });
 
             if (table.Rows.Count == 0 || table.Columns.Count == 0)

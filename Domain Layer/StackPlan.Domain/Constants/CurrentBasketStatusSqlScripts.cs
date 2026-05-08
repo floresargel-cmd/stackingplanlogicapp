@@ -26,7 +26,7 @@ WHERE sonum =
         SELECT TOP 1 id
         FROM [sae01press02].[apex].[dbo].[layer]
         WHERE SAW_JOB_ID = @layerID 
-          AND BASKET_ID <>  @currentBasket
+         
     )
 )";
 
