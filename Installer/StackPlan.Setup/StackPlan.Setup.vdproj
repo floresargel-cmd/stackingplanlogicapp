@@ -22,13 +22,13 @@
         "Entry"
         {
         "MsmKey" = "8:_1A4A3775C9D68ED5FDBC00626AF4A6A7"
-        "OwnerKey" = "8:_3025CEF8F91F962AE478493DF3FCE397"
+        "OwnerKey" = "8:_DE692AF7700844CD970CCA140B39E67D"
         "MsmSig" = "8:_UNDEFINED"
         }
         "Entry"
         {
         "MsmKey" = "8:_1A4A3775C9D68ED5FDBC00626AF4A6A7"
-        "OwnerKey" = "8:_DE692AF7700844CD970CCA140B39E67D"
+        "OwnerKey" = "8:_3025CEF8F91F962AE478493DF3FCE397"
         "MsmSig" = "8:_UNDEFINED"
         }
         "Entry"
@@ -63,6 +63,12 @@
         }
         "Entry"
         {
+        "MsmKey" = "8:_8058ED12EFC44C068054A6522DC27BCC"
+        "OwnerKey" = "8:_UNDEFINED"
+        "MsmSig" = "8:_UNDEFINED"
+        }
+        "Entry"
+        {
         "MsmKey" = "8:_DE692AF7700844CD970CCA140B39E67D"
         "OwnerKey" = "8:_UNDEFINED"
         "MsmSig" = "8:_UNDEFINED"
@@ -76,13 +82,13 @@
         "Entry"
         {
         "MsmKey" = "8:_FF1CA703A4921B0CF5E882B3EBDBF3F2"
-        "OwnerKey" = "8:_DE692AF7700844CD970CCA140B39E67D"
+        "OwnerKey" = "8:_28C21D80A51B52704AA71768307AD728"
         "MsmSig" = "8:_UNDEFINED"
         }
         "Entry"
         {
         "MsmKey" = "8:_FF1CA703A4921B0CF5E882B3EBDBF3F2"
-        "OwnerKey" = "8:_28C21D80A51B52704AA71768307AD728"
+        "OwnerKey" = "8:_DE692AF7700844CD970CCA140B39E67D"
         "MsmSig" = "8:_UNDEFINED"
         }
         "Entry"
@@ -94,19 +100,7 @@
         "Entry"
         {
         "MsmKey" = "8:_UNDEFINED"
-        "OwnerKey" = "8:_3025CEF8F91F962AE478493DF3FCE397"
-        "MsmSig" = "8:_UNDEFINED"
-        }
-        "Entry"
-        {
-        "MsmKey" = "8:_UNDEFINED"
-        "OwnerKey" = "8:_28C21D80A51B52704AA71768307AD728"
-        "MsmSig" = "8:_UNDEFINED"
-        }
-        "Entry"
-        {
-        "MsmKey" = "8:_UNDEFINED"
-        "OwnerKey" = "8:_1A4A3775C9D68ED5FDBC00626AF4A6A7"
+        "OwnerKey" = "8:_6241E82C2121827BD58FCF5A80242E17"
         "MsmSig" = "8:_UNDEFINED"
         }
         "Entry"
@@ -118,7 +112,19 @@
         "Entry"
         {
         "MsmKey" = "8:_UNDEFINED"
-        "OwnerKey" = "8:_6241E82C2121827BD58FCF5A80242E17"
+        "OwnerKey" = "8:_1A4A3775C9D68ED5FDBC00626AF4A6A7"
+        "MsmSig" = "8:_UNDEFINED"
+        }
+        "Entry"
+        {
+        "MsmKey" = "8:_UNDEFINED"
+        "OwnerKey" = "8:_28C21D80A51B52704AA71768307AD728"
+        "MsmSig" = "8:_UNDEFINED"
+        }
+        "Entry"
+        {
+        "MsmKey" = "8:_UNDEFINED"
+        "OwnerKey" = "8:_3025CEF8F91F962AE478493DF3FCE397"
         "MsmSig" = "8:_UNDEFINED"
         }
     }
@@ -321,11 +327,6 @@
             "AssemblyAsmDisplayName" = "8:System.Net.Http, Version=4.2.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a"
                 "ScatterAssemblies"
                 {
-                    "_6241E82C2121827BD58FCF5A80242E17"
-                    {
-                    "Name" = "8:System.Net.Http.dll"
-                    "Attributes" = "3:512"
-                    }
                 }
             "SourcePath" = "8:System.Net.Http.dll"
             "TargetName" = "8:"
@@ -343,6 +344,26 @@
             "Register" = "3:1"
             "Exclude" = "11:FALSE"
             "IsDependency" = "11:TRUE"
+            "IsolateTo" = "8:"
+            }
+            "{1FB2D0AE-D3B9-43D4-B9DD-F88EC61E35DE}:_8058ED12EFC44C068054A6522DC27BCC"
+            {
+            "SourcePath" = "8:..\\..\\Stackplan_loadtest\\App.config"
+            "TargetName" = "8:App.config"
+            "Tag" = "8:"
+            "Folder" = "8:_044258DF848B426D8C3E42A2016E9D6D"
+            "Condition" = "8:"
+            "Transitive" = "11:FALSE"
+            "Vital" = "11:TRUE"
+            "ReadOnly" = "11:FALSE"
+            "Hidden" = "11:FALSE"
+            "System" = "11:FALSE"
+            "Permanent" = "11:FALSE"
+            "SharedLegacy" = "11:FALSE"
+            "PackageAs" = "3:1"
+            "Register" = "3:1"
+            "Exclude" = "11:FALSE"
+            "IsDependency" = "11:FALSE"
             "IsolateTo" = "8:"
             }
             "{9F6F8455-1EF1-4B85-886A-4223BCC8E7F7}:_FF1CA703A4921B0CF5E882B3EBDBF3F2"

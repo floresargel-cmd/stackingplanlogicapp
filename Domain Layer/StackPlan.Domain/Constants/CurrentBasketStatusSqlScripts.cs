@@ -14,10 +14,22 @@
         /// The database name is provided as a format argument.
         /// </summary>
         public const string SelectOtherBasketPcsSumTemplate = @"
-SELECT SUM(ISNULL(PCS, 0))
-FROM [{0}].[APEX].[dbo].[LAYER]
-WHERE BASKET_ID <> @currentBasket
-  AND SAW_JOB_ID = @layerID;";
+SELECT 
+    SUM(total_pcs) AS total_in_baskets
+FROM StackPlan.dbo.LayerSummary
+WHERE sonum =
+(
+    SELECT TOP 1 ls.sonum
+    FROM StackPlan.dbo.LayerSummary ls
+    WHERE ls.id =
+    (
+        SELECT TOP 1 id
+        FROM [sae01press02].[apex].[dbo].[layer]
+        WHERE SAW_JOB_ID = @layerID 
+          AND BASKET_ID <>  @currentBasket
+    )
+)";
+
 
         /// <summary>
         /// SQL script to update the quantity and status of a job's basket in the epicsProduction2 table.
