@@ -56,6 +56,7 @@
             this.txtTemperP1 = new System.Windows.Forms.TextBox();
             this.txtTemperC1 = new System.Windows.Forms.TextBox();
             this.txtLayerIDE1 = new System.Windows.Forms.TextBox();
+
             this.label44 = new System.Windows.Forms.Label();
             this.txtLbasketE1 = new System.Windows.Forms.TextBox();
             this.label45 = new System.Windows.Forms.Label();

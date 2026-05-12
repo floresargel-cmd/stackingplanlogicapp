@@ -8,6 +8,44 @@ namespace StackPlan_LoadTest;
 
 public partial class Form1 : Form
 {
+    private readonly TextBox txtQtyInThisBasket1 = new();
+    private readonly TextBox txtQtyInThisBasket2 = new();
+    private readonly Timer qtyInBasketRefreshTimer = new();
+
+    private void StartQtyInBasketRefresh() {
+        qtyInBasketRefreshTimer.Interval = 1000; // every 1 second
+        qtyInBasketRefreshTimer.Tick += (s, e) =>
+        {
+            txtQtyInThisBasket1.Text = SumLayerTValues(Lbpress1).ToString();
+            txtQtyInThisBasket2.Text = SumLayerTValues(Lbpress2).ToString();
+        };
+
+        qtyInBasketRefreshTimer.Start();
+    }
+
+    private int SumLayerTValues(ListBox layers) {
+        int total = 0;
+
+        foreach (object item in layers.Items)
+        {
+            string text = item?.ToString() ?? string.Empty;
+
+            int tIndex = text.IndexOf("T=", StringComparison.OrdinalIgnoreCase);
+            if (tIndex < 0)
+            {
+                continue;
+            }
+
+            string valuePart = text.Substring(tIndex + 2).Trim();
+
+            if (int.TryParse(valuePart, out int tValue))
+            {
+                total += tValue;
+            }
+        }
+
+        return total;
+    }
     private void ApplyModernDashboardLayout() {
         SuspendLayout();
 
@@ -52,6 +90,7 @@ public partial class Form1 : Form
         root.Controls.Add(BuildFooterPanel(), 0, 2);
 
         ResumeLayout(true);
+        StartQtyInBasketRefresh();
     }
 
     private Control BuildHeaderPanel() {
@@ -227,7 +266,19 @@ public partial class Form1 : Form
             0, 0);
 
         body.Controls.Add(
-            BuildCurrentJobGroupWithLayers("Current Job", currJob, currDie, currPos, currQty, currBasket, currSaw, currLast, currLayer, currTemper, currStack, layers),
+           BuildCurrentJobGroupWithLayers("Current Job",
+    currJob,
+    currDie,
+    currPos,
+    currQty,
+    currBasket,
+    currSaw,
+    currLast,
+    currLayer,
+    currTemper,
+    host == panel1 ? txtQtyInThisBasket1 : txtQtyInThisBasket2,
+    currStack,
+    layers),
             1, 0);
 
         body.Controls.Add(
@@ -250,6 +301,7 @@ public partial class Form1 : Form
     TextBox lastBasket,
     TextBox layerId,
     TextBox temper,
+    TextBox qtyInThisBasket,
     CheckBox stack,
     ListBox layers) {
         Panel card = CreateInnerCard();
@@ -309,11 +361,12 @@ public partial class Form1 : Form
             _ = table.RowStyles.Add(new RowStyle(SizeType.Absolute, 27F));
         }
 
-        AddTwoColumnField(table, 0, "Job #", job, "Qty Basket", qtyBasket);
+        AddTwoColumnField(table, 0, "Job #", job, "Qty Across All Baskets", qtyBasket);
         AddTwoColumnField(table, 1, "Die", die, "Saw Qty", sawQty);
         AddTwoColumnField(table, 2, "Position", pos, "Last Basket", lastBasket);
         AddTwoColumnField(table, 3, "Quantity", qty, "Layer ID", layerId);
-        AddTwoColumnField(table, 4, "Temper", temper, "", null);
+        AddTwoColumnField(table, 4, "Temper", temper, "Qty in this Basket", qtyInThisBasket);
+
 
         Panel layersPanel = new()
         {
@@ -406,7 +459,7 @@ public partial class Form1 : Form
             _ = table.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
         }
 
-        AddTwoColumnField(table, 0, "Job #", job, "Qty Basket", qtyBasket);
+        AddTwoColumnField(table, 0, "Job #", job, "Qty Across All Baskets", qtyBasket);
         AddTwoColumnField(table, 1, "Die", die, "Saw Qty", sawQty);
         AddTwoColumnField(table, 2, "Position", pos, "Last Basket", lastBasket);
         AddTwoColumnField(table, 3, "Quantity", qty, "Layer ID", layerId);
