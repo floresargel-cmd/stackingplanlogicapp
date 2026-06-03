@@ -2861,7 +2861,7 @@ public partial class Form1
 
         DateTime now = DateTime.Now;
 
-        DateTime nextRun = now.AddMilliseconds(AppDbSettings.GetInt("AutoRunIntervalMinutes") * 60 * 1000);
+        DateTime nextRun = now.AddMilliseconds(AppDbSettings.GetInt("AutoRunIntervalMinutes", 3) * 60 * 1000);
         try
         {
 
