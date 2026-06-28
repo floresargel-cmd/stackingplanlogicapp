@@ -12,14 +12,31 @@ Build from the repository root:
   /p:GenerateManifests=false
 ```
 
-Install after building:
+Install after building with `InstallUtil.exe`:
+
+```powershell
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\InstallUtil.exe" `
+  "C:\Path\To\StackPlan.WindowsService.exe"
+Start-Service StackPlanWindowsService
+```
+
+Uninstall:
+
+```powershell
+Stop-Service StackPlanWindowsService
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\InstallUtil.exe" `
+  /u `
+  "C:\Path\To\StackPlan.WindowsService.exe"
+```
+
+Alternative install with `sc.exe`:
 
 ```powershell
 sc.exe create StackPlanWindowsService binPath= "C:\Path\To\StackPlan.WindowsService.exe" start= auto
 sc.exe start StackPlanWindowsService
 ```
 
-Stop and remove:
+Alternative remove with `sc.exe`:
 
 ```powershell
 sc.exe stop StackPlanWindowsService
