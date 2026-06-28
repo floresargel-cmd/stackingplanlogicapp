@@ -111,7 +111,7 @@ public partial class Form1
         });
     }
 
-    private async Task RunAutoWorkflowAsync(CancellationToken cancellationToken = default) {
+    public async Task RunAutoWorkflowAsync(CancellationToken cancellationToken = default) {
         _logger.Info("****************************** Starting auto-run workflow ******************************", true);
 
         if (_isAutoRunInProgress)
@@ -375,7 +375,7 @@ public partial class Form1
         }
     }
 
-    protected async Task InitializeApplicationAsync() {
+    public async Task InitializeApplicationAsync(bool startAutoRunTimer = true, bool showStartupErrors = true) {
         try
         {
             _logger = (FileLogger)LoggerFactory.Create();
@@ -482,19 +482,6 @@ public partial class Form1
                 sqlExecutionStrategy,
                 _logger);
 
-            if (AppDbSettings.GetBool("EnableAutoRunTimer"))
-            {
-                _autoRunTimer = new Timer
-                {
-                    Interval = AppDbSettings.GetInt("AutoRunIntervalMinutes") * 60 * 1000
-                }
-                ;
-
-                _autoRunTimer.Tick += AutoRunTimer_Tick;
-                await RunProcessAsync();
-                _autoRunTimer.Start();
-            }
-
             _profileCodeUpdateService = new ProfileCodeUpdateService(
                 _settings.Edw.RawConnectionString,
                 sqlExecutionStrategy,
@@ -555,10 +542,20 @@ public partial class Form1
                 sqlExecutionStrategy,
                 _logger);
 
+            if (startAutoRunTimer)
+            {
+                await StartAutoRunTimerAsync();
+            }
+
         }
         catch (Exception ex)
         {
             _logger?.Error("Startup failure", ex);
+
+            if (!showStartupErrors)
+            {
+                throw;
+            }
 
             _ = MessageBox.Show(
                 "Startup failed.\n\n" + ex.Message,
@@ -572,6 +569,40 @@ public partial class Form1
         {
             _logger?.Info("Startup process completed.");
         }
+    }
+
+    private async Task StartAutoRunTimerAsync() {
+        if (!AppDbSettings.GetBool("EnableAutoRunTimer"))
+        {
+            return;
+        }
+
+        _autoRunTimer?.Stop();
+        _autoRunTimer?.Dispose();
+
+        int intervalMinutes = Math.Max(1, AppDbSettings.GetInt("AutoRunIntervalMinutes", 1));
+
+        _autoRunTimer = new Timer
+        {
+            Interval = intervalMinutes * 60 * 1000
+        };
+
+        _autoRunTimer.Tick += AutoRunTimer_Tick;
+        _autoRunTimer.Start();
+
+        _autoRunCts?.Cancel();
+        _autoRunCts?.Dispose();
+        _autoRunCts = new CancellationTokenSource();
+
+        await RunAutoWorkflowAsync(_autoRunCts.Token);
+    }
+
+    public void StopServiceWorkflow() {
+        _autoRunTimer?.Stop();
+        _autoRunTimer?.Dispose();
+        _autoRunTimer = null;
+
+        _autoRunCts?.Cancel();
     }
 
 
